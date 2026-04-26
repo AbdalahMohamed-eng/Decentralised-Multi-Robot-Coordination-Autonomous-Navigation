@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="app.diagrams.net" agent="Antigravity">
+  <diagram name="LLM Control Pipeline Flowchart" id="llm_pipeline">
+    <mxGraphModel dx="1200" dy="1000" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Nodes -->
+        <mxCell id="start" value="User Speech Input" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="360" y="50" width="180" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="whisper" value="Whisper Node&#xa;(Audio Transcription)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="350" y="140" width="200" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="context" value="Inject Context&#xa;(Current TF Pose &amp; Locations)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="350" y="230" width="200" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="llm" value="LLM Reasoning&#xa;(Gemma Cloud / Ollama)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="350" y="320" width="200" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="parser" value="Valid JSON Parser" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="350" y="410" width="200" height="50" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dec1" value="Direct Reply or&#xa;Tool Call?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="350" y="500" width="200" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="reply_branch" value="Emit Conversational&#xa;Text Reply" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="100" y="620" width="180" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="dec2" value="Which Tool?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="600" y="500" width="180" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="nav_act" value="Nav2 NavigateToPose&#xa;Action Goal" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="330" y="620" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="nav_hw" value="Physical Execution&#xa;(/cmd_vel)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="330" y="730" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="cam_act" value="Capture Live&#xa;Camera Frame" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="590" y="620" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="vis_mod" value="Grounding DINO /&#xa;Local Vision Inference" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="590" y="730" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="mem_db" value="Locations Memory&#xa;(JSON Files)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=15;fillColor=#f8cecc;strokeColor=#b85450;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="850" y="620" width="160" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="end" value="Status Feedback / Voice&#xa;Relayed to User" style="ellipse;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontStyle=1;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="450" y="880" width="240" height="70" as="geometry" />
+        </mxCell>
+
+
+        <!-- Edges -->
+        <mxCell id="e_start_whisper" edge="1" parent="1" source="start" target="whisper" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_whisper_context" edge="1" parent="1" source="whisper" target="context" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_context_llm" edge="1" parent="1" source="context" target="llm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_llm_parser" edge="1" parent="1" source="llm" target="parser" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_parser_dec1" edge="1" parent="1" source="parser" target="dec1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- dec1 to reply -->
+        <mxCell id="e_dec1_reply" edge="1" parent="1" source="dec1" target="reply_branch" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dec1_reply_lbl" value="Direct Reply" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" vertex="1" connectable="0" parent="e_dec1_reply">
+          <mxGeometry x="0.2" y="-15" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- dec1 to dec2 -->
+        <mxCell id="e_dec1_dec2" edge="1" parent="1" source="dec1" target="dec2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dec1_dec2_lbl" value="Tool Call" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" vertex="1" connectable="0" parent="e_dec1_dec2">
+          <mxGeometry x="0.2" y="-15" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- dec2 to nav -->
+        <mxCell id="e_dec2_nav" edge="1" parent="1" source="dec2" target="nav_act" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dec2_nav_lbl" value="navigate_to" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" vertex="1" connectable="0" parent="e_dec2_nav">
+          <mxGeometry x="0.3" y="-15" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- dec2 to camera -->
+        <mxCell id="e_dec2_cam" edge="1" parent="1" source="dec2" target="cam_act" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dec2_cam_lbl" value="find_object" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;labelBackgroundColor=#ffffff;" vertex="1" connectable="0" parent="e_dec2_cam">
+          <mxGeometry x="0.2" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- dec2 to db -->
+        <mxCell id="e_dec2_db" edge="1" parent="1" source="dec2" target="mem_db" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_dec2_db_lbl" value="save / load" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontSize=12;" vertex="1" connectable="0" parent="e_dec2_db">
+          <mxGeometry x="-0.3" y="-15" relative="1" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+
+        <!-- nav sequence -->
+        <mxCell id="e_nav_hw" edge="1" parent="1" source="nav_act" target="nav_hw" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_nav_end" edge="1" parent="1" source="nav_hw" target="end" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- camera sequence -->
+        <mxCell id="e_cam_vis" edge="1" parent="1" source="cam_act" target="vis_mod" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e_vis_end" edge="1" parent="1" source="vis_mod" target="end" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- reply to end -->
+        <mxCell id="e_reply_end" edge="1" parent="1" source="reply_branch" target="end" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="190" y="915" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- db to end -->
+        <mxCell id="e_db_end" edge="1" parent="1" source="mem_db" target="end" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="930" y="915" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

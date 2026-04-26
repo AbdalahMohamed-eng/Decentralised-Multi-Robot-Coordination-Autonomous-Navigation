@@ -1,0 +1,8 @@
+controller_manager:
+  ros__parameters:
+    use_sim_time: true
+# sim time is true when using gazebo (add to gazebo plugin in urdf)
+
+ackermann_controller:
+  ros__parameters:
+    enable_odom_tf: true

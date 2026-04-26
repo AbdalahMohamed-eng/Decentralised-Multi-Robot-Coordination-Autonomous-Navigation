@@ -1,0 +1,9 @@
+/.vscode
+/ackermann_agent/ackermann_agent/__pycache__
+__pycache__/
+*.pem
+**/certs/
+build/
+install/
+log/
+.env

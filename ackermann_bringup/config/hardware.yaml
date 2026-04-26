@@ -1,0 +1,19 @@
+# Hardware-specific parameters that can be easily modified
+# without changing launch files or URDF files
+
+# Serial Communication (Motor Controller)
+serial_device: "/dev/ttyAMA1"
+baud_rate: 115200
+
+# I2C Communication (Servo)
+i2c_device: "/dev/i2c-1"
+i2c_address: 64  # 0x40 in decimal
+
+# Servo Configuration
+servo_channel: 0  # Channel on PCA9685 for steering servo
+
+# Serial Communication Settings
+timeout_ms: 1000  # Serial communication timeout in milliseconds
+
+# Encoder Configuration
+enc_counts_per_rev: 2464  # Encoder counts per wheel revolution (616 PPR × 4 quadrature)
