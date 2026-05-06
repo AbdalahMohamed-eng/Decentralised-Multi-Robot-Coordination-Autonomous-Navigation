@@ -71,7 +71,7 @@ class AgentNode(Node):
                 self.client = None
             else:
                 self.client = genai.Client(api_key=self.api_key)
-                self.chat = self.client.chats.create(model='gemma-3-27b-it')
+                self.chat = self.client.chats.create(model='gemma-4-31b-it')
                 self.get_logger().info("LLM Initialized. Preparing Initial Prompt...")
                 self._initialize_llm()
 
