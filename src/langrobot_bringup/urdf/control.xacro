@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<!-- ros2_control + gz_ros2_control for one namespaced simulated robot.
+     Joint list and interfaces are identical to ackermann_description/urdf/control.xacro
+     (simulation branch) except that the IMU sensor is not declared. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:macro name="langrobot_control" params="robot_name controllers_file">
+
+    <ros2_control name="GazeboSimSystem" type="system">
+      <hardware>
+        <plugin>gz_ros2_control/GazeboSimSystem</plugin>
+      </hardware>
+
+      <joint name="front_left_steering_joint">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+      </joint>
+      <joint name="front_right_steering_joint">
+        <command_interface name="position"/>
+        <state_interface name="position"/>
+      </joint>
+      <joint name="rear_left_wheel_joint">
+        <command_interface name="velocity"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+      </joint>
+      <joint name="rear_right_wheel_joint">
+        <command_interface name="velocity"/>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+        <state_interface name="effort"/>
+      </joint>
+      <joint name="front_left_wheel_joint">
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+      <joint name="front_right_wheel_joint">
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+    </ros2_control>
+
+    <gazebo>
+      <plugin filename="gz_ros2_control-system"
+              name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+        <parameters>${controllers_file}</parameters>
+        <robot_param>robot_description</robot_param>
+        <robot_param_node>/${robot_name}/robot_state_publisher</robot_param_node>
+        <ros>
+          <namespace>/${robot_name}</namespace>
+          <remapping>/${robot_name}/ackermann_controller/tf_odometry:=/tf</remapping>
+          <remapping>/${robot_name}/ackermann_controller/odometry:=/${robot_name}/odom</remapping>
+          <remapping>/${robot_name}/ackermann_controller/reference:=/${robot_name}/cmd_vel_stamped</remapping>
+        </ros>
+      </plugin>
+    </gazebo>
+
+  </xacro:macro>
+</robot>
