@@ -1,0 +1,97 @@
+"""RViz markers: follower reference slots, actual positions (coloured by status) and labels.
+
+Publishes /langrobot/formation_markers (visualization_msgs/MarkerArray) at 5 Hz.
+"""
+import rclpy
+from rclpy.duration import Duration
+from rclpy.node import Node
+from geometry_msgs.msg import Point
+from visualization_msgs.msg import Marker, MarkerArray
+
+from langrobot_msgs.msg import FollowerState, LeaderState
+
+STATUS_COLOR = {
+    FollowerState.STATUS_WAITING: (0.6, 0.6, 0.6),
+    FollowerState.STATUS_TRACKING: (0.1, 0.5, 1.0),
+    FollowerState.STATUS_HOLDING: (0.1, 0.8, 0.3),
+    FollowerState.STATUS_COMM_LOST: (1.0, 0.1, 0.1),
+    FollowerState.STATUS_SAFETY_STOP: (1.0, 0.6, 0.0),
+}
+STATUS_NAME = {0: 'WAIT', 1: 'TRACK', 2: 'HOLD', 3: 'COMM LOST', 4: 'SAFETY STOP'}
+
+
+class FormationVisualizer(Node):
+
+    def __init__(self):
+        super().__init__('formation_visualizer')
+        self.frame = self.declare_parameter('global_frame', 'map').value
+        self.states = {}
+        self.leader = None
+        self.pub = self.create_publisher(MarkerArray, '/langrobot/formation_markers', 10)
+        self.create_subscription(FollowerState, '/langrobot/follower_states', self._on_f, 50)
+        self.create_subscription(LeaderState, '/langrobot/leader_state', self._on_l, 10)
+        self.create_timer(0.2, self._draw)
+
+    def _on_f(self, m):
+        self.states[m.robot_name] = m
+
+    def _on_l(self, m):
+        self.leader = m
+
+    def _marker(self, ns, mid, mtype, rgb, a=1.0):
+        m = Marker()
+        m.header.frame_id = self.frame
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.ns, m.id, m.type, m.action = ns, mid, mtype, Marker.ADD
+        m.color.r, m.color.g, m.color.b, m.color.a = float(rgb[0]), float(rgb[1]), float(rgb[2]), float(a)
+        m.pose.orientation.w = 1.0
+        m.lifetime = Duration(seconds=1.0).to_msg()
+        return m
+
+    def _draw(self):
+        arr = MarkerArray()
+        for name, s in sorted(self.states.items()):
+            i = s.slot_index
+            rgb = STATUS_COLOR.get(s.status, (1, 1, 1))
+            ref = self._marker('reference', i, Marker.SPHERE, (0.2, 1.0, 0.2), 0.8)
+            ref.pose.position = s.reference
+            ref.scale.x = ref.scale.y = ref.scale.z = 0.12
+            act = self._marker('actual', i, Marker.CYLINDER, rgb, 0.7)
+            act.pose.position.x, act.pose.position.y, act.pose.position.z = s.pose.position.x, s.pose.position.y, 0.25
+            act.scale.x = act.scale.y = 0.14
+            act.scale.z = 0.05
+            line = self._marker('error', i, Marker.LINE_LIST, (1.0, 1.0, 0.0), 0.9)
+            line.scale.x = 0.02
+            line.points = [Point(x=s.pose.position.x, y=s.pose.position.y, z=0.25),
+                           Point(x=s.reference.x, y=s.reference.y, z=0.25)]
+            txt = self._marker('label', i, Marker.TEXT_VIEW_FACING, (1, 1, 1))
+            txt.pose.position.x, txt.pose.position.y, txt.pose.position.z = s.pose.position.x, s.pose.position.y, 0.45
+            txt.scale.z = 0.12
+            txt.text = f'F{i} {STATUS_NAME.get(s.status, "?")}'
+            arr.markers += [ref, act, line, txt]
+        if self.leader is not None:
+            txt = self._marker('label', 0, Marker.TEXT_VIEW_FACING, (1.0, 0.85, 0.2))
+            txt.pose.position.x = self.leader.pose.position.x
+            txt.pose.position.y = self.leader.pose.position.y
+            txt.pose.position.z = 0.5
+            txt.scale.z = 0.15
+            txt.text = f'LEADER {self.leader.linear_velocity:.2f} m/s'
+            arr.markers.append(txt)
+        self.pub.publish(arr)
+
+
+def main(args=None):
+    rclpy.init(args=args)
+    node = FormationVisualizer()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
+
+if __name__ == '__main__':
+    main()

@@ -41,6 +41,7 @@
     </joint>
 
     <!-- ====== CAMERA GAZEBO ======= -->
+    <xacro:if value="$(arg enable_camera)">
     <gazebo reference="camera_link">
         <sensor name="camera" type="camera">
             <always_on>1</always_on>
@@ -68,6 +69,7 @@
             </camera>
         </sensor>
     </gazebo>
+    </xacro:if>
 
     <!-- ====== LIDAR LINK ====== -->
     <link name="lidar_link">
@@ -99,14 +101,15 @@
     </joint>
 
     <!-- ====== LIDAR GAZEBO ======= -->
+    <xacro:if value="$(arg enable_lidar)">
     <gazebo reference="lidar_link">
         <sensor name="lidar" type="gpu_lidar">
             <pose> 0 0 0 0 0 0 </pose>
             <always_on>1</always_on>
             <update_rate>10</update_rate>
             <visualize>true</visualize>
-            <topic>scan</topic>
-            <gz_frame_id>lidar_link</gz_frame_id>
+            <topic>$(arg lidar_topic)</topic>
+            <gz_frame_id>$(arg frame_prefix)lidar_link</gz_frame_id>
             <lidar>
                 <scan>
                     <horizontal>
@@ -129,7 +132,8 @@
             </lidar>
         </sensor>
     </gazebo>
-    
+    </xacro:if>
+
     <!-- ====== IMU LINK ====== -->
     <link name="imu_link">
         <visual>

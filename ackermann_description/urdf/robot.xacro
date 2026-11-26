@@ -10,8 +10,36 @@
     <xacro:arg name="timeout_ms" default="30"/>
     <xacro:arg name="enc_counts_per_rev" default="2464"/>
 
+    <!-- Multi-robot simulation options (LangRobot formation). The defaults reproduce the
+         original single-robot model exactly. -->
+    <xacro:arg name="namespace" default=""/>          <!-- e.g. leader, follower_1 ; '' = original single robot -->
+    <xacro:arg name="frame_prefix" default=""/>       <!-- e.g. leader/ ; must match robot_state_publisher frame_prefix -->
+    <xacro:arg name="enable_lidar" default="true"/>
+    <xacro:arg name="enable_camera" default="true"/>
+    <xacro:arg name="lidar_topic" default="scan"/>    <!-- Gazebo transport topic of the LiDAR -->
+    <xacro:arg name="controllers_file" default=""/>   <!-- per-robot ros2_control params (required when namespace is set) -->
+    <xacro:arg name="ground_truth_pose" default="false"/> <!-- Gazebo publishes /model/<ns>/ground_truth/pose (20 Hz) -->
+
     <xacro:include filename="base.xacro"/>
     <xacro:include filename="sensors.xacro"/>
     <xacro:include filename="control.xacro"/>
+
+    <!-- Simulation evaluation only: true model pose from Gazebo (metrics, simulated positioning). -->
+    <xacro:if value="$(arg ground_truth_pose)">
+        <gazebo>
+            <!-- OdometryPublisher: true world pose of the model (PosePublisher in this
+                 gz-sim 6 build publishes empty Pose_V messages when only the model pose is
+                 requested). Pose_V on tf_topic: frame 'world' -> child '<namespace>'. -->
+            <plugin filename="ignition-gazebo-odometry-publisher-system"
+                    name="ignition::gazebo::systems::OdometryPublisher">
+                <odom_frame>world</odom_frame>
+                <robot_base_frame>$(arg namespace)</robot_base_frame>
+                <odom_publish_frequency>20</odom_publish_frequency>
+                <odom_topic>/model/$(arg namespace)/ground_truth/odometry</odom_topic>
+                <tf_topic>/model/$(arg namespace)/ground_truth/pose</tf_topic>
+                <dimensions>2</dimensions>
+            </plugin>
+        </gazebo>
+    </xacro:if>
 
 </robot>

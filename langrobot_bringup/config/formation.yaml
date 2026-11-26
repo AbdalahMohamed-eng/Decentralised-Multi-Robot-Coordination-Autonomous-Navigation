@@ -1,0 +1,50 @@
+# LangRobot formation configuration (read by launch/formation_sim.launch.py).
+formation:
+  num_followers: 6
+  # Arc-length spacing along the leader's DRIVEN path between consecutive ranks [m].
+  # Robot length is 0.34 m, so 0.8 m leaves ~0.46 m bumper-to-bumper.
+  spacing: 0.8
+  # column        : all followers on the leader's path (safest: they drive exactly where the
+  #                 leader's LiDAR/Nav2 verified free space).
+  # double_column : two files, +/- lateral_offset from the leader's path, ranks every `spacing`.
+  #                 NOT recommended in narrow spaces: followers have no sensors.
+  layout: column
+  lateral_offset: 0.3
+  # Leader spawn pose in the Gazebo world [x, y, yaw]; followers spawn on their slots behind it.
+  leader_spawn: [0.0, 0.0, 0.0]
+
+leader_state_publisher:
+  state_rate: 20.0
+  trajectory_rate: 10.0
+  sample_spacing: 0.05
+  history_length: 12.0     # must exceed the last rank's path offset (6 * 0.8 = 4.8 m)
+  seed_length: 6.0
+
+follower_controller:       # applied to every follower; path_offset/lateral_offset set per slot
+  control_rate: 20.0
+  stale_timeout: 0.5       # [s] leader data older than this -> COMM_LOST stop
+  v_max: 0.45              # robot wheel limit is ~0.5 m/s; leader is capped at 0.35 m/s
+  accel_max: 0.6
+  decel_max: 1.5
+  k_along: 0.9
+  lookahead_min: 0.35
+  lookahead_gain: 0.8
+  lookahead_max: 0.8
+  curvature_slowdown: 0.25     # v_lim = v_max/(1+k*kappa): 0.36 m/s at R=0.8 m (leader max 0.35)
+  curvature_horizon: 1.0
+  hold_tolerance: 0.08
+  max_cross_track: 0.5
+  min_gap: 0.5
+  slow_gap: 0.65
+  wheelbase: 0.23529
+  max_steering_angle: 0.373302
+  odom_reference_offset: 0.13   # see follower_controller.py: rear-axle odometry vs base_footprint
+
+teammate_scan_filter:
+  mask_radius: 0.35
+
+sim_positioning:           # follower_localization:=external (default)
+  noise_xy: 0.02           # [m] std-dev of each simulated position fix
+  noise_yaw: 0.01          # [rad]
+  rate: 10.0               # [Hz] fix rate
+  filter_alpha: 0.2        # low-pass on the map->odom correction
