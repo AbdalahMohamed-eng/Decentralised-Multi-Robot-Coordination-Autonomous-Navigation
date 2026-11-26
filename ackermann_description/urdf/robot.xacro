@@ -19,10 +19,38 @@
     <xacro:arg name="lidar_topic" default="scan"/>    <!-- Gazebo transport topic of the LiDAR -->
     <xacro:arg name="controllers_file" default=""/>   <!-- per-robot ros2_control params (required when namespace is set) -->
     <xacro:arg name="ground_truth_pose" default="false"/> <!-- Gazebo publishes /model/<ns>/ground_truth/pose (20 Hz) -->
+    <xacro:arg name="id_color" default=""/>          <!-- "r g b a": coloured ID marker on the roof (visual only) -->
 
     <xacro:include filename="base.xacro"/>
     <xacro:include filename="sensors.xacro"/>
     <xacro:include filename="control.xacro"/>
+
+    <!-- Multi-robot identification (visual only, no collision/inertia): a flat coloured disc on the
+         roof, visible in Gazebo and in RViz. It spans 0.153-0.173 m above base_link, i.e. BELOW the
+         LiDAR scan plane (0.195 m): Gazebo's gpu_lidar renders visuals, and a taller marker made
+         the followers appear in the leader's scan (Nav2 then saw its own column as obstacles).
+         Not generated with the default ''. -->
+    <xacro:unless value="${'$(arg id_color)' == ''}">
+        <link name="id_marker">
+            <visual>
+                <geometry><cylinder radius="0.07" length="0.02"/></geometry>
+                <material name="id_color"><color rgba="$(arg id_color)"/></material>
+            </visual>
+        </link>
+        <joint name="id_marker_joint" type="fixed">
+            <parent link="base_link"/>
+            <child link="id_marker"/>
+            <origin xyz="0.10 0 0.163" rpy="0 0 0"/>
+        </joint>
+        <gazebo reference="id_marker">
+            <visual>
+                <material>
+                    <ambient>$(arg id_color)</ambient>
+                    <diffuse>$(arg id_color)</diffuse>
+                </material>
+            </visual>
+        </gazebo>
+    </xacro:unless>
 
     <!-- Simulation evaluation only: true model pose from Gazebo (metrics, simulated positioning). -->
     <xacro:if value="$(arg ground_truth_pose)">

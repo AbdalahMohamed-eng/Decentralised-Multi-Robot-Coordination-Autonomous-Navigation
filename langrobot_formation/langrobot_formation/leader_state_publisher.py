@@ -8,6 +8,14 @@ velocity, records the DRIVEN trajectory, and publishes:
   /langrobot/leader_trajectory_path   nav_msgs/Path                  (same data, for RViz)
 
 Parameter ``publish_enabled`` (dynamic) can be set to false to simulate a communication loss.
+A message on /langrobot/reseed_trajectory (geometry_msgs/PoseStamped; only the yaw is used)
+replaces the recorded history by a straight seed with that heading ending at the current leader
+position (swarm mode: the assembled column), keeping the distance travelled continuous.
+/langrobot/trajectory_control (std_msgs/String), swarm column backup:
+  'pause'  : stop recording (the leader is about to reverse along its own path); the published
+             distance_travelled stays at the last recorded sample
+  'rewind' : project the leader onto its recorded path (last few metres), drop everything after
+             that point, and resume recording from there
 """
 import math
 
@@ -18,9 +26,11 @@ from nav_msgs.msg import Odometry, Path
 from rcl_interfaces.msg import SetParametersResult
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
+from std_msgs.msg import String
 from tf2_ros import Buffer, TransformListener, TransformException
 
 from langrobot_msgs.msg import LeaderState, LeaderTrajectory
+from langrobot_formation.trajectory import Trajectory
 
 
 def yaw_from_quat(q):
@@ -59,6 +69,11 @@ class LeaderStatePublisher(Node):
                                  self._on_nav_status, 10)
 
         self.xs, self.ys, self.ss = [], [], []
+        self.reseed = None
+        self.create_subscription(PoseStamped, '/langrobot/reseed_trajectory', self._on_reseed, 10)
+        self.paused = False
+        self.rewind = False
+        self.create_subscription(String, '/langrobot/trajectory_control', self._on_traj_control, 10)
         self.seq = 0
         self.tick = 0
         self.create_timer(1.0 / self.state_rate, self._on_timer)
@@ -79,17 +94,39 @@ class LeaderStatePublisher(Node):
     def _on_nav_status(self, msg):
         self.nav_active = any(s.status == GoalStatus.STATUS_EXECUTING for s in msg.status_list)
 
-    def _seed(self, x, y, yaw):
-        """Straight segment behind the start pose: holds the initial column formation."""
+    def _on_traj_control(self, msg):
+        if msg.data == 'pause':
+            self.paused = True
+        elif msg.data == 'rewind':
+            self.rewind = True
+        self.get_logger().info(f'trajectory control: {msg.data}')
+
+    def _do_rewind(self, x, y):
+        tr = Trajectory(self.xs, self.ys, self.ss)
+        s, lat, _ = tr.project(x, y, max(self.ss[-1] - 4.0, self.ss[0]), self.ss[-1])
+        keep = [i for i, si in enumerate(self.ss) if si < s - 1e-6]
+        px, py, _ = tr.sample(s)
+        self.xs = [self.xs[i] for i in keep] + [px]
+        self.ys = [self.ys[i] for i in keep] + [py]
+        self.ss = [self.ss[i] for i in keep] + [s]
+        self.paused = False
+        self.get_logger().info(f'Trajectory rewound to s={s:.2f} (leader {lat:+.2f} m off the path)')
+
+    def _on_reseed(self, msg):
+        self.reseed = yaw_from_quat(msg.pose.orientation)
+
+    def _seed(self, x, y, yaw, s0=0.0):
+        """Straight segment behind the pose: holds the initial column formation."""
+        self.xs, self.ys, self.ss = [], [], []
         n = int(self.seed_length / self.sample_spacing)
         for i in range(n, 0, -1):
             d = i * self.sample_spacing
             self.xs.append(x - d * math.cos(yaw))
             self.ys.append(y - d * math.sin(yaw))
-            self.ss.append(-d)
+            self.ss.append(s0 - d)
         self.xs.append(x)
         self.ys.append(y)
-        self.ss.append(0.0)
+        self.ss.append(s0)
         self.get_logger().info(f'Trajectory seeded at ({x:.2f}, {y:.2f}, yaw {yaw:.2f})')
 
     def _on_timer(self):
@@ -104,9 +141,18 @@ class LeaderStatePublisher(Node):
         yaw = yaw_from_quat(q)
         if not self.xs:
             self._seed(t.x, t.y, yaw)
+        elif self.reseed is not None:
+            s0 = self.ss[-1] + math.hypot(t.x - self.xs[-1], t.y - self.ys[-1])
+            self._seed(t.x, t.y, self.reseed, s0)
+            self.reseed = None
 
+        if self.rewind:
+            self.rewind = False
+            self._do_rewind(t.x, t.y)
         step = math.hypot(t.x - self.xs[-1], t.y - self.ys[-1])
-        if step >= self.sample_spacing:
+        if self.paused:
+            step = 0.0                       # reversing along the recorded path: do not record it
+        elif step >= self.sample_spacing:
             self.xs.append(t.x)
             self.ys.append(t.y)
             self.ss.append(self.ss[-1] + step)
@@ -145,9 +191,11 @@ class LeaderStatePublisher(Node):
             tr = LeaderTrajectory()
             tr.header = st.header
             tr.seq = self.seq
-            tr.x = self.xs + [t.x]
-            tr.y = self.ys + [t.y]
-            tr.s = self.ss + [distance]
+            tr.x, tr.y, tr.s = list(self.xs), list(self.ys), list(self.ss)
+            if not self.paused:               # paused (column backup): only the recorded path
+                tr.x.append(t.x)
+                tr.y.append(t.y)
+                tr.s.append(distance)
             self.traj_pub.publish(tr)
             if self.tick % (self.traj_every * 5) == 0:
                 path = Path()

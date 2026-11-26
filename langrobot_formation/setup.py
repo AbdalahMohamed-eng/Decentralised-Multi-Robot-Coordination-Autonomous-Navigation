@@ -26,6 +26,7 @@ setup(
             'metrics_logger = langrobot_formation.metrics_logger:main',
             'goal_sender = langrobot_formation.goal_sender:main',
             'sim_positioning = langrobot_formation.sim_positioning:main',
+            'swarm_mission = langrobot_formation.swarm_mission:main',
         ],
     },
 )

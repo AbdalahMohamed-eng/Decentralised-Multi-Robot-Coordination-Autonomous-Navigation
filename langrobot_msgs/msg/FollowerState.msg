@@ -7,6 +7,10 @@ uint8 STATUS_TRACKING=1     # tracking its slot on the leader's driven trajector
 uint8 STATUS_HOLDING=2      # at its slot, leader stopped -> holding position
 uint8 STATUS_COMM_LOST=3    # leader data stale -> stopped
 uint8 STATUS_SAFETY_STOP=4  # robot ahead too close or cross-track error too large -> stopped
+uint8 STATUS_ASSEMBLING=5   # swarm mode: formation control not active yet (the assembly
+                            # coordinator drives the robot); pose is still published
+uint8 STATUS_RECOVERING=6   # swarm mode: coordinated column backup in progress (the mission
+                            # coordinator drives the robot); pose is still published
 
 std_msgs/Header header
 string robot_name

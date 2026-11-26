@@ -13,6 +13,10 @@ Leader only: LiDAR (/leader/scan), SLAM Toolbox (map -> leader/odom, /map), Nav2
   teammate_scan_filter (/leader/scan -> /leader/scan_filtered for SLAM).
 Followers: static map -> <ns>/odom at the spawn pose (relative to the leader's start, which
   is SLAM's map origin) and one follower_controller each.
+
+Swarm mode (swarm_config:=<file>, see swarm_sim.launch.py): all robots spawn at seeded random
+poses (prior_map.deployment), the follower controllers start inactive, Nav2 may not plan through
+unknown space, and the swarm_mission node runs assembly -> exploration -> map saving.
 """
 import math
 import os
@@ -29,6 +33,8 @@ from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+from langrobot_formation.robot_colors import rgba_string
 
 
 def slots(cfg):
@@ -79,16 +85,52 @@ def launch_setup(context, *args, **kwargs):
     if loc_mode not in ('external', 'odom'):
         raise RuntimeError("follower_localization must be 'external' or 'odom'")
 
-    lx, ly, lyaw = [float(v) for v in cfg['formation']['leader_spawn']]
+    swarm_file = lc('swarm_config')
+    swarm = None
+    if swarm_file:
+        with open(swarm_file) as fh:
+            swarm = yaml.safe_load(fh)
+        if loc_mode != 'external':
+            raise RuntimeError('swarm mode needs follower_localization:=external (simulated positioning)')
+        if cfg['formation'].get('layout', 'column') != 'column' or \
+                abs(float(cfg['formation']['spacing']) - float(swarm['assembly']['spacing'])) > 1e-6:
+            raise RuntimeError('swarm mode supports the column layout with formation.spacing == assembly.spacing')
+        cfg['formation']['num_followers'] = int(swarm.get('num_followers', 6))
     follower_slots = slots(cfg)
-    robots = [('leader', lx, ly, lyaw, True)]
-    for name, _, off, lat in follower_slots:
-        # Spawn on the slot: `off` behind the leader along its heading, `lat` to the left.
-        x = lx - off * math.cos(lyaw) - lat * math.sin(lyaw)
-        y = ly - off * math.sin(lyaw) + lat * math.cos(lyaw)
-        robots.append((name, x, y, lyaw, False))
+    if swarm is not None:
+        from langrobot_formation.prior_map import deployment
+        poses, _, _ = deployment(swarm, lc('world'), int(lc('seed')))
+        lx, ly, lyaw = poses[0]
+        robots = [('leader', lx, ly, lyaw, True)] + [
+            (name, *poses[k], False) for k, (name, _, _, _) in enumerate(follower_slots, start=1)]
+    else:
+        lx, ly, lyaw = [float(v) for v in cfg['formation']['leader_spawn']]
+        robots = [('leader', lx, ly, lyaw, True)]
+        for name, _, off, lat in follower_slots:
+            # Spawn on the slot: `off` behind the leader along its heading, `lat` to the left.
+            x = lx - off * math.cos(lyaw) - lat * math.sin(lyaw)
+            y = ly - off * math.sin(lyaw) + lat * math.cos(lyaw)
+            robots.append((name, x, y, lyaw, False))
 
     actions = [LogInfo(msg=f'LangRobot: {len(robots)} robots, generated params in {out_dir}')]
+    if swarm is not None:
+        actions.append(LogInfo(msg=f"LangRobot swarm deployment (seed {lc('seed')}): " + ', '.join(
+            f'{r[0]} ({r[1]:.2f}, {r[2]:.2f}, {r[3]:+.2f})' for r in robots)))
+    nav_params = os.path.join(pkg, 'config', 'leader_nav2_params.yaml')
+    if swarm is not None and lc('explore') == 'true':
+        # Exploration only: never plan through unknown space (the column follows the leader's path).
+        # Goal-driven navigation (explore:=false) keeps the original, tested Nav2 parameters, so a
+        # 2D Goal Pose may lie in a part of the warehouse that is not mapped yet.
+        with open(nav_params) as fh:
+            nav_cfg = yaml.safe_load(fh)
+        nav_cfg['planner_server']['ros__parameters']['GridBased']['allow_unknown'] = False
+        # Wider, softer inflation in the global costmap: Smac then places the leader's forward-only
+        # loops in open space instead of next to walls (the 4.8 m column follows that path).
+        gc = nav_cfg['global_costmap']['global_costmap']['ros__parameters']
+        gc['inflation_layer'].update({'inflation_radius': 0.8, 'cost_scaling_factor': 2.5})
+        nav_params = os.path.join(out_dir, 'leader_nav2_params_swarm.yaml')
+        with open(nav_params, 'w') as fh:
+            yaml.safe_dump(nav_cfg, fh, sort_keys=False)
 
     # ---------------- Gazebo-ROS bridge: clock, leader LiDAR, ground-truth poses
     bridge_cfg = [
@@ -121,7 +163,7 @@ def launch_setup(context, *args, **kwargs):
             mappings={'hardware': 'false', 'namespace': ns, 'frame_prefix': f'{ns}/',
                       'enable_lidar': 'true' if is_leader else 'false', 'enable_camera': 'false',
                       'lidar_topic': f'/{ns}/scan', 'controllers_file': ctrl_file,
-                      'ground_truth_pose': 'true'}).toxml()
+                      'ground_truth_pose': 'true', 'id_color': rgba_string(ns)}).toxml()
         actions.append(Node(package='robot_state_publisher', executable='robot_state_publisher',
                             namespace=ns, output='log',
                             parameters=[{'robot_description': urdf, 'use_sim_time': True,
@@ -167,7 +209,8 @@ def launch_setup(context, *args, **kwargs):
             ]
             if use_nav:
                 leader_ready_actions.append(TimerAction(period=5.0, actions=[IncludeLaunchDescription(
-                    PythonLaunchDescriptionSource(os.path.join(pkg, 'launch', 'leader_nav.launch.py')))]))
+                    PythonLaunchDescriptionSource(os.path.join(pkg, 'launch', 'leader_nav.launch.py')),
+                    launch_arguments={'params_file': nav_params}.items())]))
             # SLAM, the scan filter, leader state and Nav2 start only after ALL robots are up
             # (see below): started earlier, SLAM writes the followers into the map while they
             # spawn, before the teammate filter knows their poses.
@@ -187,6 +230,8 @@ def launch_setup(context, *args, **kwargs):
                            'localization': loc_mode, 'initial_pose': [mx, my, myaw]})
             if loc_mode == 'external':
                 params['odom_reference_offset'] = 0.0  # map->odom correction already absorbs it
+            if swarm is not None:
+                params['activation_topic'] = '/langrobot/formation_activation'
             ctrl = Node(package='langrobot_formation', executable='follower_controller',
                         name=f'{ns}_controller', output='screen', parameters=[params])
             on_ready[i].append(ctrl)
@@ -210,9 +255,14 @@ def launch_setup(context, *args, **kwargs):
                           'leader_spawn': [lx, ly, lyaw]}],
              condition=IfCondition(LaunchConfiguration('metrics'))),
         Node(package='rviz2', executable='rviz2', name='rviz2', output='log',
-             arguments=['-d', os.path.join(pkg, 'rviz', 'formation.rviz')],
+             arguments=['-d', lc('rviz_config') or os.path.join(pkg, 'rviz', 'formation.rviz')],
              parameters=[{'use_sim_time': True}], condition=IfCondition(LaunchConfiguration('rviz'))),
     ]
+    if swarm is not None:
+        actions.append(Node(package='langrobot_formation', executable='swarm_mission', output='screen',
+                            parameters=[{'use_sim_time': True, 'config_file': swarm_file,
+                                         'world_file': lc('world'), 'leader_spawn': [lx, ly, lyaw],
+                                         'seed': int(lc('seed')), 'explore': lc('explore') == 'true'}]))
     return actions
 
 
@@ -241,6 +291,11 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('nav', default_value='true', description='start Nav2 for the leader'),
         DeclareLaunchArgument('metrics', default_value='true'),
+        DeclareLaunchArgument('rviz_config', default_value='', description='RViz config (default formation.rviz)'),
+        DeclareLaunchArgument('swarm_config', default_value='',
+                              description='swarm mission config (empty = original formation demo)'),
+        DeclareLaunchArgument('seed', default_value='1', description='swarm mode: random deployment seed'),
+        DeclareLaunchArgument('explore', default_value='true', description='swarm mode: explore after assembly'),
         DeclareLaunchArgument('follower_localization', default_value='external',
                               description="external: simulated positioning (noisy Gazebo pose, "
                                           "UWB/mocap stand-in) corrects map->odom; odom: wheel odometry only"),

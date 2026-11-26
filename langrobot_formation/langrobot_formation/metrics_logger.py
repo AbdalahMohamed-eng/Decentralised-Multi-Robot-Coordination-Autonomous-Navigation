@@ -23,7 +23,8 @@ import numpy as np
 import rclpy
 from nav_msgs.msg import OccupancyGrid
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from std_msgs.msg import String
 from tf2_msgs.msg import TFMessage
 
 from langrobot_msgs.msg import FollowerState, LeaderState
@@ -71,7 +72,11 @@ class MetricsLogger(Node):
         self.csv = csv.writer(self.csv_file)
         self.csv.writerow(['sim_time', 'robot', 'status', 'along_err', 'cross_err', 'gap_ahead',
                            'cmd_v', 'leader_age', 'est_x', 'est_y', 'gt_x', 'gt_y', 'loc_err',
-                           'leader_v', 'min_pair_dist', 'collision'])
+                           'leader_v', 'min_pair_dist', 'collision', 'phase'])
+        # Swarm mode: /langrobot/mission_phase (DEPLOYMENT/ASSEMBLY/EXPLORATION/COMPLETED);
+        # 'formation' when no mission node runs.
+        self.phase = 'formation'
+        self.by_phase = {}
         self.gt = {}
         self.fs = {}
         self.leader = None
@@ -94,6 +99,9 @@ class MetricsLogger(Node):
         self.create_subscription(TFMessage, '/langrobot/ground_truth', self._on_gt, 10)
         self.create_subscription(FollowerState, '/langrobot/follower_states', self._on_fs, 50)
         self.create_subscription(LeaderState, '/langrobot/leader_state', self._on_leader, 10)
+        self.create_subscription(String, '/langrobot/mission_phase', self._on_phase,
+                                 QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
+                                            durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.create_timer(self.period, self._on_timer)
         self.create_timer(10.0, self._log_summary)
         self.get_logger().info(f'Writing metrics to {self.run_dir}')
@@ -135,6 +143,13 @@ class MetricsLogger(Node):
         dy = np.maximum(np.abs(yr) - self.width / 2, 0.0)
         return float(np.min(np.hypot(dx, dy)))
 
+    def _on_phase(self, msg):
+        self.phase = msg.data.split(':')[0].strip()
+
+    def _phase_stats(self):
+        return self.by_phase.setdefault(self.phase, {'min_pair_dist': math.inf, 'collisions': 0,
+                                                     'static_contacts': 0, 'min_static_clearance': math.inf})
+
     def _on_fs(self, msg):
         self.fs[msg.robot_name] = msg
 
@@ -162,16 +177,21 @@ class MetricsLogger(Node):
                     coll.append(f'{names[i]}-{names[j]}')
         if min_d < self.min_pair:
             self.min_pair, self.min_pair_who = min_d, who
+        ph = self._phase_stats()
+        ph['min_pair_dist'] = min(ph['min_pair_dist'], min_d)
+        ph['collisions'] += len(coll)
         for c in coll:
-            self.collisions.append({'sim_time': round(now, 2), 'pair': c})
+            self.collisions.append({'sim_time': round(now, 2), 'pair': c, 'phase': self.phase})
             self.get_logger().error(f'COLLISION (ground truth footprint overlap): {c}')
 
         for name in names:
             c = self._clearance(name, self.gt[name])
             if c < self.clearance[name]:
                 self.clearance[name] = c
+            ph['min_static_clearance'] = min(ph['min_static_clearance'], c)
             if c <= 0.0:
-                self.contacts.append({'sim_time': round(now, 2), 'robot': name})
+                ph['static_contacts'] += 1
+                self.contacts.append({'sim_time': round(now, 2), 'robot': name, 'phase': self.phase})
                 self.get_logger().error(f'CONTACT with static obstacle (map cell inside true footprint): {name}',
                                         throttle_duration_sec=2.0)
         lv = self.leader.linear_velocity if self.leader else float('nan')
@@ -184,7 +204,7 @@ class MetricsLogger(Node):
                                f'{st.cmd_linear_velocity:.3f}', f'{st.leader_state_age:.3f}',
                                f'{ex:.3f}', f'{ey:.3f}',
                                f'{gt[0]:.3f}' if gt else '', f'{gt[1]:.3f}' if gt else '',
-                               f'{loc:.3f}', f'{lv:.3f}', f'{min_d:.3f}', int(bool(coll))])
+                               f'{loc:.3f}', f'{lv:.3f}', f'{min_d:.3f}', int(bool(coll)), self.phase])
             s = self.stats.get(name)
             if s is None:
                 continue
@@ -211,6 +231,9 @@ class MetricsLogger(Node):
                'min_static_clearance_m': {k: (round(v, 3) if math.isfinite(v) else None)
                                           for k, v in self.clearance.items()},
                'static_contact_events': len(self.contacts), 'static_contacts': self.contacts[:50],
+               'by_phase': {k: {kk: (round(vv, 3) if isinstance(vv, float) and math.isfinite(vv) else
+                                     (None if isinstance(vv, float) else vv)) for kk, vv in v.items()}
+                            for k, v in self.by_phase.items()},
                'followers': {}}
         for name, s in self.stats.items():
             n = max(s['n'], 1)
