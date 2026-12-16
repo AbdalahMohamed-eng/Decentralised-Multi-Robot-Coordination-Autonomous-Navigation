@@ -102,7 +102,7 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Durability Policy: Transient Local
-    TF Prefix: ''
+    TF Prefix: leader
     Alpha: 1.0
     Visual Enabled: true
     Collision Enabled: false
@@ -116,7 +116,7 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Durability Policy: Transient Local
-    TF Prefix: ''
+    TF Prefix: follower_1
     Alpha: 1.0
     Visual Enabled: true
     Collision Enabled: false
@@ -130,7 +130,7 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Durability Policy: Transient Local
-    TF Prefix: ''
+    TF Prefix: follower_2
     Alpha: 1.0
     Visual Enabled: true
     Collision Enabled: false
@@ -144,7 +144,7 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Durability Policy: Transient Local
-    TF Prefix: ''
+    TF Prefix: follower_3
     Alpha: 1.0
     Visual Enabled: true
     Collision Enabled: false
@@ -158,7 +158,7 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Durability Policy: Transient Local
-    TF Prefix: ''
+    TF Prefix: follower_4
     Alpha: 1.0
     Visual Enabled: true
     Collision Enabled: false
@@ -172,7 +172,7 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Durability Policy: Transient Local
-    TF Prefix: ''
+    TF Prefix: follower_5
     Alpha: 1.0
     Visual Enabled: true
     Collision Enabled: false
@@ -186,7 +186,7 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Durability Policy: Transient Local
-    TF Prefix: ''
+    TF Prefix: follower_6
     Alpha: 1.0
     Visual Enabled: true
     Collision Enabled: false

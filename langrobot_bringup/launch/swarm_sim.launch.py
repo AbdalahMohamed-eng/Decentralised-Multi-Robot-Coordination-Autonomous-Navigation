@@ -8,6 +8,8 @@
 Thin wrapper around formation_sim.launch.py in swarm mode (swarm_config set).
 environment:=rooms     langrobot_rooms world + config/swarm.yaml (default)
 environment:=warehouse ackermann_simulation warehouse world + config/swarm_warehouse.yaml
+environment:=factory  langrobot_bringup reference factory (worlds/factory.sdf) + config/swarm_factory.yaml
+environment:=factory_dense  factory + seeded obstacles in the open area (worlds/factory_dense.sdf)
 world:= / swarm_config:= override the environment's defaults.
 Reports: ~/.ros/langrobot_missions/<time>/ ; map: exploration.map_save_path in swarm.yaml.
 """
@@ -23,6 +25,8 @@ from launch.substitutions import LaunchConfiguration
 ENVIRONMENTS = {   # environment:=<name> -> (world file, swarm config)
     'rooms': (('langrobot_bringup', 'worlds/langrobot_rooms.sdf'), 'swarm.yaml'),
     'warehouse': (('ackermann_simulation', 'worlds/warehouse.sdf'), 'swarm_warehouse.yaml'),
+    'factory': (('langrobot_bringup', 'worlds/factory.sdf'), 'swarm_factory.yaml'),
+    'factory_dense': (('langrobot_bringup', 'worlds/factory_dense.sdf'), 'swarm_factory_dense.yaml'),
 }
 
 
@@ -40,14 +44,17 @@ def _include(context):
         launch_arguments=args.items())]
 
 
-PASS = ['world', 'swarm_config', 'seed', 'gui', 'rviz', 'explore', 'metrics', 'rviz_config']
+PASS = ['world', 'swarm_config', 'seed', 'gui', 'rviz', 'explore', 'metrics', 'rviz_config',
+        'assembly_mode', 'ultrasonic', 'ultrasonic_safety', 'robots_config', 'fleet_monitor', 'formations', 'operator_flow']
 
 
 def generate_launch_description():
     pkg = get_package_share_directory('langrobot_bringup')
     defaults = {'world': '', 'swarm_config': '', 'seed': '1', 'gui': 'true', 'rviz': 'true',
-                'explore': 'true', 'metrics': 'true', 'rviz_config': os.path.join(pkg, 'rviz', 'swarm.rviz')}
+                'explore': 'true', 'metrics': 'true', 'rviz_config': os.path.join(pkg, 'rviz', 'swarm.rviz'),
+                'assembly_mode': 'simultaneous', 'ultrasonic': 'true', 'ultrasonic_safety': 'true', 'fleet_monitor': 'true', 'formations': 'true', 'operator_flow': 'true',
+                'robots_config': os.path.join(pkg, 'config', 'robots.yaml')}
     return LaunchDescription(
-        [DeclareLaunchArgument('environment', default_value='rooms', description='rooms | warehouse')] +
+        [DeclareLaunchArgument('environment', default_value='rooms', description='rooms | warehouse | factory | factory_dense')] +
         [DeclareLaunchArgument(a, default_value=defaults[a]) for a in PASS] +
         [OpaqueFunction(function=_include)])

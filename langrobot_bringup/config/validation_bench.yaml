@@ -1,0 +1,42 @@
+# Obstacle bench: formation.yaml with 2.0 m spacing so each robot can be driven alone.
+formation:
+  num_followers: 6
+  spacing: 2.0
+  layout: column
+  lateral_offset: 0.3
+  leader_spawn:
+  - 0.0
+  - 0.0
+  - 0.0
+leader_state_publisher:
+  state_rate: 20.0
+  trajectory_rate: 10.0
+  sample_spacing: 0.05
+  history_length: 12.0
+  seed_length: 6.0
+follower_controller:
+  control_rate: 20.0
+  stale_timeout: 0.5
+  v_max: 0.45
+  accel_max: 0.6
+  decel_max: 1.5
+  k_along: 0.9
+  lookahead_min: 0.35
+  lookahead_gain: 0.8
+  lookahead_max: 0.8
+  curvature_slowdown: 0.25
+  curvature_horizon: 1.0
+  hold_tolerance: 0.08
+  max_cross_track: 0.5
+  min_gap: 0.5
+  slow_gap: 0.65
+  wheelbase: 0.23529
+  max_steering_angle: 0.373302
+  odom_reference_offset: 0.13
+teammate_scan_filter:
+  mask_radius: 0.35
+sim_positioning:
+  noise_xy: 0.02
+  noise_yaw: 0.01
+  rate: 10.0
+  filter_alpha: 0.2

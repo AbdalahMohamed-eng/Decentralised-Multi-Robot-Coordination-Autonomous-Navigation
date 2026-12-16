@@ -135,7 +135,7 @@ local_costmap:
         scan: {topic: /leader/scan, max_obstacle_height: 2.0, clearing: true, marking: true,
           data_type: LaserScan, raytrace_max_range: 4.0, raytrace_min_range: 0.0,
           obstacle_max_range: 3.5, obstacle_min_range: 0.0}
-        teammates: {topic: /leader/teammates_cloud, data_type: PointCloud2, marking: true,
+        teammates: {topic: /leader/teammates_cloud, data_type: PointCloud2, sensor_frame: leader/base_footprint, marking: true,
           clearing: false, min_obstacle_height: 0.0, max_obstacle_height: 2.0, obstacle_max_range: 8.0,
           obstacle_min_range: 0.0}
       always_send_full_costmap: false
@@ -158,7 +158,7 @@ global_costmap:
         scan: {topic: /leader/scan, max_obstacle_height: 2.0, clearing: true, marking: true,
           data_type: LaserScan, raytrace_max_range: 6.0, raytrace_min_range: 0.0,
           obstacle_max_range: 5.5, obstacle_min_range: 0.0}
-        teammates: {topic: /leader/teammates_cloud, data_type: PointCloud2, marking: true,
+        teammates: {topic: /leader/teammates_cloud, data_type: PointCloud2, sensor_frame: leader/base_footprint, marking: true,
           clearing: false, min_obstacle_height: 0.0, max_obstacle_height: 2.0, obstacle_max_range: 8.0,
           obstacle_min_range: 0.0}
       static_layer: {plugin: 'nav2_costmap_2d::StaticLayer', map_subscribe_transient_local: true,

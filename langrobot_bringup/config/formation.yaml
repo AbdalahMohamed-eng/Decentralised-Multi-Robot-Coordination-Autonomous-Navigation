@@ -48,3 +48,16 @@ sim_positioning:           # follower_localization:=external (default)
   noise_yaw: 0.01          # [rad]
   rate: 10.0               # [Hz] fix rate
   filter_alpha: 0.2        # low-pass on the map->odom correction
+
+# Formation-integrity policy and fleet safety (langrobot_formation/fleet_monitor). Sim values.
+fleet_monitor:
+  integrity.max_lag: 1.2          # [m] maximum permitted separation: distance behind the slot
+  integrity.max_gap: 2.0          # [m] maximum centre distance between consecutive slots
+  integrity.blocked_time: 0.5     # [s] before the leader is made to wait
+  integrity.block_timeout: 20.0   # [s] longer = persistent -> swarm hold, operator
+  integrity.rejoin_lag: 0.3       # [m] reassembled when every follower is this close to its slot
+  integrity.reform_timeout: 60.0  # [s]
+  integrity.allow_degraded: false # mission policy: continue without a blocked TAIL robot
+  integrity.degraded_after: 5.0   # [s]
+  integrity.degraded_max_detached: 1
+  integrity.degraded_max_travel: 3.0   # [m]

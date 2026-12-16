@@ -34,22 +34,27 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-from langrobot_formation.robot_colors import rgba_string
+from langrobot_formation.robot_registry import load_registry
 
 
-def slots(cfg):
-    """[(name, slot_index, path_offset, lateral_offset)] for the followers."""
+def slots(cfg, follower_names):
+    """[(name, slot_index, path_offset, lateral_offset)]: follower k in registry id order -> slot k
+    (initial slots only; swarm assembly re-assigns slots at run time)."""
     f = cfg['formation']
-    n, d = int(f['num_followers']), float(f['spacing'])
+    d = float(f['spacing'])
     out = []
-    for k in range(1, n + 1):
+    for k, name in enumerate(follower_names, start=1):
         if f.get('layout', 'column') == 'double_column':
             rank = (k + 1) // 2
             lat = f['lateral_offset'] if k % 2 == 1 else -f['lateral_offset']
-            out.append((f'follower_{k}', k, rank * d, float(lat)))
+            out.append((name, k, rank * d, float(lat)))
         else:
-            out.append((f'follower_{k}', k, k * d, 0.0))
+            out.append((name, k, k * d, 0.0))
     return out
+
+
+US_SENSORS = ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left',
+              'rear_outer_right']
 
 
 def controller_yaml(ns, base_cfg, out_dir):
@@ -80,7 +85,18 @@ def launch_setup(context, *args, **kwargs):
     with open(os.path.join(ack_bringup, 'config', 'controllers.yaml')) as fh:
         base_ctrl = yaml.safe_load(fh)
     out_dir = tempfile.mkdtemp(prefix='langrobot_')
+    reg = load_registry(lc('robots_config'))            # permanent robot identities
+    leader_ns = reg.leader.namespace
+    if leader_ns != 'leader':   # Nav2 (leader_nav.launch.py) and SLAM frames are configured for /leader
+        raise RuntimeError(f"the registry leader must use namespace 'leader', got {leader_ns!r}")
+    use_us = lc('ultrasonic') == 'true'
+    use_safety = lc('ultrasonic_safety') == 'true'
+    if use_safety and not use_us:
+        raise RuntimeError('ultrasonic_safety:=true needs ultrasonic:=true')
+    def nominal_topic(ns):   # noqa: E306  nominal controllers publish here; the supervisor forwards
+        return f'/{ns}/cmd_vel_nominal' if use_safety else f'/{ns}/cmd_vel_stamped'
     use_nav = lc('nav') == 'true'
+    use_fleet = use_safety and lc('fleet_monitor') == 'true'
     loc_mode = lc('follower_localization')
     if loc_mode not in ('external', 'odom'):
         raise RuntimeError("follower_localization must be 'external' or 'odom'")
@@ -95,24 +111,27 @@ def launch_setup(context, *args, **kwargs):
         if cfg['formation'].get('layout', 'column') != 'column' or \
                 abs(float(cfg['formation']['spacing']) - float(swarm['assembly']['spacing'])) > 1e-6:
             raise RuntimeError('swarm mode supports the column layout with formation.spacing == assembly.spacing')
-        cfg['formation']['num_followers'] = int(swarm.get('num_followers', 6))
-    follower_slots = slots(cfg)
+        if int(swarm.get('num_followers', len(reg.followers))) != len(reg.followers):
+            raise RuntimeError('swarm num_followers does not match the robot registry')
+    cfg['formation']['num_followers'] = len(reg.followers)
+    follower_slots = slots(cfg, [r.namespace for r in reg.followers])
     if swarm is not None:
         from langrobot_formation.prior_map import deployment
         poses, _, _ = deployment(swarm, lc('world'), int(lc('seed')))
         lx, ly, lyaw = poses[0]
-        robots = [('leader', lx, ly, lyaw, True)] + [
+        robots = [(leader_ns, lx, ly, lyaw, True)] + [
             (name, *poses[k], False) for k, (name, _, _, _) in enumerate(follower_slots, start=1)]
     else:
         lx, ly, lyaw = [float(v) for v in cfg['formation']['leader_spawn']]
-        robots = [('leader', lx, ly, lyaw, True)]
+        robots = [(leader_ns, lx, ly, lyaw, True)]
         for name, _, off, lat in follower_slots:
             # Spawn on the slot: `off` behind the leader along its heading, `lat` to the left.
             x = lx - off * math.cos(lyaw) - lat * math.sin(lyaw)
             y = ly - off * math.sin(lyaw) + lat * math.cos(lyaw)
             robots.append((name, x, y, lyaw, False))
 
-    actions = [LogInfo(msg=f'LangRobot: {len(robots)} robots, generated params in {out_dir}')]
+    actions = [LogInfo(msg=f'LangRobot: {len(robots)} robots ' + ', '.join(
+        f'ID {reg.id_of(r[0])}={r[0]}' for r in robots) + f'; generated params in {out_dir}')]
     if swarm is not None:
         actions.append(LogInfo(msg=f"LangRobot swarm deployment (seed {lc('seed')}): " + ', '.join(
             f'{r[0]} ({r[1]:.2f}, {r[2]:.2f}, {r[3]:+.2f})' for r in robots)))
@@ -147,6 +166,11 @@ def launch_setup(context, *args, **kwargs):
         bridge_cfg.append({'ros_topic_name': '/langrobot/ground_truth', 'gz_topic_name': f'/model/{r[0]}/ground_truth/pose',
                            'ros_type_name': 'tf2_msgs/msg/TFMessage', 'gz_type_name': 'gz.msgs.Pose_V',
                            'direction': 'GZ_TO_ROS'})
+        if use_us:   # simulated ultrasonic ray cones (see ultrasonic_sim_adapter)
+            for s in ('front_array', 'rear_array'):      # cone readings are derived (sim adapter)
+                t = f'/{r[0]}/ultrasonic/{s}/scan'
+                bridge_cfg.append({'ros_topic_name': t, 'gz_topic_name': t, 'ros_type_name': 'sensor_msgs/msg/LaserScan',
+                                   'gz_type_name': 'gz.msgs.LaserScan', 'direction': 'GZ_TO_ROS'})
     bridge_file = os.path.join(out_dir, 'bridge.yaml')
     with open(bridge_file, 'w') as fh:
         yaml.safe_dump(bridge_cfg, fh, sort_keys=False)
@@ -163,7 +187,8 @@ def launch_setup(context, *args, **kwargs):
             mappings={'hardware': 'false', 'namespace': ns, 'frame_prefix': f'{ns}/',
                       'enable_lidar': 'true' if is_leader else 'false', 'enable_camera': 'false',
                       'lidar_topic': f'/{ns}/scan', 'controllers_file': ctrl_file,
-                      'ground_truth_pose': 'true', 'id_color': rgba_string(ns)}).toxml()
+                      'ground_truth_pose': 'true', 'enable_ultrasonic': 'true' if use_us else 'false',
+                      'id_color': '{} {} {} 1'.format(*reg.by_namespace(ns).color)}).toxml()
         actions.append(Node(package='robot_state_publisher', executable='robot_state_publisher',
                             namespace=ns, output='log',
                             parameters=[{'robot_description': urdf, 'use_sim_time': True,
@@ -193,7 +218,7 @@ def launch_setup(context, *args, **kwargs):
         if is_leader:
             leader_ready_actions += [
                 Node(package='ackermann_bringup', executable='twist_stamper.py', name='twist_stamper',
-                     namespace=ns, output='log',
+                     namespace=ns, output='log', remappings=[('cmd_vel_stamped', nominal_topic(ns))],
                      parameters=[{'use_sim_time': True, 'frame_id': f'{ns}/base_footprint'}]),
                 Node(package='langrobot_formation', executable='teammate_scan_filter', output='screen',
                      parameters=[cfg.get('teammate_scan_filter', {}),
@@ -205,7 +230,8 @@ def launch_setup(context, *args, **kwargs):
                                   'base_frame': 'leader/base_footprint',
                                   'scan_topic': '/leader/scan_filtered'}]),
                 Node(package='langrobot_formation', executable='leader_state_publisher', output='screen',
-                     parameters=[cfg.get('leader_state_publisher', {}), {'use_sim_time': True}]),
+                     parameters=[cfg.get('leader_state_publisher', {}),
+                                 {'use_sim_time': True, 'leader_name': ns, 'robot_id': reg.id_of(ns)}]),
             ]
             if use_nav:
                 leader_ready_actions.append(TimerAction(period=5.0, actions=[IncludeLaunchDescription(
@@ -225,11 +251,13 @@ def launch_setup(context, *args, **kwargs):
         if not is_leader:
             slot = next(sl for sl in follower_slots if sl[0] == ns)
             params = dict(cfg.get('follower_controller', {}))
-            params.update({'robot_name': ns, 'slot_index': slot[1], 'path_offset': slot[2],
+            params.update({'robot_name': ns, 'robot_id': reg.id_of(ns), 'cmd_topic': nominal_topic(ns),
+                           'slot_index': slot[1], 'path_offset': slot[2],
                            'lateral_offset': slot[3], 'use_sim_time': True,
                            'localization': loc_mode, 'initial_pose': [mx, my, myaw]})
             if loc_mode == 'external':
                 params['odom_reference_offset'] = 0.0  # map->odom correction already absorbs it
+            params['require_lease'] = use_fleet
             if swarm is not None:
                 params['activation_topic'] = '/langrobot/formation_activation'
             ctrl = Node(package='langrobot_formation', executable='follower_controller',
@@ -242,6 +270,31 @@ def launch_setup(context, *args, **kwargs):
             TimerAction(period=2.0, actions=leader_ready_actions)]
         actions.append(RegisterEventHandler(OnProcessExit(target_action=spawner, on_exit=on_ready[i] + nxt)))
 
+    if use_us:
+        actions.append(Node(package='langrobot_formation', executable='ultrasonic_sim_adapter', output='log',
+                            parameters=[{'use_sim_time': True, 'robots': [r[0] for r in robots],
+                                         'sensors': US_SENSORS, 'config_file': lc('ultrasonic_config')}]))
+    if use_safety:   # one supervisor per robot: the only publisher to /<ns>/cmd_vel_stamped
+        for r in robots:
+            params = {'use_sim_time': True, 'robot_id': reg.id_of(r[0]), 'robot_name': r[0],
+                      'config_file': lc('ultrasonic_config'), 'require_safety_authority': use_fleet}
+            if r[4]:   # leader: must have a live LiDAR; waits for a blocked follower
+                params['required_scan_topic'] = f'/{r[0]}/scan'
+                if use_fleet:
+                    params['wait_topic'] = '/langrobot/leader_wait'
+            actions.append(Node(package='langrobot_formation', executable='ultrasonic_safety',
+                                name='ultrasonic_safety', namespace=r[0], output='screen', parameters=[params]))
+    if use_fleet:
+        actions.append(Node(package='langrobot_formation', executable='fleet_monitor', output='screen',
+                            parameters=[cfg.get('fleet_monitor', {}),
+                                        {'use_sim_time': True, 'registry_file': lc('robots_config'),
+                                         'require_coordinator': swarm is not None}]))
+        if lc('formations') == 'true':
+            # The manager starts from the slots the followers were launched with (any spacing / layout).
+            actions.append(Node(package='langrobot_formation', executable='formation_manager', output='screen',
+                                parameters=[{'use_sim_time': True, 'registry_file': lc('robots_config'),
+                                             'initial_path_offsets': [float(s[2]) for s in follower_slots],
+                                             'initial_lateral_offsets': [float(s[3]) for s in follower_slots]}]))
     if loc_mode == 'external':
         actions.append(Node(package='langrobot_formation', executable='sim_positioning', output='screen',
                             parameters=[cfg.get('sim_positioning', {}),
@@ -249,7 +302,9 @@ def launch_setup(context, *args, **kwargs):
                                          'robots': [r[0] for r in robots if not r[4]]}]))
     actions += [
         Node(package='langrobot_formation', executable='formation_visualizer', output='log',
-             parameters=[{'use_sim_time': True}]),
+             parameters=[{'use_sim_time': True, 'robots': [r.namespace for r in reg.robots],
+                          'robot_ids': [r.id for r in reg.robots],
+                          'robot_colors': [c for r in reg.robots for c in r.color]}]),
         Node(package='langrobot_formation', executable='metrics_logger', output='screen',
              parameters=[{'use_sim_time': True, 'robots': [r[0] for r in robots],
                           'leader_spawn': [lx, ly, lyaw]}],
@@ -262,7 +317,12 @@ def launch_setup(context, *args, **kwargs):
         actions.append(Node(package='langrobot_formation', executable='swarm_mission', output='screen',
                             parameters=[{'use_sim_time': True, 'config_file': swarm_file,
                                          'world_file': lc('world'), 'leader_spawn': [lx, ly, lyaw],
-                                         'seed': int(lc('seed')), 'explore': lc('explore') == 'true'}]))
+                                         'seed': int(lc('seed')), 'explore': lc('explore') == 'true',
+                                         'registry_file': lc('robots_config'),
+                                         'assembly_mode': lc('assembly_mode'),
+                                         'cmd_topic': 'cmd_vel_nominal' if use_safety else 'cmd_vel_stamped',
+                                         'safety_enabled': use_safety,
+                                         'operator_flow': lc('operator_flow') == 'true'}]))
     return actions
 
 
@@ -296,6 +356,20 @@ def generate_launch_description():
                               description='swarm mission config (empty = original formation demo)'),
         DeclareLaunchArgument('seed', default_value='1', description='swarm mode: random deployment seed'),
         DeclareLaunchArgument('explore', default_value='true', description='swarm mode: explore after assembly'),
+        DeclareLaunchArgument('robots_config', default_value=os.path.join(pkg, 'config', 'robots.yaml'),
+                              description='robot registry: permanent ids, namespaces, roles'),
+        DeclareLaunchArgument('ultrasonic', default_value='true', description='3 front + 5 rear ultrasonic sensors per robot'),
+        DeclareLaunchArgument('ultrasonic_safety', default_value='true',
+                              description='per-robot ultrasonic safety supervisor in the command path'),
+        DeclareLaunchArgument('fleet_monitor', default_value='true',
+                              description='swarm safety authority: software E-stop, heartbeat, fault detection'),
+        DeclareLaunchArgument('operator_flow', default_value='false',
+                              description='swarm mode: operator selects/confirms the formation, starts exploration'),
+        DeclareLaunchArgument('formations', default_value='true',
+                              description='numeric formation commands (formation_manager)'),
+        DeclareLaunchArgument('ultrasonic_config', default_value=os.path.join(pkg, 'config', 'ultrasonic.yaml')),
+        DeclareLaunchArgument('assembly_mode', default_value='simultaneous',
+                              description='swarm mode: simultaneous | sequential'),
         DeclareLaunchArgument('follower_localization', default_value='external',
                               description="external: simulated positioning (noisy Gazebo pose, "
                                           "UWB/mocap stand-in) corrects map->odom; odom: wheel odometry only"),
