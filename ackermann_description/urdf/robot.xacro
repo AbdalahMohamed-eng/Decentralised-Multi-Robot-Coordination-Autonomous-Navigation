@@ -20,10 +20,14 @@
     <xacro:arg name="controllers_file" default=""/>   <!-- per-robot ros2_control params (required when namespace is set) -->
     <xacro:arg name="ground_truth_pose" default="false"/> <!-- Gazebo publishes /model/<ns>/ground_truth/pose (20 Hz) -->
     <xacro:arg name="id_color" default=""/>          <!-- "r g b a": coloured ID marker on the roof (visual only) -->
+    <xacro:arg name="enable_ultrasonic" default="false"/> <!-- three front ultrasonic sensors (ultrasonic.xacro) -->
 
     <xacro:include filename="base.xacro"/>
     <xacro:include filename="sensors.xacro"/>
     <xacro:include filename="control.xacro"/>
+    <xacro:if value="$(arg enable_ultrasonic)">
+        <xacro:include filename="ultrasonic.xacro"/>
+    </xacro:if>
 
     <!-- Multi-robot identification (visual only, no collision/inertia): a flat coloured disc on the
          roof, visible in Gazebo and in RViz. It spans 0.153-0.173 m above base_link, i.e. BELOW the
