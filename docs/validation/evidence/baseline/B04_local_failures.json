@@ -1,0 +1,180 @@
+{
+ "ready": true,
+ "nominal_source_silent": {
+  "robot": "follower_1",
+  "speed_before": 0.35,
+  "speed_after": 0.0,
+  "stopped": true,
+  "time_to_standstill_s": 0.34,
+  "distance_after_injection_m": 0.097,
+  "safety_status": 0
+ },
+ "safety_supervisor_crash": {
+  "robot": "follower_2",
+  "speed_before": 0.337,
+  "speed_after": 0.0,
+  "stopped": true,
+  "time_to_standstill_s": 0.61,
+  "distance_after_injection_m": 0.192,
+  "safety_status": 0
+ },
+ "safety_supervisor_hang": {
+  "robot": "follower_3",
+  "speed_before": 0.35,
+  "speed_after": 0.0,
+  "stopped": true,
+  "time_to_standstill_s": 0.53,
+  "distance_after_injection_m": 0.164,
+  "safety_status": 0
+ },
+ "all_ultrasonic_lost": {
+  "robot": "follower_4",
+  "speed_before": 0.35,
+  "speed_after": 0.0,
+  "stopped": true,
+  "time_to_standstill_s": 0.41,
+  "distance_after_injection_m": 0.125,
+  "safety_status": 4
+ },
+ "after_sensor_loss_all_status": {
+  "leader": 4,
+  "follower_1": 4,
+  "follower_2": 0,
+  "follower_3": 0,
+  "follower_4": 4,
+  "follower_5": 4,
+  "follower_6": 4
+ },
+ "_collisions": [],
+ "_min_pair_centre_m": 1.216,
+ "_min_pair": "follower_1-leader",
+ "_safety_transitions": [
+  [
+   0.05,
+   "follower_3",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_4",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_1",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_5",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "leader",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_2",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_6",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   3.65,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   5.1,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   6.65,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   8.25,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   9.7,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   10.75,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   11.55,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   19.4,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   20.8,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   48.65,
+   "leader",
+   4,
+   "front_left stale"
+  ],
+  [
+   48.7,
+   "follower_1",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   48.7,
+   "follower_4",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   48.7,
+   "follower_5",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   48.7,
+   "follower_6",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ]
+ ],
+ "_phases": []
+}

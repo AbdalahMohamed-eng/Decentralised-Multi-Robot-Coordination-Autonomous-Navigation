@@ -1,0 +1,441 @@
+{
+ "driving": true,
+ "injected": "map->odom of follower_3 shifted 0.6 m sideways",
+ "timeline": [
+  {
+   "t": 8.1,
+   "speed": {
+    "leader": 0.337,
+    "follower_1": 0.356,
+    "follower_2": 0.348,
+    "follower_3": 0.0,
+    "follower_4": 0.0,
+    "follower_5": 0.0,
+    "follower_6": 0.001
+   },
+   "follower_status": {
+    "follower_1": 1,
+    "follower_2": 1,
+    "follower_3": 4,
+    "follower_4": 1,
+    "follower_5": 4,
+    "follower_6": 1
+   },
+   "safety": {
+    "leader": 0,
+    "follower_1": 0,
+    "follower_2": 1,
+    "follower_3": 0,
+    "follower_4": 3,
+    "follower_5": 1,
+    "follower_6": 1
+   },
+   "leader_xy": [
+    4.31,
+    -0.0
+   ]
+  },
+  {
+   "t": 10.1,
+   "speed": {
+    "leader": 0.336,
+    "follower_1": 0.342,
+    "follower_2": 0.344,
+    "follower_3": 0.0,
+    "follower_4": 0.0,
+    "follower_5": 0.005,
+    "follower_6": 0.0
+   },
+   "follower_status": {
+    "follower_1": 1,
+    "follower_2": 1,
+    "follower_3": "SILENT",
+    "follower_4": 1,
+    "follower_5": 4,
+    "follower_6": 4
+   },
+   "safety": {
+    "leader": 0,
+    "follower_1": 0,
+    "follower_2": 1,
+    "follower_3": 0,
+    "follower_4": 3,
+    "follower_5": 1,
+    "follower_6": 1
+   },
+   "leader_xy": [
+    5.0,
+    -0.01
+   ]
+  },
+  {
+   "t": 12.1,
+   "speed": {
+    "leader": 0.0,
+    "follower_1": 0.0,
+    "follower_2": 0.0,
+    "follower_3": 0.0,
+    "follower_4": 0.0,
+    "follower_5": 0.0,
+    "follower_6": 0.0
+   },
+   "follower_status": {
+    "follower_1": 3,
+    "follower_2": 3,
+    "follower_3": "SILENT",
+    "follower_4": 3,
+    "follower_5": 3,
+    "follower_6": 3
+   },
+   "safety": {
+    "leader": 1,
+    "follower_1": 0,
+    "follower_2": 0,
+    "follower_3": 0,
+    "follower_4": 3,
+    "follower_5": 1,
+    "follower_6": 1
+   },
+   "leader_xy": [
+    5.29,
+    -0.0
+   ]
+  },
+  {
+   "t": 14.1,
+   "speed": {
+    "leader": 0.0,
+    "follower_1": 0.0,
+    "follower_2": 0.0,
+    "follower_3": 0.0,
+    "follower_4": 0.0,
+    "follower_5": 0.0,
+    "follower_6": 0.0
+   },
+   "follower_status": {
+    "follower_1": 3,
+    "follower_2": 3,
+    "follower_3": "SILENT",
+    "follower_4": 3,
+    "follower_5": 3,
+    "follower_6": 3
+   },
+   "safety": {
+    "leader": 1,
+    "follower_1": 0,
+    "follower_2": 0,
+    "follower_3": 0,
+    "follower_4": 3,
+    "follower_5": 1,
+    "follower_6": 1
+   },
+   "leader_xy": [
+    5.29,
+    -0.0
+   ]
+  }
+ ],
+ "standstill_since_s": {
+  "follower_3": 8.14,
+  "follower_4": 8.14,
+  "follower_5": 8.14,
+  "follower_6": 8.14,
+  "follower_2": 10.93,
+  "follower_1": 11.03,
+  "leader": 11.25
+ },
+ "distance_after_injection_m": {
+  "leader": 3.808,
+  "follower_1": 3.693,
+  "follower_2": 3.698,
+  "follower_3": 0.024,
+  "follower_4": 0.325,
+  "follower_5": 0.649,
+  "follower_6": 0.975
+ },
+ "final_speed": {
+  "leader": 0.0,
+  "follower_1": 0.0,
+  "follower_2": 0.0,
+  "follower_3": 0.0,
+  "follower_4": 0.0,
+  "follower_5": 0.0,
+  "follower_6": 0.0
+ },
+ "final_follower_status": {
+  "follower_1": 3,
+  "follower_2": 3,
+  "follower_3": "SILENT",
+  "follower_4": 3,
+  "follower_5": 3,
+  "follower_6": 3
+ },
+ "final_safety": {
+  "leader": 1,
+  "follower_1": 0,
+  "follower_2": 0,
+  "follower_3": 0,
+  "follower_4": 3,
+  "follower_5": 1,
+  "follower_6": 1
+ },
+ "collisions": [],
+ "min_pair_centre_m": 0.474,
+ "follower_3_lateral_motion_m": -0.0,
+ "_collisions": [],
+ "_min_pair_centre_m": 0.474,
+ "_min_pair": "follower_4-follower_3",
+ "_safety_transitions": [
+  [
+   0.05,
+   "follower_2",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_4",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_5",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_6",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_3",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "leader",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_1",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.1,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   3.1,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   3.15,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   4.3,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   5.45,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   7.3,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   7.9,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   8.7,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   14.1,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   14.75,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   15.9,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   16.8,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   17.3,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   18.35,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   18.7,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   18.75,
+   "follower_4",
+   3,
+   "free 0.19 m <= stopping distance"
+  ],
+  [
+   18.9,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   19.1,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   19.25,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   19.25,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   19.3,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   19.35,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   19.4,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   19.65,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   20.75,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   21.65,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   21.9,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   24.35,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   26.5,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   27.3,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   28.55,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   28.65,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   28.85,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   29.0,
+   "follower_2",
+   0,
+   ""
+  ]
+ ],
+ "_phases": [],
+ "_fleet_events": [],
+ "_fleet_final": {},
+ "_sim_time_s": 32.0,
+ "_wall_time_s": 119.5
+}

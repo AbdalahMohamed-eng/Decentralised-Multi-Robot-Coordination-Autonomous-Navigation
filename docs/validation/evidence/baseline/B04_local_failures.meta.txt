@@ -1,0 +1,7 @@
+name: B04_local_failures
+date: 2026-12-03T09:00:29+02:00
+launch: langrobot_bringup formation_sim.launch.py gui:=false rviz:=false metrics:=false nav:=false world:=/home/abdalah/ackermann_ws/install/langrobot_bringup/share/langrobot_bringup/worlds/validation_flat.sdf formation_config:=/home/abdalah/ackermann_ws/install/langrobot_bringup/share/langrobot_bringup/config/validation_bench.yaml
+probe: timeout 450 python3 -u probe.py local_failures
+ROS_DOMAIN_ID=42 RMW=rmw_fastrtps_cpp ROS_LOCALHOST_ONLY=1 (private net namespace)
+feature/langrobot-formation
+probe exit 0

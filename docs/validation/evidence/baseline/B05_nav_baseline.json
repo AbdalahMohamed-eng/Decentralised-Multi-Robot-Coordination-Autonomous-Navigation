@@ -1,0 +1,225 @@
+{
+ "driving": true,
+ "duration_s": 14.0,
+ "final_leader_gt": [
+  3.839,
+  -0.001,
+  -0.003
+ ],
+ "goal_error_m": 0.161,
+ "spacing_m": [
+  0.724,
+  0.808,
+  0.795,
+  0.792,
+  0.796,
+  0.809
+ ],
+ "follower_errors": {
+  "follower_1": {
+   "along": -0.086,
+   "cross": 0.004,
+   "status": 2
+  },
+  "follower_2": {
+   "along": -0.069,
+   "cross": -0.01,
+   "status": 2
+  },
+  "follower_3": {
+   "along": -0.066,
+   "cross": 0.006,
+   "status": 2
+  },
+  "follower_4": {
+   "along": -0.075,
+   "cross": 0.015,
+   "status": 2
+  },
+  "follower_5": {
+   "along": -0.083,
+   "cross": -0.006,
+   "status": 2
+  },
+  "follower_6": {
+   "along": -0.093,
+   "cross": -0.005,
+   "status": 2
+  }
+ },
+ "pass": true,
+ "_collisions": [],
+ "_min_pair_centre_m": 0.724,
+ "_min_pair": "follower_1-leader",
+ "_safety_transitions": [
+  [
+   0.05,
+   "leader",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_2",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_3",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_5",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_6",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_1",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_4",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.1,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   1.6,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   1.65,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   12.55,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   13.55,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   14.15,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   14.65,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   15.15,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   20.15,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   20.35,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   20.7,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   21.0,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   21.35,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   21.7,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   22.45,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   22.8,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   22.9,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   25.16,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   25.35,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   27.75,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   30.9,
+   "follower_1",
+   1,
+   ""
+  ]
+ ],
+ "_phases": []
+}

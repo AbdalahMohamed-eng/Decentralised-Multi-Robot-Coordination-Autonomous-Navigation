@@ -1,0 +1,882 @@
+{
+ "ready": true,
+ "sim_seconds": 10.0,
+ "wall_seconds": 30.33,
+ "real_time_factor": 0.33,
+ "rates_hz_sim": {
+  "/follower_1/cmd_vel_stamped": 20.0,
+  "/follower_1/joint_states": 25.0,
+  "/follower_1/safety_status": 20.0,
+  "/follower_1/ultrasonic/front": 15.1,
+  "/follower_1/ultrasonic/front_left": 15.1,
+  "/follower_1/ultrasonic/front_right": 15.1,
+  "/follower_2/cmd_vel_stamped": 20.0,
+  "/follower_2/joint_states": 25.0,
+  "/follower_2/safety_status": 20.0,
+  "/follower_2/ultrasonic/front": 15.1,
+  "/follower_2/ultrasonic/front_left": 15.1,
+  "/follower_2/ultrasonic/front_right": 15.1,
+  "/follower_3/cmd_vel_stamped": 20.0,
+  "/follower_3/joint_states": 25.0,
+  "/follower_3/safety_status": 20.0,
+  "/follower_3/ultrasonic/front": 15.1,
+  "/follower_3/ultrasonic/front_left": 15.1,
+  "/follower_3/ultrasonic/front_right": 15.1,
+  "/follower_4/cmd_vel_stamped": 20.0,
+  "/follower_4/joint_states": 25.0,
+  "/follower_4/safety_status": 20.0,
+  "/follower_4/ultrasonic/front": 15.1,
+  "/follower_4/ultrasonic/front_left": 15.1,
+  "/follower_4/ultrasonic/front_right": 15.1,
+  "/follower_5/cmd_vel_stamped": 20.0,
+  "/follower_5/joint_states": 25.0,
+  "/follower_5/safety_status": 20.0,
+  "/follower_5/ultrasonic/front": 15.1,
+  "/follower_5/ultrasonic/front_left": 15.1,
+  "/follower_5/ultrasonic/front_right": 15.1,
+  "/follower_6/cmd_vel_stamped": 20.0,
+  "/follower_6/joint_states": 25.0,
+  "/follower_6/safety_status": 20.0,
+  "/follower_6/ultrasonic/front": 15.1,
+  "/follower_6/ultrasonic/front_left": 15.1,
+  "/follower_6/ultrasonic/front_right": 15.2,
+  "/langrobot/follower_states": 112.0,
+  "/langrobot/leader_state": 20.0,
+  "/leader/cmd_vel_stamped": 0.0,
+  "/leader/joint_states": 25.0,
+  "/leader/safety_status": 20.0,
+  "/leader/scan": 10.0,
+  "/leader/scan_filtered": 10.0,
+  "/leader/ultrasonic/front": 15.2,
+  "/leader/ultrasonic/front_left": 15.2,
+  "/leader/ultrasonic/front_right": 15.1
+ },
+ "silent_topics": [
+  "/leader/cmd_vel_stamped"
+ ],
+ "sensors_publishing": 21,
+ "publishers": {
+  "/leader/cmd_vel_stamped": [
+   "/leader/ultrasonic_safety"
+  ],
+  "/leader/cmd_vel_nominal": [
+   "/leader/twist_stamper",
+   "/validation_probe"
+  ],
+  "/leader/ackermann_controller/reference": [],
+  "/leader/cmd_vel_stamped (subscribers)": [
+   "/leader/ackermann_controller"
+  ],
+  "/follower_1/cmd_vel_stamped": [
+   "/follower_1/ultrasonic_safety"
+  ],
+  "/follower_1/cmd_vel_nominal": [
+   "/follower_1_controller",
+   "/validation_probe"
+  ],
+  "/follower_1/ackermann_controller/reference": [],
+  "/follower_1/cmd_vel_stamped (subscribers)": [
+   "/follower_1/ackermann_controller"
+  ],
+  "/follower_2/cmd_vel_stamped": [
+   "/follower_2/ultrasonic_safety"
+  ],
+  "/follower_2/cmd_vel_nominal": [
+   "/follower_2_controller",
+   "/validation_probe"
+  ],
+  "/follower_2/ackermann_controller/reference": [],
+  "/follower_2/cmd_vel_stamped (subscribers)": [
+   "/follower_2/ackermann_controller"
+  ],
+  "/follower_3/cmd_vel_stamped": [
+   "/follower_3/ultrasonic_safety"
+  ],
+  "/follower_3/cmd_vel_nominal": [
+   "/follower_3_controller",
+   "/validation_probe"
+  ],
+  "/follower_3/ackermann_controller/reference": [],
+  "/follower_3/cmd_vel_stamped (subscribers)": [
+   "/follower_3/ackermann_controller"
+  ],
+  "/follower_4/cmd_vel_stamped": [
+   "/follower_4/ultrasonic_safety"
+  ],
+  "/follower_4/cmd_vel_nominal": [
+   "/follower_4_controller",
+   "/validation_probe"
+  ],
+  "/follower_4/ackermann_controller/reference": [],
+  "/follower_4/cmd_vel_stamped (subscribers)": [
+   "/follower_4/ackermann_controller"
+  ],
+  "/follower_5/cmd_vel_stamped": [
+   "/follower_5/ultrasonic_safety"
+  ],
+  "/follower_5/cmd_vel_nominal": [
+   "/follower_5_controller",
+   "/validation_probe"
+  ],
+  "/follower_5/ackermann_controller/reference": [],
+  "/follower_5/cmd_vel_stamped (subscribers)": [
+   "/follower_5/ackermann_controller"
+  ],
+  "/follower_6/cmd_vel_stamped": [
+   "/follower_6/ultrasonic_safety"
+  ],
+  "/follower_6/cmd_vel_nominal": [
+   "/follower_6_controller",
+   "/validation_probe"
+  ],
+  "/follower_6/ackermann_controller/reference": [],
+  "/follower_6/cmd_vel_stamped (subscribers)": [
+   "/follower_6/ackermann_controller"
+  ]
+ },
+ "multiple_final_publishers": [],
+ "qos": {
+  "/langrobot/leader_state": [
+   "leader_state_publisher: RELIABLE/VOLATILE"
+  ],
+  "/langrobot/follower_states": [
+   "follower_5_controller: RELIABLE/VOLATILE",
+   "follower_2_controller: RELIABLE/VOLATILE",
+   "follower_6_controller: RELIABLE/VOLATILE",
+   "follower_3_controller: RELIABLE/VOLATILE",
+   "follower_4_controller: RELIABLE/VOLATILE",
+   "follower_1_controller: RELIABLE/VOLATILE"
+  ],
+  "/langrobot/leader_trajectory": [
+   "leader_state_publisher: RELIABLE/VOLATILE"
+  ],
+  "/leader/safety_status": [
+   "ultrasonic_safety: RELIABLE/VOLATILE"
+  ],
+  "/leader/ultrasonic/front": [
+   "ultrasonic_sim_adapter: RELIABLE/VOLATILE"
+  ],
+  "/langrobot/mission_phase": []
+ },
+ "tf_frames": 119,
+ "tf_frames_with_multiple_parents": {},
+ "tf_roots": [
+  "map"
+ ],
+ "tf_per_robot": {
+  "leader": [
+   "leader/base_footprint",
+   "leader/base_link",
+   "leader/camera_link",
+   "leader/camera_optical_frame",
+   "leader/front_left_steering_link",
+   "leader/front_left_wheel_link",
+   "leader/front_right_steering_link",
+   "leader/front_right_wheel_link",
+   "leader/id_marker",
+   "leader/imu_link",
+   "leader/lidar_link",
+   "leader/odom",
+   "leader/rear_left_wheel_link",
+   "leader/rear_right_wheel_link",
+   "leader/ultrasonic_front_left_link",
+   "leader/ultrasonic_front_link",
+   "leader/ultrasonic_front_right_link"
+  ],
+  "follower_1": [
+   "follower_1/base_footprint",
+   "follower_1/base_link",
+   "follower_1/camera_link",
+   "follower_1/camera_optical_frame",
+   "follower_1/front_left_steering_link",
+   "follower_1/front_left_wheel_link",
+   "follower_1/front_right_steering_link",
+   "follower_1/front_right_wheel_link",
+   "follower_1/id_marker",
+   "follower_1/imu_link",
+   "follower_1/lidar_link",
+   "follower_1/odom",
+   "follower_1/rear_left_wheel_link",
+   "follower_1/rear_right_wheel_link",
+   "follower_1/ultrasonic_front_left_link",
+   "follower_1/ultrasonic_front_link",
+   "follower_1/ultrasonic_front_right_link"
+  ],
+  "follower_2": [
+   "follower_2/base_footprint",
+   "follower_2/base_link",
+   "follower_2/camera_link",
+   "follower_2/camera_optical_frame",
+   "follower_2/front_left_steering_link",
+   "follower_2/front_left_wheel_link",
+   "follower_2/front_right_steering_link",
+   "follower_2/front_right_wheel_link",
+   "follower_2/id_marker",
+   "follower_2/imu_link",
+   "follower_2/lidar_link",
+   "follower_2/odom",
+   "follower_2/rear_left_wheel_link",
+   "follower_2/rear_right_wheel_link",
+   "follower_2/ultrasonic_front_left_link",
+   "follower_2/ultrasonic_front_link",
+   "follower_2/ultrasonic_front_right_link"
+  ],
+  "follower_3": [
+   "follower_3/base_footprint",
+   "follower_3/base_link",
+   "follower_3/camera_link",
+   "follower_3/camera_optical_frame",
+   "follower_3/front_left_steering_link",
+   "follower_3/front_left_wheel_link",
+   "follower_3/front_right_steering_link",
+   "follower_3/front_right_wheel_link",
+   "follower_3/id_marker",
+   "follower_3/imu_link",
+   "follower_3/lidar_link",
+   "follower_3/odom",
+   "follower_3/rear_left_wheel_link",
+   "follower_3/rear_right_wheel_link",
+   "follower_3/ultrasonic_front_left_link",
+   "follower_3/ultrasonic_front_link",
+   "follower_3/ultrasonic_front_right_link"
+  ],
+  "follower_4": [
+   "follower_4/base_footprint",
+   "follower_4/base_link",
+   "follower_4/camera_link",
+   "follower_4/camera_optical_frame",
+   "follower_4/front_left_steering_link",
+   "follower_4/front_left_wheel_link",
+   "follower_4/front_right_steering_link",
+   "follower_4/front_right_wheel_link",
+   "follower_4/id_marker",
+   "follower_4/imu_link",
+   "follower_4/lidar_link",
+   "follower_4/odom",
+   "follower_4/rear_left_wheel_link",
+   "follower_4/rear_right_wheel_link",
+   "follower_4/ultrasonic_front_left_link",
+   "follower_4/ultrasonic_front_link",
+   "follower_4/ultrasonic_front_right_link"
+  ],
+  "follower_5": [
+   "follower_5/base_footprint",
+   "follower_5/base_link",
+   "follower_5/camera_link",
+   "follower_5/camera_optical_frame",
+   "follower_5/front_left_steering_link",
+   "follower_5/front_left_wheel_link",
+   "follower_5/front_right_steering_link",
+   "follower_5/front_right_wheel_link",
+   "follower_5/id_marker",
+   "follower_5/imu_link",
+   "follower_5/lidar_link",
+   "follower_5/odom",
+   "follower_5/rear_left_wheel_link",
+   "follower_5/rear_right_wheel_link",
+   "follower_5/ultrasonic_front_left_link",
+   "follower_5/ultrasonic_front_link",
+   "follower_5/ultrasonic_front_right_link"
+  ],
+  "follower_6": [
+   "follower_6/base_footprint",
+   "follower_6/base_link",
+   "follower_6/camera_link",
+   "follower_6/camera_optical_frame",
+   "follower_6/front_left_steering_link",
+   "follower_6/front_left_wheel_link",
+   "follower_6/front_right_steering_link",
+   "follower_6/front_right_wheel_link",
+   "follower_6/id_marker",
+   "follower_6/imu_link",
+   "follower_6/lidar_link",
+   "follower_6/odom",
+   "follower_6/rear_left_wheel_link",
+   "follower_6/rear_right_wheel_link",
+   "follower_6/ultrasonic_front_left_link",
+   "follower_6/ultrasonic_front_link",
+   "follower_6/ultrasonic_front_right_link"
+  ]
+ },
+ "tf_unprefixed_frames": [],
+ "tf_edges": {
+  "follower_1/base_footprint": [
+   "follower_1/odom"
+  ],
+  "follower_1/base_link": [
+   "follower_1/base_footprint"
+  ],
+  "follower_1/camera_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/camera_optical_frame": [
+   "follower_1/camera_link"
+  ],
+  "follower_1/front_left_steering_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/front_left_wheel_link": [
+   "follower_1/front_left_steering_link"
+  ],
+  "follower_1/front_right_steering_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/front_right_wheel_link": [
+   "follower_1/front_right_steering_link"
+  ],
+  "follower_1/id_marker": [
+   "follower_1/base_link"
+  ],
+  "follower_1/imu_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/lidar_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/odom": [
+   "map"
+  ],
+  "follower_1/rear_left_wheel_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/rear_right_wheel_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/ultrasonic_front_left_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/ultrasonic_front_link": [
+   "follower_1/base_link"
+  ],
+  "follower_1/ultrasonic_front_right_link": [
+   "follower_1/base_link"
+  ],
+  "follower_2/base_footprint": [
+   "follower_2/odom"
+  ],
+  "follower_2/base_link": [
+   "follower_2/base_footprint"
+  ],
+  "follower_2/camera_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/camera_optical_frame": [
+   "follower_2/camera_link"
+  ],
+  "follower_2/front_left_steering_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/front_left_wheel_link": [
+   "follower_2/front_left_steering_link"
+  ],
+  "follower_2/front_right_steering_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/front_right_wheel_link": [
+   "follower_2/front_right_steering_link"
+  ],
+  "follower_2/id_marker": [
+   "follower_2/base_link"
+  ],
+  "follower_2/imu_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/lidar_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/odom": [
+   "map"
+  ],
+  "follower_2/rear_left_wheel_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/rear_right_wheel_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/ultrasonic_front_left_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/ultrasonic_front_link": [
+   "follower_2/base_link"
+  ],
+  "follower_2/ultrasonic_front_right_link": [
+   "follower_2/base_link"
+  ],
+  "follower_3/base_footprint": [
+   "follower_3/odom"
+  ],
+  "follower_3/base_link": [
+   "follower_3/base_footprint"
+  ],
+  "follower_3/camera_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/camera_optical_frame": [
+   "follower_3/camera_link"
+  ],
+  "follower_3/front_left_steering_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/front_left_wheel_link": [
+   "follower_3/front_left_steering_link"
+  ],
+  "follower_3/front_right_steering_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/front_right_wheel_link": [
+   "follower_3/front_right_steering_link"
+  ],
+  "follower_3/id_marker": [
+   "follower_3/base_link"
+  ],
+  "follower_3/imu_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/lidar_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/odom": [
+   "map"
+  ],
+  "follower_3/rear_left_wheel_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/rear_right_wheel_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/ultrasonic_front_left_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/ultrasonic_front_link": [
+   "follower_3/base_link"
+  ],
+  "follower_3/ultrasonic_front_right_link": [
+   "follower_3/base_link"
+  ],
+  "follower_4/base_footprint": [
+   "follower_4/odom"
+  ],
+  "follower_4/base_link": [
+   "follower_4/base_footprint"
+  ],
+  "follower_4/camera_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/camera_optical_frame": [
+   "follower_4/camera_link"
+  ],
+  "follower_4/front_left_steering_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/front_left_wheel_link": [
+   "follower_4/front_left_steering_link"
+  ],
+  "follower_4/front_right_steering_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/front_right_wheel_link": [
+   "follower_4/front_right_steering_link"
+  ],
+  "follower_4/id_marker": [
+   "follower_4/base_link"
+  ],
+  "follower_4/imu_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/lidar_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/odom": [
+   "map"
+  ],
+  "follower_4/rear_left_wheel_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/rear_right_wheel_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/ultrasonic_front_left_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/ultrasonic_front_link": [
+   "follower_4/base_link"
+  ],
+  "follower_4/ultrasonic_front_right_link": [
+   "follower_4/base_link"
+  ],
+  "follower_5/base_footprint": [
+   "follower_5/odom"
+  ],
+  "follower_5/base_link": [
+   "follower_5/base_footprint"
+  ],
+  "follower_5/camera_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/camera_optical_frame": [
+   "follower_5/camera_link"
+  ],
+  "follower_5/front_left_steering_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/front_left_wheel_link": [
+   "follower_5/front_left_steering_link"
+  ],
+  "follower_5/front_right_steering_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/front_right_wheel_link": [
+   "follower_5/front_right_steering_link"
+  ],
+  "follower_5/id_marker": [
+   "follower_5/base_link"
+  ],
+  "follower_5/imu_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/lidar_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/odom": [
+   "map"
+  ],
+  "follower_5/rear_left_wheel_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/rear_right_wheel_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/ultrasonic_front_left_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/ultrasonic_front_link": [
+   "follower_5/base_link"
+  ],
+  "follower_5/ultrasonic_front_right_link": [
+   "follower_5/base_link"
+  ],
+  "follower_6/base_footprint": [
+   "follower_6/odom"
+  ],
+  "follower_6/base_link": [
+   "follower_6/base_footprint"
+  ],
+  "follower_6/camera_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/camera_optical_frame": [
+   "follower_6/camera_link"
+  ],
+  "follower_6/front_left_steering_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/front_left_wheel_link": [
+   "follower_6/front_left_steering_link"
+  ],
+  "follower_6/front_right_steering_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/front_right_wheel_link": [
+   "follower_6/front_right_steering_link"
+  ],
+  "follower_6/id_marker": [
+   "follower_6/base_link"
+  ],
+  "follower_6/imu_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/lidar_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/odom": [
+   "map"
+  ],
+  "follower_6/rear_left_wheel_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/rear_right_wheel_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/ultrasonic_front_left_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/ultrasonic_front_link": [
+   "follower_6/base_link"
+  ],
+  "follower_6/ultrasonic_front_right_link": [
+   "follower_6/base_link"
+  ],
+  "leader/base_footprint": [
+   "leader/odom"
+  ],
+  "leader/base_link": [
+   "leader/base_footprint"
+  ],
+  "leader/camera_link": [
+   "leader/base_link"
+  ],
+  "leader/camera_optical_frame": [
+   "leader/camera_link"
+  ],
+  "leader/front_left_steering_link": [
+   "leader/base_link"
+  ],
+  "leader/front_left_wheel_link": [
+   "leader/front_left_steering_link"
+  ],
+  "leader/front_right_steering_link": [
+   "leader/base_link"
+  ],
+  "leader/front_right_wheel_link": [
+   "leader/front_right_steering_link"
+  ],
+  "leader/id_marker": [
+   "leader/base_link"
+  ],
+  "leader/imu_link": [
+   "leader/base_link"
+  ],
+  "leader/lidar_link": [
+   "leader/base_link"
+  ],
+  "leader/odom": [
+   "map"
+  ],
+  "leader/rear_left_wheel_link": [
+   "leader/base_link"
+  ],
+  "leader/rear_right_wheel_link": [
+   "leader/base_link"
+  ],
+  "leader/ultrasonic_front_left_link": [
+   "leader/base_link"
+  ],
+  "leader/ultrasonic_front_link": [
+   "leader/base_link"
+  ],
+  "leader/ultrasonic_front_right_link": [
+   "leader/base_link"
+  ]
+ },
+ "safety": {
+  "leader": 0,
+  "follower_1": 0,
+  "follower_2": 1,
+  "follower_3": 1,
+  "follower_4": 1,
+  "follower_5": 1,
+  "follower_6": 1
+ },
+ "spawn_ground_truth": {
+  "leader": [
+   -0.0,
+   0.0,
+   -0.0
+  ],
+  "follower_1": [
+   -0.8,
+   0.0,
+   -0.0
+  ],
+  "follower_2": [
+   -1.6,
+   0.0,
+   -0.0
+  ],
+  "follower_3": [
+   -2.4,
+   0.0,
+   -0.0
+  ],
+  "follower_4": [
+   -3.2,
+   0.0,
+   -0.0
+  ],
+  "follower_5": [
+   -4.0,
+   0.0,
+   -0.0
+  ],
+  "follower_6": [
+   -4.8,
+   0.0,
+   -0.0
+  ]
+ },
+ "min_pair_m": 0.8,
+ "collisions": [],
+ "nodes": [
+  "/follower_1/ackermann_controller",
+  "/follower_1/controller_manager",
+  "/follower_1/gz_ros2_control",
+  "/follower_1/joint_state_broadcaster",
+  "/follower_1/robot_state_publisher",
+  "/follower_1/ultrasonic_safety",
+  "/follower_1_controller",
+  "/follower_2/ackermann_controller",
+  "/follower_2/controller_manager",
+  "/follower_2/gz_ros2_control",
+  "/follower_2/joint_state_broadcaster",
+  "/follower_2/robot_state_publisher",
+  "/follower_2/ultrasonic_safety",
+  "/follower_2_controller",
+  "/follower_3/ackermann_controller",
+  "/follower_3/controller_manager",
+  "/follower_3/gz_ros2_control",
+  "/follower_3/joint_state_broadcaster",
+  "/follower_3/robot_state_publisher",
+  "/follower_3/ultrasonic_safety",
+  "/follower_3_controller",
+  "/follower_4/ackermann_controller",
+  "/follower_4/controller_manager",
+  "/follower_4/gz_ros2_control",
+  "/follower_4/joint_state_broadcaster",
+  "/follower_4/robot_state_publisher",
+  "/follower_4/ultrasonic_safety",
+  "/follower_4_controller",
+  "/follower_5/ackermann_controller",
+  "/follower_5/controller_manager",
+  "/follower_5/gz_ros2_control",
+  "/follower_5/joint_state_broadcaster",
+  "/follower_5/robot_state_publisher",
+  "/follower_5/ultrasonic_safety",
+  "/follower_5_controller",
+  "/follower_6/ackermann_controller",
+  "/follower_6/controller_manager",
+  "/follower_6/gz_ros2_control",
+  "/follower_6/joint_state_broadcaster",
+  "/follower_6/robot_state_publisher",
+  "/follower_6/ultrasonic_safety",
+  "/follower_6_controller",
+  "/formation_visualizer",
+  "/langrobot_bridge",
+  "/leader/ackermann_controller",
+  "/leader/behavior_server",
+  "/leader/bt_navigator",
+  "/leader/bt_navigator_navigate_through_poses_rclcpp_node",
+  "/leader/bt_navigator_navigate_to_pose_rclcpp_node",
+  "/leader/controller_manager",
+  "/leader/controller_server",
+  "/leader/global_costmap/global_costmap",
+  "/leader/gz_ros2_control",
+  "/leader/joint_state_broadcaster",
+  "/leader/lifecycle_manager_navigation",
+  "/leader/local_costmap/local_costmap",
+  "/leader/planner_server",
+  "/leader/robot_state_publisher",
+  "/leader/smoother_server",
+  "/leader/transform_listener_impl_592382aa7210",
+  "/leader/transform_listener_impl_5c2fd002dd10",
+  "/leader/transform_listener_impl_5f9ab37a5d80",
+  "/leader/transform_listener_impl_6329d97d3220",
+  "/leader/twist_stamper",
+  "/leader/ultrasonic_safety",
+  "/leader/velocity_smoother",
+  "/leader/waypoint_follower",
+  "/leader_state_publisher",
+  "/metrics_logger",
+  "/sim_positioning",
+  "/slam_toolbox",
+  "/teammate_scan_filter",
+  "/transform_listener_impl_602c3516e450",
+  "/ultrasonic_sim_adapter",
+  "/validation_probe"
+ ],
+ "_collisions": [],
+ "_min_pair_centre_m": 0.8,
+ "_min_pair": "leader-follower_1",
+ "_safety_transitions": [
+  [
+   0.05,
+   "leader",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_1",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_2",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_3",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_4",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_5",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_6",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.1,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   1.7,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   1.75,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   3.55,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   4.75,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   5.65,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   7.25,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   8.45,
+   "follower_6",
+   1,
+   ""
+  ]
+ ],
+ "_phases": []
+}

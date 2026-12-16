@@ -1,0 +1,260 @@
+{
+ "driving": true,
+ "injected": "map->odom of follower_3 shifted 0.6 m sideways",
+ "timeline": [
+  {
+   "t": 8.1,
+   "speed": {
+    "leader": 0.0,
+    "follower_1": 0.0,
+    "follower_2": 0.0,
+    "follower_3": 0.0,
+    "follower_4": 0.0,
+    "follower_5": 0.0,
+    "follower_6": 0.0
+   },
+   "follower_status": {
+    "follower_1": "SILENT",
+    "follower_2": "SILENT",
+    "follower_3": 3,
+    "follower_4": "SILENT",
+    "follower_5": "SILENT",
+    "follower_6": "SILENT"
+   },
+   "safety": {
+    "leader": 0,
+    "follower_1": 1,
+    "follower_2": 1,
+    "follower_3": 0,
+    "follower_4": 3,
+    "follower_5": 1,
+    "follower_6": 1
+   },
+   "leader_xy": [
+    2.45,
+    0.01
+   ]
+  }
+ ],
+ "standstill_since_s": {
+  "leader": 8.12,
+  "follower_1": 8.12,
+  "follower_2": 8.12,
+  "follower_3": 8.12,
+  "follower_4": 8.12,
+  "follower_5": 8.12,
+  "follower_6": 8.12
+ },
+ "distance_after_injection_m": {
+  "leader": 0.945,
+  "follower_1": 0.369,
+  "follower_2": 0.37,
+  "follower_3": 0.025,
+  "follower_4": 0.367,
+  "follower_5": 0.37,
+  "follower_6": 0.356
+ },
+ "final_speed": {
+  "leader": 0.0,
+  "follower_1": 0.0,
+  "follower_2": 0.0,
+  "follower_3": 0.0,
+  "follower_4": 0.0,
+  "follower_5": 0.0,
+  "follower_6": 0.0
+ },
+ "final_follower_status": {
+  "follower_1": "SILENT",
+  "follower_2": "SILENT",
+  "follower_3": 3,
+  "follower_4": "SILENT",
+  "follower_5": "SILENT",
+  "follower_6": "SILENT"
+ },
+ "final_safety": {
+  "leader": 0,
+  "follower_1": 1,
+  "follower_2": 1,
+  "follower_3": 0,
+  "follower_4": 3,
+  "follower_5": 1,
+  "follower_6": 1
+ },
+ "collisions": [],
+ "min_pair_centre_m": 0.458,
+ "follower_3_lateral_motion_m": -0.007,
+ "_collisions": [],
+ "_min_pair_centre_m": 0.458,
+ "_min_pair": "follower_4-follower_3",
+ "_safety_transitions": [
+  [
+   0.05,
+   "follower_1",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_2",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_3",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_4",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_5",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "leader",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_6",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.1,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   2.7,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   2.75,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   6.25,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   7.15,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   7.99,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   8.65,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   9.3,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   14.9,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   15.4,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   17.1,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   17.4,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   17.9,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   18.55,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   18.8,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   19.35,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   19.35,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   19.5,
+   "follower_4",
+   3,
+   "free 0.16 m <= stopping distance"
+  ],
+  [
+   19.9,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   20.42,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   20.92,
+   "follower_1",
+   1,
+   ""
+  ]
+ ],
+ "_phases": []
+}

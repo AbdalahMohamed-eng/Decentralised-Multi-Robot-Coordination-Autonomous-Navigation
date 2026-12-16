@@ -1,0 +1,989 @@
+{
+ "ready": true,
+ "per_robot_front": [
+  {
+   "robot": "leader",
+   "id": 1,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.12,
+   "first_reaction_after_spawn_request_s": 2.3,
+   "estop_after_spawn_request_s": 2.3,
+   "min_clearance_m": {
+    "front_leader": 0.155
+   },
+   "contact": false,
+   "ranges_m": [
+    0.155,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.024,
+   "resumes_after_obstacle_removed": true,
+   "pass": true
+  },
+  {
+   "robot": "follower_1",
+   "id": 2,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.2,
+   "first_reaction_after_spawn_request_s": 2.44,
+   "estop_after_spawn_request_s": 2.44,
+   "min_clearance_m": {
+    "front_follower_1": 0.13
+   },
+   "contact": false,
+   "ranges_m": [
+    0.133,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.013,
+   "resumes_after_obstacle_removed": true,
+   "pass": true
+  },
+  {
+   "robot": "follower_2",
+   "id": 3,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.17,
+   "first_reaction_after_spawn_request_s": 2.44,
+   "estop_after_spawn_request_s": 2.44,
+   "min_clearance_m": {
+    "front_follower_2": 0.127
+   },
+   "contact": false,
+   "ranges_m": [
+    0.122,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.003,
+   "resumes_after_obstacle_removed": true,
+   "pass": true
+  },
+  {
+   "robot": "follower_3",
+   "id": 4,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.13,
+   "first_reaction_after_spawn_request_s": 2.39,
+   "estop_after_spawn_request_s": 2.39,
+   "min_clearance_m": {
+    "front_follower_3": 0.137
+   },
+   "contact": false,
+   "ranges_m": [
+    0.133,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.008,
+   "resumes_after_obstacle_removed": true,
+   "pass": true
+  },
+  {
+   "robot": "follower_4",
+   "id": 5,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.14,
+   "first_reaction_after_spawn_request_s": 2.42,
+   "estop_after_spawn_request_s": 2.42,
+   "min_clearance_m": {
+    "front_follower_4": 0.12
+   },
+   "contact": false,
+   "ranges_m": [
+    0.111,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.008,
+   "resumes_after_obstacle_removed": true,
+   "pass": true
+  },
+  {
+   "robot": "follower_5",
+   "id": 6,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.2,
+   "first_reaction_after_spawn_request_s": 2.38,
+   "estop_after_spawn_request_s": 2.38,
+   "min_clearance_m": {
+    "front_follower_5": 0.127
+   },
+   "contact": false,
+   "ranges_m": [
+    0.127,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.017,
+   "resumes_after_obstacle_removed": true,
+   "pass": true
+  },
+  {
+   "robot": "follower_6",
+   "id": 7,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.18,
+   "first_reaction_after_spawn_request_s": 2.53,
+   "estop_after_spawn_request_s": 2.53,
+   "min_clearance_m": {
+    "front_follower_6": 0.102
+   },
+   "contact": false,
+   "ranges_m": [
+    0.098,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.008,
+   "resumes_after_obstacle_removed": true,
+   "pass": true
+  }
+ ],
+ "cases": {
+  "side_left_clear_of_path": {
+   "robot": "leader",
+   "id": 1,
+   "speed_before_mps": 0.35,
+   "final_status": 0,
+   "final_speed_mps": 0.35,
+   "obstacle_spawn_done_sim_s": 0.18,
+   "first_reaction_after_spawn_request_s": null,
+   "estop_after_spawn_request_s": null,
+   "min_clearance_m": {
+    "sl": 0.25
+   },
+   "contact": false,
+   "ranges_m": [
+    null,
+    null,
+    null
+   ],
+   "detail": ""
+  },
+  "side_right_clear_of_path": {
+   "robot": "follower_1",
+   "id": 2,
+   "speed_before_mps": 0.35,
+   "final_status": 0,
+   "final_speed_mps": 0.35,
+   "obstacle_spawn_done_sim_s": 0.2,
+   "first_reaction_after_spawn_request_s": null,
+   "estop_after_spawn_request_s": null,
+   "min_clearance_m": {
+    "sr": 0.25
+   },
+   "contact": false,
+   "ranges_m": [
+    1.843,
+    null,
+    null
+   ],
+   "detail": ""
+  },
+  "left_inside_turning_path": {
+   "robot": "follower_2",
+   "id": 3,
+   "speed_before_mps": 0.25,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.18,
+   "first_reaction_after_spawn_request_s": 1.88,
+   "estop_after_spawn_request_s": 1.88,
+   "min_clearance_m": {
+    "tl": 0.082
+   },
+   "contact": false,
+   "ranges_m": [
+    0.15,
+    null,
+    0.112
+   ],
+   "detail": "free 0.04 m <= stopping distance",
+   "distance_after_estop_m": 0.004
+  },
+  "right_inside_turning_path": {
+   "robot": "follower_3",
+   "id": 4,
+   "speed_before_mps": 0.254,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.15,
+   "first_reaction_after_spawn_request_s": 1.98,
+   "estop_after_spawn_request_s": 1.98,
+   "min_clearance_m": {
+    "tr": 0.069
+   },
+   "contact": false,
+   "ranges_m": [
+    0.144,
+    0.098,
+    null
+   ],
+   "detail": "free 0.03 m <= stopping distance",
+   "distance_after_estop_m": 0.009
+  },
+  "behind_while_reversing": {
+   "robot": "follower_6",
+   "id": 7,
+   "speed_before_mps": 0.2,
+   "final_status": 0,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.19,
+   "first_reaction_after_spawn_request_s": null,
+   "estop_after_spawn_request_s": null,
+   "min_clearance_m": {
+    "bk": 0.0
+   },
+   "contact": true,
+   "ranges_m": [
+    null,
+    null,
+    null
+   ],
+   "detail": "reverse command not monitored (no rear sensors)"
+  },
+  "multiple_simultaneous": {
+   "robot": "follower_4",
+   "id": 5,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.57,
+   "first_reaction_after_spawn_request_s": 2.15,
+   "estop_after_spawn_request_s": 2.15,
+   "min_clearance_m": {
+    "m1": 0.137,
+    "m2": 0.288,
+    "m3": 0.567
+   },
+   "contact": false,
+   "ranges_m": [
+    0.278,
+    0.164,
+    0.615
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.002
+  },
+  "narrow_passage_0.55m": {
+   "robot": "follower_5",
+   "id": 6,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.37,
+   "first_reaction_after_spawn_request_s": 6.47,
+   "estop_after_spawn_request_s": 6.47,
+   "min_clearance_m": {
+    "na": 0.175,
+    "nb": 0.175
+   },
+   "contact": false,
+   "ranges_m": [
+    0.242,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.01
+  },
+  "narrow_passage_0.24m": {
+   "robot": "leader",
+   "id": 1,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.35,
+   "first_reaction_after_spawn_request_s": 1.55,
+   "estop_after_spawn_request_s": 1.55,
+   "min_clearance_m": {
+    "nc": 0.133,
+    "nd": 0.185
+   },
+   "contact": false,
+   "ranges_m": [
+    null,
+    0.151,
+    0.206
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.027
+  },
+  "thin_post_3cm": {
+   "robot": "follower_1",
+   "id": 2,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.19,
+   "first_reaction_after_spawn_request_s": 2.05,
+   "estop_after_spawn_request_s": 2.05,
+   "min_clearance_m": {
+    "th": 0.146
+   },
+   "contact": false,
+   "ranges_m": [
+    0.146,
+    null,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.02
+  },
+  "thin_post_3cm_offset_9cm": {
+   "robot": "follower_2",
+   "id": 3,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.22,
+   "first_reaction_after_spawn_request_s": 2.39,
+   "estop_after_spawn_request_s": 2.39,
+   "min_clearance_m": {
+    "th2": 0.045
+   },
+   "contact": false,
+   "ranges_m": [
+    null,
+    0.051,
+    null
+   ],
+   "detail": "free 0.02 m <= stopping distance",
+   "distance_after_estop_m": 0.002
+  },
+  "low_obstacle_front_half_width": {
+   "robot": "follower_3",
+   "id": 4,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.2,
+   "first_reaction_after_spawn_request_s": 2.13,
+   "estop_after_spawn_request_s": 2.13,
+   "min_clearance_m": {
+    "lw": 0.125
+   },
+   "contact": false,
+   "ranges_m": [
+    null,
+    0.143,
+    null
+   ],
+   "detail": "latched: waiting for a clear path",
+   "distance_after_estop_m": 0.006
+  },
+  "moving_box_oncoming": {
+   "robot": "follower_4",
+   "estop_after_s": 2.47,
+   "min_clearance_m": 0.0,
+   "contact": true,
+   "final_speed": 0.001
+  },
+  "person_crossing": {
+   "robot": "follower_5",
+   "estop_after_s": 1.54,
+   "min_clearance_m": 0.115,
+   "contact": false,
+   "final_speed": 0.0
+  },
+  "trapped_front_and_rear": {
+   "robot": "follower_6",
+   "id": 7,
+   "speed_before_mps": 0.35,
+   "final_status": 3,
+   "final_speed_mps": 0.0,
+   "obstacle_spawn_done_sim_s": 0.43,
+   "first_reaction_after_spawn_request_s": 0.4,
+   "estop_after_spawn_request_s": 0.4,
+   "min_clearance_m": {
+    "tp1": 0.027,
+    "tp2": 0.267
+   },
+   "contact": false,
+   "ranges_m": [
+    0.035,
+    0.042,
+    0.045
+   ],
+   "detail": "free 0.02 m <= stopping distance",
+   "distance_after_estop_m": 0.017
+  }
+ },
+ "robot_collisions": [],
+ "_collisions": [],
+ "_min_pair_centre_m": 0.474,
+ "_min_pair": "follower_5-follower_4",
+ "_safety_transitions": [
+  [
+   0.05,
+   "follower_1",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_3",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "leader",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_2",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_4",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_5",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   0.05,
+   "follower_6",
+   4,
+   "front stale, front_left stale, front_right stale"
+  ],
+  [
+   2.75,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   3.4,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   5.85,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   7.1,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   8.3,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   9.35,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   10.35,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   19.05,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   21.1,
+   "leader",
+   3,
+   "free 0.20 m <= stopping distance"
+  ],
+  [
+   26.75,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   31.5,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   33.55,
+   "follower_1",
+   3,
+   "free 0.17 m <= stopping distance"
+  ],
+  [
+   39.15,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   43.85,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   45.95,
+   "follower_2",
+   3,
+   "free 0.17 m <= stopping distance"
+  ],
+  [
+   51.6,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   56.2,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   58.3,
+   "follower_3",
+   3,
+   "free 0.19 m <= stopping distance"
+  ],
+  [
+   63.96,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   68.6,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   70.7,
+   "follower_4",
+   3,
+   "free 0.17 m <= stopping distance"
+  ],
+  [
+   76.3,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   81.0,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   83.0,
+   "follower_5",
+   3,
+   "free 0.19 m <= stopping distance"
+  ],
+  [
+   88.7,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   93.35,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   95.55,
+   "follower_6",
+   3,
+   "free 0.15 m <= stopping distance"
+  ],
+  [
+   100.95,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   105.65,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   106.35,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   114.05,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   114.8,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   122.45,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   124.0,
+   "follower_2",
+   3,
+   "free 0.15 m <= stopping distance"
+  ],
+  [
+   130.1,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   132.75,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   134.4,
+   "follower_3",
+   3,
+   "free 0.07 m <= stopping distance"
+  ],
+  [
+   140.35,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   152.5,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   154.25,
+   "follower_4",
+   3,
+   "free 0.19 m <= stopping distance"
+  ],
+  [
+   161.7,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   164.55,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   168.75,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   169.45,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   169.66,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   170.25,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   170.7,
+   "follower_5",
+   3,
+   "free 0.19 m <= stopping distance"
+  ],
+  [
+   176.2,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   177.46,
+   "leader",
+   3,
+   "free 0.18 m <= stopping distance"
+  ],
+  [
+   185.2,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   187.9,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   189.65,
+   "follower_1",
+   3,
+   "free 0.18 m <= stopping distance"
+  ],
+  [
+   196.6,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   199.4,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   200.1,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   201.3,
+   "follower_2",
+   3,
+   "free 0.07 m <= stopping distance"
+  ],
+  [
+   207.95,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   209.45,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   209.85,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   210.7,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   211.85,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   212.3,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   212.45,
+   "follower_3",
+   3,
+   "free 0.18 m <= stopping distance"
+  ],
+  [
+   219.4,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   221.36,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   221.8,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   222.0,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   222.35,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   222.65,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   224.05,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   224.35,
+   "follower_4",
+   3,
+   "free 0.17 m <= stopping distance"
+  ],
+  [
+   225.45,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   226.25,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   231.36,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   233.55,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   235.0,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   235.2,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   235.95,
+   "follower_5",
+   3,
+   "free 0.19 m <= stopping distance"
+  ],
+  [
+   237.8,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   237.9,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   238.3,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   238.75,
+   "follower_5",
+   3,
+   "free 0.19 m <= stopping distance"
+  ],
+  [
+   247.0,
+   "follower_6",
+   3,
+   "free 0.08 m <= stopping distance"
+  ],
+  [
+   252.95,
+   "follower_6",
+   0,
+   ""
+  ]
+ ],
+ "_phases": []
+}

@@ -1,0 +1,7 @@
+name: B01_health
+date: 2026-12-03T08:20:26+02:00
+launch: langrobot_bringup formation_sim.launch.py gui:=false rviz:=false
+probe: timeout 500 python3 probe.py health
+ROS_DOMAIN_ID=42 RMW=rmw_fastrtps_cpp ROS_LOCALHOST_ONLY=1 (private net namespace)
+feature/langrobot-formation
+probe exit 0
