@@ -35,11 +35,14 @@ Ground truth (/langrobot/ground_truth) is used ONLY for the report (slot errors,
 import json
 import math
 import os
+import threading
 import time
 
+import numpy as np
 import rclpy
 import yaml
 from action_msgs.msg import GoalStatus, GoalStatusArray
+from action_msgs.srv import CancelGoal
 from geometry_msgs.msg import Point, PoseStamped, TwistStamped
 from nav2_msgs.action import ComputePathToPose, NavigateToPose
 from nav_msgs.msg import OccupancyGrid
@@ -50,7 +53,11 @@ from std_msgs.msg import String
 from tf2_msgs.msg import TFMessage
 from visualization_msgs.msg import Marker, MarkerArray
 
-from langrobot_msgs.msg import FollowerState, LeaderState, LeaderTrajectory
+from langrobot_msgs.msg import FollowerState, FormationPlan, LeaderState, LeaderTrajectory, SafetyStatus
+from langrobot_msgs.srv import ConfigureFormation
+from langrobot_formation import formation_catalog as fcat
+from langrobot_formation import formation_feasibility as ffeas
+from langrobot_formation.formation_request import shape_to_response, to_spec
 from langrobot_formation.assembly_planner import (AssemblyPlanner, PathTracker, PlannerParams,
                                                   TrackerParams, path_length, wrap)
 from langrobot_formation.frontiers import (ExploreParams, OccGrid, coverage, frontier_key,
@@ -60,13 +67,28 @@ from langrobot_formation.mission_logic import COMPLETED, GOAL, RECOVER, Explorat
 from langrobot_formation.reverse_recovery import DONE, RUNNING, RecoveryParams, ReverseController, plan_reverse
 from langrobot_formation.trajectory import Trajectory
 from langrobot_formation.prior_map import column_slots, load_prior_map, reachable_mask
+from langrobot_formation.multi_robot_assembly import (MultiParams, ScheduledTracker, _discs, _min_disc_distance,
+                                                     clock_rate, plan_assembly)
+from langrobot_formation.robot_registry import load_registry
+from langrobot_formation.formation_geometry import REGISTRY as FORMATIONS, FormationError, build as build_formation
+from langrobot_formation.prior_map import validate_rendezvous
 
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE,
                      durability=DurabilityPolicy.TRANSIENT_LOCAL)
-PHASE_COLOR = {'DEPLOYMENT': (0.9, 0.9, 0.9), 'ASSEMBLING': (0.8, 0.4, 1.0), 'EXPLORING': (0.2, 0.7, 1.0),
+PHASE_COLOR = {'AWAITING_FORMATION': (0.9, 0.9, 0.9), 'AWAITING_CONFIRMATION': (1.0, 0.85, 0.0),
+               'EXPLORATION_PAUSED': (1.0, 0.85, 0.0), 'EXPLORATION_STOPPED': (0.9, 0.9, 0.9),
+               'DEPLOYMENT': (0.9, 0.9, 0.9), 'ASSEMBLING': (0.8, 0.4, 1.0), 'EXPLORING': (0.2, 0.7, 1.0),
+               'GLOBAL_ASSEMBLY_PLANNING': (0.8, 0.4, 1.0), 'ASSEMBLY_EXECUTION': (0.8, 0.4, 1.0),
+               'ASSEMBLY_RECOVERY': (1.0, 0.45, 0.0), 'FORMATION_VERIFICATION': (0.4, 0.8, 1.0),
                'READY': (0.9, 0.9, 0.9), 'NAVIGATING': (0.2, 0.7, 1.0), 'ARRIVED': (0.2, 1.0, 0.3),
                'RECOVERING': (1.0, 0.85, 0.0), 'STUCK': (1.0, 0.45, 0.0), 'COMPLETED': (0.2, 1.0, 0.3),
-               'FAILED': (1.0, 0.2, 0.2)}
+               'FAILED': (1.0, 0.2, 0.2), 'FORMATION_PLANNING': (0.8, 0.4, 1.0),
+               'TRANSITION_EXECUTION': (0.8, 0.4, 1.0), 'TRANSITION_VERIFICATION': (0.4, 0.8, 1.0),
+               'STATIC_HOLD': (0.2, 1.0, 0.3), 'TRANSITION_FROZEN': (1.0, 0.45, 0.0)}
+# Universal formations (docs/formations/FORMATION_DESIGN_PROPOSAL.md, approved 2026-12-04 with amendments)
+FT_ACTIVE = ('FORMATION_PLANNING', 'TRANSITION_EXECUTION', 'TRANSITION_VERIFICATION')
+FT_EXECUTE_FROM = ('AWAITING_FORMATION', 'READY', 'ARRIVED', 'STATIC_HOLD', 'TRANSITION_FROZEN')
+FT_PREVIEW_FROM = FT_EXECUTE_FROM + ('AWAITING_CONFIRMATION', 'NAVIGATING', 'COMPLETED', 'EXPLORATION_STOPPED')
 
 
 class SwarmMission(Node):
@@ -79,23 +101,50 @@ class SwarmMission(Node):
         self.spawn = (float(sx), float(sy), float(syaw))       # world pose of the map origin
         self.seed = int(self.declare_parameter('seed', 0).value)
         self.explore_enabled = bool(self.declare_parameter('explore', True).value)
+        # Operator flow: formation selection + confirmation before assembly, then operator goals and
+        # operator-started exploration ('mission_cli' / 'exploration_cli'). False = the original
+        # automatic deployment -> assembly -> exploration.
+        self.operator_flow = bool(self.declare_parameter('operator_flow', False).value)
         self.max_explore_time = float(self.declare_parameter('max_exploration_time', 2400.0).value)
         out_root = os.path.expanduser(self.declare_parameter('report_dir', '~/.ros/langrobot_missions').value)
         with open(cfg_file) as fh:
             self.cfg = yaml.safe_load(fh)
-        self.n_f = int(self.cfg.get('num_followers', 6))
-        self.followers = [f'follower_{i}' for i in range(1, self.n_f + 1)]
-        self.robots = ['leader'] + self.followers
+        # Permanent identities (config/robots.yaml): never derived from order, colour or name.
+        self.reg = load_registry(self.declare_parameter('registry_file', '').value)
+        self.leader_ns = self.reg.leader.namespace
+        self.followers = [r.namespace for r in self.reg.followers]
+        self.robots = [self.leader_ns] + self.followers
+        self.n_f = len(self.followers)
+        self.assembly_mode = self.declare_parameter('assembly_mode', 'simultaneous').value
+        if self.assembly_mode not in ('simultaneous', 'sequential'):
+            raise ValueError('assembly_mode must be simultaneous or sequential')
+        self.cmd_topic = self.declare_parameter('cmd_topic', 'cmd_vel_stamped').value
+        self.safety_enabled = bool(self.declare_parameter('safety_enabled', False).value)
         a = self.cfg['assembly']
         self.a = a
         self.spacing = float(a['spacing'])
         self.slots_world = column_slots(tuple(a['rendezvous']), self.n_f, self.spacing)
+        self.formation_id, self.formation_params = 0, {'spacing': self.spacing}
+        self.offsets = [self.spacing * k for k in range(self.n_f + 1)]     # metres behind slot 0
+        self.preview = None            # planned assembly waiting for the operator's confirmation
+        self.previewing = False        # planning a preview: NOTHING may move until 'confirm'
+        self.fv_creep = self.fv_creep_tried = False   # formation creep correction (see _creep_check)
+        self.explore_bounds = [float(v) for v in self.cfg['exploration'].get('bounds', []) or []]
         pm = self.cfg['prior_map']
         self.prior = load_prior_map(self.world, pm['bounds'], pm.get('resolution', 0.05),
                                     [tuple(b) for b in pm.get('extra_obstacles', [])])
         self.prior_reach = reachable_mask(self.prior, self.slots_world[0][:2], float(a['plan_clearance']))
         self.planner = AssemblyPlanner(self.prior, PlannerParams(
             margin=float(a['plan_clearance']) - PlannerParams.circle_radius))
+        sim = a.get('simultaneous', {}) or {}
+        self.mp = MultiParams(**{k: type(getattr(MultiParams, k))(v) for k, v in sim.items()
+                                 if k in MultiParams.__dataclass_fields__})
+        self.asm_cfg = {'stall_timeout': float(sim.get('stall_timeout', 25.0)),
+                        'runtime_min_disc_distance': float(sim.get('runtime_min_disc_distance', 0.38)),
+                        'max_recoveries': int(sim.get('max_recoveries', 2)),
+                        'max_planning_attempts': int(sim.get('max_planning_attempts', 2)),
+                        'fallback_sequential': bool(sim.get('fallback_sequential', True)),
+                        'pose_timeout': float(sim.get('pose_timeout', 0.5))}
         e = self.cfg['exploration']
         self.e = e
         self.xp = ExploreParams(**{k: type(getattr(ExploreParams, k))(e[k])
@@ -116,22 +165,55 @@ class SwarmMission(Node):
 
         # ------------------------------------------------ ROS interfaces
         self.phase_pub = self.create_publisher(String, '/langrobot/mission_phase', LATCHED)
+        self.beat_pub = self.create_publisher(String, '/langrobot/coordinator_heartbeat', 10)
+        self.create_subscription(String, '/langrobot/safety_state', self._on_safety_state, 10)
+        self.swarm_stop = ''           # fleet monitor state other than RUN
+        self.held_since = None
         self.act_pub = self.create_publisher(String, '/langrobot/formation_activation', LATCHED)
         self.reseed_pub = self.create_publisher(PoseStamped, '/langrobot/reseed_trajectory', 10)
         self.traj_ctl_pub = self.create_publisher(String, '/langrobot/trajectory_control', 10)
         self.create_subscription(LeaderTrajectory, '/langrobot/leader_trajectory', self._on_traj, 10)
         self.create_subscription(String, '/langrobot/mission_command', self._on_command, 10)
-        self.create_subscription(GoalStatusArray, '/leader/navigate_to_pose/_action/status', self._on_nav_status, 10)
-        self.create_subscription(PoseStamped, '/leader/goal_pose', self._on_goal_pose, 10)
+        self.explore_pub = self.create_publisher(String, '/langrobot/exploration_status', 10)
+        self.preview_pub = self.create_publisher(String, '/langrobot/assembly_preview', LATCHED)
+        self.create_timer(1.0, self._publish_exploration_status)
+        self.create_subscription(GoalStatusArray, f'/{self.leader_ns}/navigate_to_pose/_action/status', self._on_nav_status, 10)
+        self.create_subscription(PoseStamped, f'/{self.leader_ns}/goal_pose', self._on_goal_pose, 10)
         self.marker_pub = self.create_publisher(MarkerArray, '/langrobot/mission_markers', 10)
-        self.cmd_pubs = {r: self.create_publisher(TwistStamped, f'/{r}/cmd_vel_stamped', 10)
+        # Nominal commands: with the ultrasonic supervisor this is /<ns>/cmd_vel_nominal and the
+        # supervisor is the only publisher to the Ackermann controller.
+        self.cmd_pubs = {r: self.create_publisher(TwistStamped, f'/{r}/{self.cmd_topic}', 10)
                          for r in self.robots}
+        self.safety = {}       # robot -> (SafetyStatus, rx time)
+        self.safety_events = []
+        for r in self.robots:
+            self.create_subscription(SafetyStatus, f'/{r}/safety_status', self._on_safety, 10)
         self.create_subscription(LeaderState, '/langrobot/leader_state', self._on_leader, 10)
         self.create_subscription(FollowerState, '/langrobot/follower_states', self._on_follower, 50)
         self.create_subscription(TFMessage, '/langrobot/ground_truth', self._on_gt, 20)
         self.create_subscription(OccupancyGrid, e.get('map_topic', '/map'), self._on_map, LATCHED)
-        self.nav = ActionClient(self, NavigateToPose, '/leader/navigate_to_pose')
-        self.planner_client = ActionClient(self, ComputePathToPose, '/leader/compute_path_to_pose')
+        self.nav = ActionClient(self, NavigateToPose, f'/{self.leader_ns}/navigate_to_pose')
+        self.planner_client = ActionClient(self, ComputePathToPose, f'/{self.leader_ns}/compute_path_to_pose')
+        # ---- universal formations: stationary re-assembly into catalogue formations (static or drivable)
+        self.fplan_pub = self.create_publisher(FormationPlan, '/langrobot/formation_plan', LATCHED)
+        self.create_service(ConfigureFormation, '/langrobot/mission/configure_formation', self._on_configure)
+        self.nav_cancel = self.create_client(CancelGoal, f'/{self.leader_ns}/navigate_to_pose/_action/cancel_goal')
+        self.fleet_robots, self.t_fleet = {}, None
+        self.create_subscription(String, '/langrobot/fleet_status', self._on_fleet_status, 10)
+        self.ft = None                 # running universal-formation request (dict)
+        self.ft_result = None          # background planning result
+        self.ft_gen = 0
+        self.pose_hist = {}            # robot -> [(t, x, y)] pose estimates of the last 3 s (noisy: coarse check only)
+        self.last_cmd_t = {}           # robot -> time of the last NON-zero FINAL command (supervisor output)
+        if self.safety_enabled:        # read-only: the supervisors' output to the Ackermann controllers
+            for r in self.robots:
+                self.create_subscription(TwistStamped, f'/{r}/cmd_vel_stamped',
+                                         lambda m, r=r: self._on_final_cmd(r, m), 10)
+        self.ft_fp = ffeas.FeasibilityParams(slot_clearance=float(a['plan_clearance']))
+        self.ft_mp = ffeas.transition_multi_params(self.mp)        # 0.40 m reserved gap for formation plans
+        # static formations: heading is formation quality, not collision safety; a robot whose heading cannot be
+        # corrected in place is accepted up to this error IF the actual footprints keep the required gaps
+        self.static_yaw_tol = float(a.get('static_yaw_tolerance', 0.6))
 
         self.est = {}          # robot -> (x, y, yaw, rx_time) in MAP frame
         self.fstate = {}       # follower -> FollowerState
@@ -143,6 +225,10 @@ class SwarmMission(Node):
         self.sub = 'wait'
         self.t_sub = None
         # assembly
+        self.asm_stats = {'planning_cpu_s': 0.0, 'planning_failures': 0, 'recoveries': 0, 'corrections': 0}
+        self.t_asm_start = None
+        self.sched, self.trackers, self.plan_result = None, {}, None
+        self.tau = 0.0
         self.slot_of = {}      # robot -> slot index
         self.slot_k = 0
         self.mover = None
@@ -181,6 +267,7 @@ class SwarmMission(Node):
         self._set_phase('DEPLOYMENT', 'waiting for robots, SLAM and Nav2')
         self.create_timer(0.05, self._tick)
         self.create_timer(0.5, self._draw)
+        self.create_timer(0.2, lambda: self.beat_pub.publish(String(data=self.phase or '')))
         self.get_logger().info(f'Swarm mission (seed {self.seed}); reports in {self.out_dir}')
 
     # ================================================================ frames
@@ -201,11 +288,16 @@ class SwarmMission(Node):
 
     # ================================================================ callbacks
     def _on_leader(self, m):
-        self.est['leader'] = (m.pose.position.x, m.pose.position.y, m.yaw, self.get_clock().now())
+        if m.status == LeaderState.STATUS_NOT_LOCALIZED:
+            return                       # the pose goes stale, which every phase treats as unsafe
+        self.est[self.leader_ns] = (m.pose.position.x, m.pose.position.y, m.yaw, self.get_clock().now())
         self.leader_v = m.linear_velocity
         self.leader_dist = m.distance_travelled
 
     def _on_follower(self, m):
+        if m.status == FollowerState.STATUS_NOT_LOCALIZED:
+            self.fstate[m.robot_name] = m
+            return
         self.est[m.robot_name] = (m.pose.position.x, m.pose.position.y,
                                   yaw_from_quat(m.pose.orientation), self.get_clock().now())
         self.fstate[m.robot_name] = m
@@ -217,6 +309,77 @@ class SwarmMission(Node):
 
     def _on_map(self, m):
         self.map_msg = m
+
+    def _on_safety_state(self, m):
+        parts = m.data.split('|', 3)
+        self.swarm_stop = '' if parts[0] == 'RUN' else m.data
+
+    def _paused(self):
+        """While the fleet monitor holds the swarm: command zero, run no timeouts, keep the state.
+        Returns True while paused. On release, interrupted goals are not continued blindly."""
+        if self.swarm_stop and self.phase not in ('COMPLETED', 'STUCK', 'FAILED'):
+            if self.held_since is None:
+                self.held_since = self.now()
+                self.get_logger().warn(f'MISSION PAUSED in {self.phase}: {self.swarm_stop}')
+                if self.goal_handle is not None:
+                    self.goal_handle.cancel_goal_async()
+                    self.goal_handle = None
+                    self.goal = None
+            for r in self.robots:
+                self._cmd(r, 0.0, 0.0)
+            return True
+        if self.held_since is not None:
+            d = self.now() - self.held_since
+            self.held_since = None
+            self.get_logger().info(f'MISSION RESUMED after {d:.1f} s in {self.phase}/{self.sub}')
+            for name in ('t_sub', 't_move', 't_exec', 't_goal', 't_explore'):
+                if getattr(self, name, None) is not None:
+                    setattr(self, name, getattr(self, name) + d)
+            self.t_last, self.stall = self.now(), 0.0
+            if self.phase in FT_ACTIVE:
+                self._ft_freeze(f'interrupted by a swarm stop ({d:.0f} s); nothing continues by itself: '
+                                'formation_cli set ... --execute replans from where the robots stand')
+                return False
+            if self.operator_flow and self.phase in ('GLOBAL_ASSEMBLY_PLANNING', 'ASSEMBLY_EXECUTION',
+                                                     'ASSEMBLY_RECOVERY', 'ASSEMBLING', 'FORMATION_VERIFICATION'):
+                # Nothing continues by itself: plan again from where the robots stand, then confirm.
+                self._activation(False, 'assembly')
+                self.get_logger().warn('assembly interrupted: new preview, confirm to continue')
+                self._start_preview()
+            elif self.operator_flow and self.phase == 'EXPLORING' and self.sub != 'wait_nav':
+                self._set_phase('EXPLORATION_PAUSED', 'interrupted by a swarm stop: exploration_cli resume')
+                self._set_sub('paused')
+            elif self.phase == 'EXPLORING' and self.sub != 'wait_nav':
+                self._set_sub('settle')
+            elif self.phase == 'RECOVERING':
+                self._recovery_failed('interrupted by a swarm stop')
+        return False
+
+    def _on_safety(self, m):
+        prev = self.safety.get(m.robot_name)
+        if m.status == SafetyStatus.STATUS_EMERGENCY_STOP and (prev is None or prev[0].status != m.status):
+            self.safety_events.append({'t': round(self.now(), 1), 'robot_id': int(m.robot_id),
+                                       'robot': m.robot_name, 'phase': self.phase, 'detail': m.detail})
+        self.safety[m.robot_name] = (m, self.get_clock().now())
+
+    def _safety_blocked(self):
+        """Robots whose supervisor reports EMERGENCY_STOP / SENSOR_FAILURE (or no status at all)."""
+        if not self.safety_enabled:
+            return []
+        out = []
+        for r in self.robots:
+            st = self.safety.get(r)
+            if st is None or (self.get_clock().now() - st[1]).nanoseconds * 1e-9 > 1.0 or \
+                    st[0].status in (SafetyStatus.STATUS_EMERGENCY_STOP, SafetyStatus.STATUS_SENSOR_FAILURE,
+                                     SafetyStatus.STATUS_REMOTE_STOP):
+                out.append(r)
+        return out
+
+    def rid(self, ns):
+        return self.reg.id_of(ns)
+
+    def who(self, ns):
+        return f'ID {self.rid(ns)} ({ns})'
 
     def _on_traj(self, m):
         self.traj_msg = m
@@ -261,16 +424,37 @@ class SwarmMission(Node):
     # ================================================================ state machine
     def _tick(self):
         try:
-            if self.phase == 'DEPLOYMENT':
+            self._update_speeds()
+            if self._paused():
+                return
+            self._ft_poll()
+            if self.phase == 'FORMATION_PLANNING':
+                self._ft_planning_hold()
+            elif self.phase == 'TRANSITION_EXECUTION':
+                self._transition_execution()
+            elif self.phase == 'TRANSITION_VERIFICATION':
+                self._transition_verification()
+            elif self.phase in ('STATIC_HOLD', 'TRANSITION_FROZEN'):
+                self._static_hold()
+            elif self.phase == 'DEPLOYMENT':
                 self._deployment()
             elif self.phase == 'ASSEMBLING':
                 self._assembly()
+            elif self.phase == 'GLOBAL_ASSEMBLY_PLANNING':
+                self._global_planning()
+            elif self.phase == 'ASSEMBLY_EXECUTION':
+                self._assembly_execution()
+            elif self.phase == 'ASSEMBLY_RECOVERY':
+                self._assembly_recovery()
+            elif self.phase == 'FORMATION_VERIFICATION':
+                self._formation_verification()
             elif self.phase == 'EXPLORING':
                 if not self._resume():
                     self._exploring()
             elif self.phase == 'RECOVERING':
                 self._recovering()
-            elif self.phase in ('READY', 'NAVIGATING', 'ARRIVED'):
+            elif self.phase in ('READY', 'NAVIGATING', 'ARRIVED') or (
+                    self.operator_flow and self.phase in ('COMPLETED', 'EXPLORATION_STOPPED')):
                 self._navigation()
         except Exception as ex:  # never leave a robot driving on an exception: FAILED (critical)
             import traceback
@@ -299,8 +483,16 @@ class SwarmMission(Node):
         self.get_logger().info('Deployment: ' + ', '.join(
             f'{r} ({p[0]:.2f}, {p[1]:.2f}, {p[2]:+.2f})' for r, p in
             ((r, self.world_pose(r)) for r in self.robots)))
-        self._set_phase('ASSEMBLING', f'slot 0/{self.n_f}')
-        self._set_sub('plan')
+        self.t_asm_start = self.now()
+        if self.operator_flow:
+            self._set_phase('AWAITING_FORMATION', 'select a formation: mission_cli assemble <number>')
+            self._set_sub('idle')
+            return
+        if self.assembly_mode == 'simultaneous':
+            self._start_global_planning()
+        else:
+            self._set_phase('ASSEMBLING', f'slot 0/{self.n_f}')
+            self._set_sub('plan')
 
     # ---------------------------------------------------------------- ASSEMBLY
     def _obstacles_except(self, robot):
@@ -326,7 +518,7 @@ class SwarmMission(Node):
         if self.sub == 'plan':
             k = self.slot_k
             if k == 0:
-                candidates = ['leader']
+                candidates = [self.leader_ns]
             else:
                 tx, ty, _ = self.slots_world[k]
                 rest = [f for f in self.followers if f not in self.slot_of]
@@ -414,7 +606,354 @@ class SwarmMission(Node):
             self._set_sub('plan' if self.slot_k <= self.n_f else 'reseed')
             return
         if self.sub == 'reseed':
-            # Column heading = principal axis of the 7 estimated positions (map frame), so the
+            self._enter_verification()      # common formation verification for both assembly modes
+            return
+
+    # ---------------------------------------------------------------- GLOBAL_ASSEMBLY_PLANNING
+    def _start_preview(self):
+        """Operator flow: plan the selected formation, show it, execute only after 'confirm'."""
+        self.asm_stats = {'planning_cpu_s': 0.0, 'planning_failures': 0, 'recoveries': 0, 'corrections': 0}
+        self.slot_of, self.preview = {}, None
+        self.fv_creep = self.fv_creep_tried = False
+        if self.assembly_mode == 'sequential':
+            self._publish_preview(None, 0.0)
+            self._set_phase('AWAITING_CONFIRMATION', f'{FORMATIONS[self.formation_id][0]}: sequential assembly, '
+                            'confirm with: mission_cli confirm')
+            return
+        self.previewing = True
+        self._start_global_planning()
+
+    def _creep_check(self, robots):
+        """'' if the whole formation may creep forward to correct residual slot errors, else why not.
+        Used when a robot ends outside the slot tolerance and cannot be re-planned between its
+        neighbours: with formation control active the column drives slowly straight ahead and the
+        off-slot follower steers onto its slot (pure pursuit), as a column does while driving."""
+        if self.fv_creep_tried:
+            return 'creep correction already tried'
+        a = self.a
+        max_pos, max_yaw = float(a.get('creep_max_position_error', 0.45)), float(a.get('creep_max_yaw_error', 0.8))
+        for r in robots:
+            e, y = self._slot_errors(r)
+            if e > max_pos or y > max_yaw:
+                return f'{self.who(r)} too far off its slot for a creep correction ({e:.2f} m, {y:.2f} rad)'
+        x, y, yaw = self.world_pose(self.leader_ns)
+        dist, need = float(a.get('creep_distance', 1.6)), float(a['plan_clearance'])
+        for k in range(int((dist + 0.5) / 0.05) + 1):
+            px, py = x + 0.05 * k * math.cos(yaw), y + 0.05 * k * math.sin(yaw)
+            if self.prior.clearance_at(px, py) < need:
+                return f'no clear straight {dist:.1f} m ahead of the leader for a creep correction'
+        return ''
+
+    def _publish_preview(self, sch, cpu):
+        p = {'formation_id': self.formation_id, 'formation': FORMATIONS[self.formation_id][0],
+             'parameters': self.formation_params, 'mode': self.assembly_mode,
+             'slots_behind_leader_m': [round(o, 2) for o in self.offsets], 'planning_cpu_s': round(cpu, 1)}
+        if sch is not None:
+            p.update({'planned_makespan_s': round(sch.makespan, 1), 'one_by_one_s': round(sch.sequential_time, 1),
+                      'max_moving_together': sch.concurrency(),
+                      'planned_min_disc_distance_m': round(sch.min_separation, 3),
+                      'assignment': {f'ID {rid} {self.reg.by_id(rid).namespace}': sch.assignment[rid]
+                                     for rid in sch.order}})
+        self.preview_pub.publish(String(data=json.dumps(p)))
+        self.get_logger().info(f'ASSEMBLY PREVIEW {p}')
+
+    def _confirm(self):
+        moved = max((math.hypot(self.world_pose(r)[0] - self.preview['starts'][r][0],
+                                self.world_pose(r)[1] - self.preview['starts'][r][1]) for r in self.robots),
+                    default=0.0) if self.preview else 0.0
+        if self.assembly_mode == 'sequential':
+            self.t_asm_start = self.now()
+            self._set_phase('ASSEMBLING', f'slot 0/{self.n_f}')
+            self._set_sub('plan')
+            return
+        if self.preview is None or moved > 0.1:
+            self.get_logger().warn('robots moved since the preview: planning again')
+            self._start_preview()
+            return
+        self.previewing = False
+        self.t_asm_start = self.now()         # assembly time counts from the operator's confirmation
+        self.plan_result = ('ok', self.preview['sched'], self.preview['cpu'])
+        self.asm_stats['planning_cpu_s'] = 0.0
+        self.phase = 'GLOBAL_ASSEMBLY_PLANNING'
+        self._global_planning()
+
+    def _select_formation(self, number, params):
+        """Validate a formation for ASSEMBLY. Only formations without side lanes can be assembled and
+        driven today; the others are reported as dry-run only."""
+        shape = build_formation(number, params)
+        if shape.has_lanes:
+            raise FormationError(f'{shape.name} is valid geometry, but only formations 0 (column) and '
+                                 '3 (two teams, longitudinal) can be assembled and driven')
+        offsets = [q.s for q in shape.slots]
+        a = self.a
+        rx, ry, ryaw = a['rendezvous']
+        slots = [(rx - s * math.cos(ryaw), ry - s * math.sin(ryaw), ryaw) for s in offsets]
+        try:
+            validate_rendezvous(self.prior, slots, float(a['column_clearance']))
+        except ValueError as ex:
+            raise FormationError(f'{shape.name} does not fit at the rendezvous: {ex}')
+        self.formation_id, self.formation_params, self.offsets, self.slots_world = number, shape.params, offsets, slots
+        return shape
+
+    def _start_global_planning(self, keep_assignment=False):
+        """Plan all robots at once (background thread: the node keeps spinning meanwhile)."""
+        starts = {self.rid(r): self.world_pose(r) for r in self.robots}
+        assignment = ({self.rid(r): k for r, k in self.slot_of.items()}
+                      if keep_assignment and self.slot_of else None)
+        self.plan_result = None
+        self.plan_gen = getattr(self, 'plan_gen', 0) + 1
+        gen, slots = self.plan_gen, list(self.slots_world)
+
+        def work():
+            t = time.time()
+            try:
+                sch = plan_assembly(self.planner, starts, slots, self.reg.leader.id, self.mp, assignment)
+                out = ('ok', sch, time.time() - t)
+            except Exception as ex:   # noqa: BLE001  reported, never crashes the node
+                out = ('error', repr(ex), time.time() - t)
+            if gen == self.plan_gen:   # a cancelled / superseded plan is dropped
+                self.plan_result = out
+        threading.Thread(target=work, daemon=True).start()
+        for r in self.robots:
+            self._cmd(r, 0.0, 0.0)
+        self._set_phase('GLOBAL_ASSEMBLY_PLANNING', f'planning {len(starts)} robots (Hybrid A* + space-time reservation)')
+        self._set_sub('planning')
+
+    def _global_planning(self):
+        if self.plan_result is None:
+            return
+        kind, res, cpu = self.plan_result
+        self.asm_stats['planning_cpu_s'] += round(cpu, 1)
+        if kind == 'error':
+            self.asm_stats['planning_failures'] += 1
+            self.get_logger().error(f'Global assembly planning failed ({cpu:.1f} s): {res}')
+            if self.previewing:
+                self.previewing = False
+                self._set_phase('AWAITING_FORMATION', f'no feasible assembly plan: {res}')
+                return
+            if self.asm_stats['planning_failures'] < self.asm_cfg['max_planning_attempts']:
+                self._start_global_planning(keep_assignment=False)
+            else:
+                self._fallback_or_fail(f'global planning failed: {res}')
+            return
+        sch = res
+        if self.previewing:
+            self.preview = {'sched': sch, 'starts': {r: self.world_pose(r) for r in self.robots}, 'cpu': cpu}
+            self._publish_preview(sch, cpu)
+            self._set_phase('AWAITING_CONFIRMATION', f'{FORMATIONS[self.formation_id][0]}: planned '
+                            f'{sch.makespan:.0f} s, confirm with: mission_cli confirm')
+            return
+        self.sched = sch
+        self.slot_of = {self.reg.by_id(rid).namespace: k for rid, k in sch.assignment.items()}
+        self.trackers = {self.reg.by_id(rid).namespace: ScheduledTracker(sch.timed[rid], sch.delay[rid], self.mp)
+                         for rid in sch.order}
+        self.tau, self.t_last, self.t_exec, self.stall = 0.0, self.now(), self.now(), 0.0
+        st = self.asm_stats
+        st.setdefault('plans', []).append({
+            'planning_cpu_s': round(cpu, 1), 'planned_makespan_s': round(sch.makespan, 1),
+            'same_paths_one_by_one_s': round(sch.sequential_time, 1),
+            'planned_max_concurrent': sch.concurrency(), 'planned_min_disc_distance_m': round(sch.min_separation, 3),
+            'robots': {f'ID {rid}': {'namespace': self.reg.by_id(rid).namespace, 'slot': sch.assignment[rid],
+                                     'path_length_m': round(path_length(sch.paths[rid]), 2) if len(sch.paths[rid]) > 1 else 0.0,
+                                     'start_delay_s': round(sch.delay[rid], 1),
+                                     'duration_s': round(sch.timed[rid].duration, 1)} for rid in sch.order}})
+        self.get_logger().info(
+            f'GLOBAL PLAN ({cpu:.1f} s CPU): makespan {sch.makespan:.1f} s (one-by-one {sch.sequential_time:.1f} s), '
+            f'max {sch.concurrency()} robots moving together, planned min disc distance {sch.min_separation:.2f} m; ' +
+            '; '.join(f'ID {rid}->slot {sch.assignment[rid]} delay {sch.delay[rid]:.1f}s' for rid in sch.order))
+        self._set_phase('ASSEMBLY_EXECUTION', f'0/{sch.makespan:.0f} s')
+        self._set_sub('run')
+
+    # ---------------------------------------------------------------- ASSEMBLY_EXECUTION
+    def _pairwise_min_disc(self, poses):
+        names = [r for r in self.robots if poses.get(r) is not None]
+        arr = {r: _discs(np.array([poses[r]]), self.mp) for r in names}
+        best, pair = math.inf, None
+        for i, a in enumerate(names):
+            for b in names[i + 1:]:
+                d = float(_min_disc_distance(arr[a], arr[b])[0])
+                if d < best:
+                    best, pair = d, (a, b)
+        return best, pair
+
+    def _assembly_execution(self):
+        now = self.now()
+        dt, self.t_last = max(now - self.t_last, 0.0), now
+        poses = {r: self.world_pose(r) for r in self.robots}
+        stale = [r for r in self.robots if not self._fresh(r, self.asm_cfg['pose_timeout'])]
+        blocked = self._safety_blocked()
+        sep, pair = self._pairwise_min_disc(poses)
+        st = self.asm_stats
+        st['min_disc_distance_observed_m'] = min(st.get('min_disc_distance_observed_m', math.inf), sep)
+        too_close = sep < self.asm_cfg['runtime_min_disc_distance']
+        cmds = {}
+        for r in self.robots:
+            if r in stale or too_close:
+                cmds[r] = (0.0, 0.0)              # hold everybody: no reliable picture / unsafe
+            else:
+                cmds[r] = self.trackers[r].step_scheduled(poses[r], self.tau)
+        for r, (v, w) in cmds.items():
+            self._cmd(r, v, w)
+        moving = sum(1 for v, _ in cmds.values() if abs(v) > 0.02)
+        st['max_concurrent_moving'] = max(st.get('max_concurrent_moving', 0), moving)
+        rate = 0.0 if (stale or blocked or too_close) else clock_rate([t.lag for t in self.trackers.values()], self.mp)
+        self.tau += rate * dt
+        self.stall = self.stall + dt if rate == 0.0 else 0.0
+        why = ('stale pose ' + ', '.join(self.who(r) for r in stale) if stale else
+               'safety stop ' + ', '.join(self.who(r) for r in blocked) if blocked else
+               f'separation {sep:.2f} m {self.who(pair[0])}-{self.who(pair[1])}' if too_close else '')
+        self.detail = (f'tau {self.tau:.0f}/{self.sched.makespan:.0f} s, {moving} moving'
+                       + (f', HOLD: {why}' if why else ''))
+        if all(t.done for t in self.trackers.values()) and self.tau >= self.sched.makespan - 0.5:
+            for r in self.robots:
+                self._cmd(r, 0.0, 0.0)
+            st['execution_s'] = round(st.get('execution_s', 0.0) + now - self.t_exec, 1)
+            self._enter_verification()
+            return
+        if self.stall > self.asm_cfg['stall_timeout'] or now - self.t_exec > 2.0 * self.sched.makespan + 60.0:
+            self._start_assembly_recovery(why or 'execution timeout')
+
+    # ---------------------------------------------------------------- ASSEMBLY_RECOVERY
+    def _start_assembly_recovery(self, why):
+        self.asm_stats['recoveries'] += 1
+        self.asm_stats.setdefault('recovery_reasons', []).append(why)
+        self.asm_stats['execution_s'] = round(self.asm_stats.get('execution_s', 0.0) + self.now() - self.t_exec, 1)
+        self.get_logger().warn(f'ASSEMBLY RECOVERY ({self.asm_stats["recoveries"]}): {why}')
+        self._set_phase('ASSEMBLY_RECOVERY', why)
+        self._set_sub('stop')
+
+    def _assembly_recovery(self):
+        for r in self.robots:
+            self._cmd(r, 0.0, 0.0)
+        if self.now() - self.t_sub < 1.0:
+            return
+        if self.asm_stats['recoveries'] > self.asm_cfg['max_recoveries']:
+            self._fallback_or_fail(f'{self.asm_stats["recoveries"]} assembly recoveries')
+            return
+        if not all(self._fresh(r) for r in self.robots):
+            if self.now() - self.t_sub > 30.0:
+                self._fail('robot poses unavailable during assembly recovery')
+            return
+        self._start_global_planning(keep_assignment=True)   # replan from where the robots stand
+
+    def _fallback_or_fail(self, why):
+        if self.asm_cfg['fallback_sequential'] and self.assembly_mode == 'simultaneous':
+            self.get_logger().error(f'Simultaneous assembly abandoned ({why}): falling back to SEQUENTIAL assembly')
+            self.asm_stats['fallback_to_sequential'] = why
+            self.assembly_mode = 'sequential'
+            self.slot_of, self.slot_k, self.replans = {}, 0, 0
+            self._set_phase('ASSEMBLING', f'fallback: slot 0/{self.n_f}')
+            self._set_sub('plan')
+        else:
+            self._fail(f'assembly failed: {why}')
+
+    # ---------------------------------------------------------------- FORMATION_VERIFICATION
+    def _enter_verification(self):
+        self.fv_snapshot = {r: self.world_pose(r) for r in self.robots}
+        self.fv_queue, self.fv_tracker, self.fv_robot, self.fv_attempts = [], None, None, {}
+        self._set_phase('FORMATION_VERIFICATION', 'waiting for all robots to stand still')
+        self._set_sub('fv_settle')
+
+    def _slot_errors(self, r):
+        p, (sx, sy, syaw) = self.world_pose(r), self.slots_world[self.slot_of[r]]
+        return math.hypot(p[0] - sx, p[1] - sy), abs(wrap(p[2] - syaw))
+
+    def _formation_verification(self):
+        tol_p, tol_y = float(self.a['position_tolerance']), float(self.a['yaw_tolerance'])
+        if self.sub == 'fv_settle':
+            for r in self.robots:
+                self._cmd(r, 0.0, 0.0)
+            if self.now() - self.t_sub < 1.0:
+                return
+            moved = max(math.hypot(self.world_pose(r)[0] - self.fv_snapshot[r][0],
+                                   self.world_pose(r)[1] - self.fv_snapshot[r][1]) for r in self.robots)
+            if moved > 0.01:                     # still moving: wait another second
+                self.fv_snapshot = {r: self.world_pose(r) for r in self.robots}
+                self._set_sub('fv_settle')
+                return
+            self._set_sub('fv_check')
+            return
+        if self.sub == 'fv_check':
+            bad = [r for r in sorted(self.robots, key=lambda r: self.slot_of[r])
+                   if self._slot_errors(r)[0] > tol_p or self._slot_errors(r)[1] > tol_y]
+            if bad:
+                self.fv_queue = bad
+                self.get_logger().warn('Outside slot tolerance: ' + ', '.join(
+                    f'{self.who(r)} {self._slot_errors(r)[0]:.2f} m {self._slot_errors(r)[1]:.2f} rad' for r in bad))
+                self._set_phase('FORMATION_VERIFICATION', f'correcting {len(bad)} robot(s) one at a time')
+                self._set_sub('fv_corr_plan')
+                return
+            order = sorted(self.robots, key=lambda r: self.slot_of[r])
+            gaps = [math.hypot(self.world_pose(a)[0] - self.world_pose(b)[0], self.world_pose(a)[1] - self.world_pose(b)[1])
+                    for a, b in zip(order, order[1:])]
+            want = [b - a for a, b in zip(self.offsets, self.offsets[1:])]
+            if any(abs(g - w) > 0.15 for g, w in zip(gaps, want)) and not self.fv_creep:
+                why = self._creep_check(self.robots)
+                if why:
+                    self._fail(f'spacing outside +/- 0.15 m of {[round(w, 2) for w in want]}: '
+                               f'{[round(g, 2) for g in gaps]}; {why}')
+                    return
+                self._set_sub('fv_creep_start')
+                return
+            blocked = self._safety_blocked()
+            if blocked:
+                self.detail = 'waiting: safety stop ' + ', '.join(self.who(r) for r in blocked)
+                if self.now() - self.t_sub > 15.0:
+                    self._fail('active safety stop at formation verification: ' + ', '.join(self.who(r) for r in blocked))
+                return
+            self.asm_stats['final_spacing_m'] = [round(g, 3) for g in gaps]
+            self.asm_stats['final_errors'] = {self.who(r): [round(v, 3) for v in self._slot_errors(r)] for r in order}
+            self._set_sub('reseed_fv')
+            return
+        if self.sub == 'fv_corr_plan':
+            if not self.fv_queue:
+                self._enter_verification()
+                return
+            r = self.fv_queue[0]
+            self.fv_attempts[r] = self.fv_attempts.get(r, 0) + 1
+            path = None if self.fv_attempts[r] > int(self.a['max_replans']) else self._plan_for(r, self.slot_of[r])
+            if path is None:
+                why = self._creep_check(self.fv_queue)
+                if why:
+                    self._fail(f'{self.who(r)} cannot be corrected in place (no path between its neighbours); {why}')
+                    return
+                self.get_logger().warn(f'{self.who(r)}: no correction path between its neighbours: '
+                                       'formation creep correction')
+                self._set_sub('fv_creep_start')
+                return
+            self.asm_stats['corrections'] += 1
+            self.fv_robot, self.path = r, path
+            self.fv_tracker = PathTracker(path, TrackerParams(v_max=0.2))
+            self._set_sub('fv_corr_drive')
+            return
+        if self.sub == 'fv_corr_drive':
+            r = self.fv_robot
+            pose = self.world_pose(r)
+            close = min(math.hypot(pose[0] - o[0], pose[1] - o[1]) for o in
+                        (self.world_pose(q) for q in self.robots if q != r))
+            if not self._fresh(r) or close < 0.40 or abs(self.fv_tracker.cross_track) > 0.30 or \
+                    self.now() - self.t_sub > float(self.a['robot_timeout']):
+                self._cmd(r, 0.0, 0.0)
+                self._set_sub('fv_corr_plan')
+                return
+            v, w = self.fv_tracker.step(pose)
+            self._cmd(r, v, w)
+            if self.fv_tracker.done:
+                self._cmd(r, 0.0, 0.0)
+                self.fv_queue.pop(0)
+                self.path = None
+                self._set_sub('fv_corr_plan')
+            return
+        if self.sub == 'fv_creep_start':
+            self.fv_creep = self.fv_creep_tried = True
+            self.asm_stats['creep_corrections'] = self.asm_stats.get('creep_corrections', 0) + 1
+            self.asm_stats['creep_errors_before'] = {self.who(r): [round(v, 3) for v in self._slot_errors(r)]
+                                                     for r in self.robots}
+            self._set_phase('FORMATION_VERIFICATION', 'creep correction: formation drives slowly forward')
+            self._set_sub('reseed_fv')
+            return
+        if self.sub == 'reseed_fv':
+            # Column heading = principal axis of the estimated positions (map frame), so the
             # seeded reference matches where the robots actually stand, not the leader's own yaw.
             pts = [self.est[r][:2] for r in sorted(self.robots, key=lambda r: self.slot_of[r])]
             xs = [p[0] for p in pts]
@@ -426,41 +965,77 @@ class SwarmMission(Node):
             yaw = 0.5 * math.atan2(2 * sxy, sxx - syy)
             if math.cos(yaw) * (xs[0] - xs[-1]) + math.sin(yaw) * (ys[0] - ys[-1]) < 0:
                 yaw = wrap(yaw + math.pi)                      # tail -> leader
-            self.get_logger().info(f'Column heading {yaw:+.3f} rad (leader yaw {self.est["leader"][2]:+.3f})')
-            self.reseed_pub.publish(self._pose_stamped(self.est['leader'][0], self.est['leader'][1], yaw))
-            self._set_phase('ASSEMBLING', 'all slots filled; activating formation control')
-            self._set_sub('activate')
+            self.get_logger().info(f'Column heading {yaw:+.3f} rad (leader yaw {self.est[self.leader_ns][2]:+.3f})')
+            self.reseed_pub.publish(self._pose_stamped(self.est[self.leader_ns][0], self.est[self.leader_ns][1], yaw))
+            self._set_phase('FORMATION_VERIFICATION', 'formation valid; activating leader-follower control')
+            self._set_sub('fv_activate')
             return
-        if self.sub == 'activate':
+        if self.sub == 'fv_activate':
             if self.now() - self.t_sub < 1.5:   # the reseeded trajectory reaches the followers
                 return
-            slots = {r: s for r, s in self.slot_of.items() if r != 'leader'}
-            self.act_pub.publish(String(data=json.dumps({'active': True, 'spacing': self.spacing, 'slots': slots})))
-            self._set_sub('verify')
+            self._activation(True)
+            if self.fv_creep:
+                x, y, yaw = self.world_pose(self.leader_ns)
+                dist = float(self.a.get('creep_distance', 1.6))
+                path = [(x + d * math.cos(yaw), y + d * math.sin(yaw), yaw, 1)
+                        for d in np.arange(0.0, dist + 1e-9, 0.05)]
+                self.fv_tracker = PathTracker(path, TrackerParams(v_max=float(self.a.get('creep_speed', 0.15))))
+                self._set_sub('fv_creep_drive')
+                return
+            self._set_sub('fv_verify')
             return
-        if self.sub == 'verify':
+        if self.sub == 'fv_creep_drive':
+            # The leader only: followers track it with their formation controllers. Every command
+            # still passes the robots' safety supervisors.
+            if not self._fresh(self.leader_ns) or self.now() - self.t_sub > 90.0:
+                self._cmd(self.leader_ns, 0.0, 0.0)
+                if self.now() - self.t_sub > 90.0:
+                    self._fail('creep correction did not finish within 90 s')
+                return
+            v, w = self.fv_tracker.step(self.world_pose(self.leader_ns))
+            self._cmd(self.leader_ns, v, w)
+            if self.fv_tracker.done:
+                self._cmd(self.leader_ns, 0.0, 0.0)
+                self._set_sub('fv_verify')
+            return
+        if self.sub == 'fv_verify':
             st = [self.fstate.get(f) for f in self.followers]
             ok = all(s is not None and s.status == FollowerState.STATUS_HOLDING and
                      abs(s.along_track_error) < 0.2 and abs(s.cross_track_error) < 0.15 for s in st)
             if ok and self.now() - self.t_sub > 3.0:
                 self._assembly_done()
-            elif self.now() - self.t_sub > 30.0:
-                bad = {f: (s.status if s else None) for f, s in zip(self.followers, st)}
+            elif self.now() - self.t_sub > (60.0 if self.fv_creep else 30.0):
+                bad = {self.who(f): (s.status if s else None) for f, s in zip(self.followers, st)}
                 self._fail(f'followers did not settle into HOLDING after activation: {bad}')
             return
 
     def _assembly_done(self):
-        duration = self.now() - self.t_phase
-        report = {'seed': self.seed, 'duration_s': round(duration, 1), 'slots': self.asm_log,
-                  'slot_assignment': self.slot_of,
-                  'final_follower_status': {f: {'status': int(self.fstate[f].status),
-                                                'along_error_m': round(self.fstate[f].along_track_error, 3),
-                                                'cross_error_m': round(self.fstate[f].cross_track_error, 3)}
-                                            for f in self.followers}}
-        self._write_json('assembly.json', report)
-        self.get_logger().info(f'ASSEMBLY COMPLETE in {duration:.1f} s: slots {self.slot_of}')
-        if not self.explore_enabled:
-            self._set_phase('READY', 'assembled: give a 2D Goal Pose in RViz')
+        duration = self.now() - self.t_asm_start
+        st = self.asm_stats
+        st.update({'mode': self.assembly_mode, 'seed': self.seed, 'world': self.world,
+                   'total_assembly_s': round(duration, 1),
+                   'safety_stop_events': len([e for e in self.safety_events if e['t'] >= self.t_asm_start]),
+                   'slot_assignment': {self.who(r): k for r, k in sorted(self.slot_of.items(), key=lambda x: x[1])},
+                   'sequential_slots': self.asm_log,
+                   'final_follower_status': {self.who(f): {'status': int(self.fstate[f].status),
+                                                           'along_error_m': round(self.fstate[f].along_track_error, 3),
+                                                           'cross_error_m': round(self.fstate[f].cross_track_error, 3)}
+                                             for f in self.followers}})
+        if 'min_disc_distance_observed_m' in st and math.isfinite(st['min_disc_distance_observed_m']):
+            st['min_disc_distance_observed_m'] = round(st['min_disc_distance_observed_m'], 3)
+        gt = {}
+        for r in self.robots:
+            if r in self.gt:
+                sx, sy, syaw = self.slots_world[self.slot_of[r]]
+                g = self.gt[r]
+                gt[self.who(r)] = [round(math.hypot(g[0] - sx, g[1] - sy), 3), round(abs(wrap(g[2] - syaw)), 3)]
+        st['final_errors_ground_truth'] = gt
+        self._write_json('assembly.json', st)
+        self.get_logger().info(f'ASSEMBLY COMPLETE ({self.assembly_mode}) in {duration:.1f} s: ' +
+                               ', '.join(f'{self.who(r)}->slot {k}' for r, k in sorted(self.slot_of.items(), key=lambda x: x[1])))
+        if not self.explore_enabled or self.operator_flow:
+            self._set_phase('READY', f'{FORMATIONS[self.formation_id][0]} assembled: 2D Goal Pose, '
+                            'or exploration_cli start')
             self._set_sub('nav_ready')
             return
         self._set_phase('EXPLORING', 'waiting for Nav2')
@@ -478,10 +1053,20 @@ class SwarmMission(Node):
                                      self.xp.free_threshold, self.xp.occupied_threshold)
 
     def _select(self, blacklist):
-        lx, ly, lyaw, _ = self.est['leader']
+        lx, ly, lyaw, _ = self.est[self.leader_ns]
         mates = [(self.est[f][0], self.est[f][1]) for f in self.followers if f in self.est]
-        return select_goal(self.last_grid, (lx, ly, lyaw), mates, self.xp, blacklist,
-                           skip=lambda f: self.sup.is_exhausted(frontier_key(f)))
+        b = self.explore_bounds
+
+        def skip(f):
+            if len(b) == 4 and not (b[0] <= f.centroid[0] <= b[2] and b[1] <= f.centroid[1] <= b[3]):
+                return True
+            return self.sup.is_exhausted(frontier_key(f))
+        sel = select_goal(self.last_grid, (lx, ly, lyaw), mates, self.xp, blacklist, skip=skip)
+        for f in sel.frontiers:
+            if len(b) == 4 and f.reason == 'max attempts reached' and \
+                    not (b[0] <= f.centroid[0] <= b[2] and b[1] <= f.centroid[1] <= b[3]):
+                f.reason = 'outside the exploration boundary'
+        return sel
 
     def _exploring(self):
         if self.sub == 'wait_nav':
@@ -502,7 +1087,7 @@ class SwarmMission(Node):
                 self._set_sub('select')
             return
         if self.sub == 'select':
-            if not self._fresh('leader') or self.map_msg is None:
+            if not self._fresh(self.leader_ns) or self.map_msg is None:
                 return
             self.last_grid = self._grid()
             sel = self._select(self.sup.plan_blacklist)
@@ -633,11 +1218,17 @@ class SwarmMission(Node):
 
     # ---------------------------------------------------------------- RECOVERING (column backup)
     def _activation(self, active, reason=''):
-        slots = {r: s for r, s in self.slot_of.items() if r != 'leader'}
+        slots = {r: s for r, s in self.slot_of.items() if r != self.leader_ns}
         self.act_pub.publish(String(data=json.dumps({'active': active, 'reason': reason,
-                                                     'spacing': self.spacing, 'slots': slots})))
+                                                     'spacing': self.spacing, 'slots': slots,
+                                                     'formation_id': self.formation_id,
+                                                     'offsets': {r: self.offsets[k] for r, k in slots.items()},
+                                                     'ids': {r: self.rid(r) for r in slots}})))
 
     def _start_recovery(self, why, overrides=None):
+        if self.offsets != [self.spacing * k for k in range(self.n_f + 1)]:
+            self._stop('STUCK', why + '; column backup is only implemented for the evenly spaced column')
+            return
         rp = dict(self.rp_base)
         rp.update(overrides or {})
         self.rp = RecoveryParams(**rp)
@@ -757,6 +1348,9 @@ class SwarmMission(Node):
         words = msg.data.split()
         if not words:
             return
+        if self.operator_flow and words[0] in ('assemble', 'confirm', 'cancel', 'explore'):
+            self._operator_command(words)
+            return
         if words[0] == 'recover' and self.phase == 'EXPLORING' and self.sub != 'wait_nav':
             overrides = {}
             for w in words[1:]:
@@ -775,6 +1369,141 @@ class SwarmMission(Node):
         else:
             self.get_logger().warn(f'command {msg.data!r} ignored in phase {self.phase}/{self.sub}')
 
+    def _reply(self, text, ok=True):
+        self.get_logger().info(f'operator: {text}') if ok else self.get_logger().warn(f'operator: {text}')
+        self.explore_pub.publish(String(data=json.dumps({'reply': text, 'accepted': ok, 'phase': self.phase})))
+
+    def _operator_command(self, words):
+        cmd, args = words[0], words[1:]
+        if self.swarm_stop and not (cmd == 'explore' and args[:1] == ['status']):
+            self._reply(f'{cmd} refused: the swarm is stopped ({self.swarm_stop.split("|")[0]})', False)
+            return
+        if cmd == 'assemble':
+            if self.phase not in ('AWAITING_FORMATION', 'AWAITING_CONFIRMATION'):
+                self._reply(f'assemble refused in phase {self.phase}', False)
+                return
+            try:
+                number = int(args[0])
+                params = {}
+                for w in args[1:]:
+                    k, _, v = w.partition('=')
+                    params[k] = float(v)
+                shape = self._select_formation(number, params)
+            except (IndexError, ValueError, FormationError) as ex:
+                self._reply(f'assemble refused: {ex}', False)
+                self._set_phase('AWAITING_FORMATION', 'select a formation: mission_cli assemble <number>')
+                return
+            self._reply(f'formation {number} {shape.name} {shape.params} valid; planning the assembly')
+            self._start_preview()
+        elif cmd == 'confirm':
+            if self.phase != 'AWAITING_CONFIRMATION':
+                self._reply(f'confirm refused in phase {self.phase}', False)
+                return
+            self._reply('assembly confirmed by the operator')
+            self._confirm()
+        elif cmd == 'cancel':
+            if self.phase == 'AWAITING_CONFIRMATION' or self.previewing:
+                self.preview, self.previewing = None, False
+                self._set_phase('AWAITING_FORMATION', 'cancelled: select a formation')
+                self._reply('cancelled')
+            else:
+                self._reply(f'cancel refused in phase {self.phase}', False)
+        elif cmd == 'explore':
+            what = args[0] if args else 'status'
+            if what == 'status':
+                self._publish_exploration_status()
+            elif what == 'start':
+                busy = self.nav_goal_status is not None and self.nav_goal_status[1] in (
+                    GoalStatus.STATUS_ACCEPTED, GoalStatus.STATUS_EXECUTING)
+                if self.phase not in ('READY', 'ARRIVED', 'COMPLETED', 'EXPLORATION_STOPPED') or busy:
+                    self._reply(f'explore start refused in phase {self.phase}' + (' (goal active)' if busy else ''), False)
+                    return
+                if not self._formation_ok():
+                    self._reply('explore start refused: formation not HOLDING on its slots', False)
+                    return
+                self.sup = ExplorationSupervisor(
+                    max_consecutive_failures=int(self.e.get('max_consecutive_failures', 8)),
+                    max_recoveries_in_row=int(self.rcfg.get('max_recoveries_in_row', 3)),
+                    max_observations=int(self.e.get('max_observations_per_frontier', 2)),
+                    recovery_enabled=bool(self.rcfg.get('enabled', True)))
+                self.explore_log, self.recoveries, self.completion_checks = [], [], 0
+                self.t_explore, self.dist_at_explore = None, None
+                self.explore_enabled = True
+                self._reply('exploration started from the current SLAM map')
+                self._set_phase('EXPLORING', 'waiting for Nav2')
+                self._set_sub('wait_nav')
+            elif what == 'pause':
+                if self.phase != 'EXPLORING':
+                    self._reply(f'explore pause refused in phase {self.phase}', False)
+                    return
+                if self.goal_handle is not None:
+                    self.goal_handle.cancel_goal_async()
+                    self.goal_handle = None
+                    self.goal = None
+                self.t_paused = self.now()
+                self._set_phase('EXPLORATION_PAUSED', 'paused by the operator: exploration_cli resume')
+                self._set_sub('paused')
+                self._reply('exploration paused')
+            elif what == 'resume':
+                if self.phase != 'EXPLORATION_PAUSED':
+                    self._reply(f'explore resume refused in phase {self.phase}', False)
+                    return
+                if not self._formation_ok():
+                    self._reply('explore resume refused: formation not HOLDING on its slots', False)
+                    return
+                if self.t_explore is not None and getattr(self, 't_paused', None) is not None:
+                    self.t_explore += self.now() - self.t_paused
+                self._set_phase('EXPLORING', 'resumed by the operator')
+                self._set_sub('settle')
+                self._reply('exploration resumed')
+            elif what == 'stop':
+                if self.phase not in ('EXPLORING', 'EXPLORATION_PAUSED', 'RECOVERING'):
+                    self._reply(f'explore stop refused in phase {self.phase}', False)
+                    return
+                self._stop('EXPLORATION_STOPPED', 'stopped by the operator')
+                self._reply('exploration stopped; map saved')
+            else:
+                self._reply(f'unknown exploration command {what!r}', False)
+
+    def _publish_exploration_status(self):
+        """Map-based exploration status. Areas come from the live SLAM map only; the prior-map coverage
+        is an EVALUATION number and is never used for decisions."""
+        out = {'phase': self.phase, 'detail': self.detail, 'formation': FORMATIONS[self.formation_id][0]}
+        if self.map_msg is not None:
+            m = self.map_msg
+            d = np.asarray(m.data, dtype=np.int16)
+            a = m.info.resolution ** 2
+            out.update(mapped_area_m2=round(float((d >= 0).sum()) * a, 1),
+                       free_area_m2=round(float(((d >= 0) & (d < 25)).sum()) * a, 1),
+                       occupied_area_m2=round(float((d >= 65).sum()) * a, 1))
+            b = self.explore_bounds
+            if len(b) == 4:
+                h, w = m.info.height, m.info.width
+                rr, cc = np.mgrid[0:h, 0:w]
+                X = m.info.origin.position.x + (cc + 0.5) * m.info.resolution
+                Y = m.info.origin.position.y + (rr + 0.5) * m.info.resolution
+                inside = (X >= b[0]) & (X <= b[2]) & (Y >= b[1]) & (Y <= b[3])
+                known = inside & (d.reshape(h, w) >= 0)
+                box = (b[2] - b[0]) * (b[3] - b[1])
+                out.update(boundary=b, unknown_inside_boundary_m2=round(box - float(known.sum()) * a, 1))
+        sel = self.last_sel
+        if sel is not None:
+            out.update(frontiers=len(sel.frontiers),
+                       reachable_frontiers=sum(1 for f in sel.frontiers if not f.reason),
+                       unreachable_frontiers=[{'centroid': [round(v, 2) for v in f.centroid], 'reason': f.reason}
+                                              for f in sel.frontiers if f.reason][:20])
+        out.update(goals_sent=sum(1 for x in self.explore_log if x.get('result') != 'REJECTED'),
+                   goals_succeeded=sum(1 for x in self.explore_log if x.get('result') == 'SUCCEEDED'),
+                   navigation_failures=sum(1 for x in self.explore_log if x.get('result') in ('ABORTED', 'CANCELED')),
+                   goals_rejected_before_sending=sum(1 for x in self.explore_log if x.get('result') == 'REJECTED'),
+                   failed_targets=[list(map(lambda v: round(v, 2), g)) for g in self.sup.plan_blacklist][:20],
+                   completion_checks=self.completion_checks,
+                   duration_s=round(self.now() - self.t_explore, 1) if self.t_explore else 0.0,
+                   leader_distance_m=round(self.leader_dist - self.dist_at_explore, 2)
+                   if self.dist_at_explore is not None else 0.0,
+                   goal=None if self.goal is None else [round(v, 2) for v in self.goal])
+        self.explore_pub.publish(String(data=json.dumps(out)))
+
     def _resume(self):
         if self.sub == 'resume_activate':
             if self.now() - self.t_sub >= 1.0:
@@ -790,6 +1519,497 @@ class SwarmMission(Node):
         return False
 
     # ---------------------------------------------------------------- NAVIGATING (2D Goal Pose)
+    # ================================================================ universal formations
+    def _on_fleet_status(self, m):
+        try:
+            self.fleet_robots = {n: r.get('state', '') for n, r in json.loads(m.data).get('robots', {}).items()}
+            self.t_fleet = self.now()
+        except (ValueError, AttributeError):
+            pass
+
+    def _update_speeds(self):
+        now = self.now()
+        for r in self.robots:
+            e = self.est.get(r)
+            if e is not None:
+                h = self.pose_hist.setdefault(r, [])
+                if not h or now - h[-1][0] >= 0.1:
+                    h.append((now, e[0], e[1]))
+                    del h[:max(0, len(h) - 31)]
+
+    def _on_final_cmd(self, r, m):
+        if abs(m.twist.linear.x) > 0.005:
+            self.last_cmd_t[r] = self.now()
+
+    def _not_still(self):
+        """Robots that may be moving. Positioning noise (sigma 2 cm) makes short-window speed estimates useless,
+        so: the supervisor's final command (cmd_vel_stamped) must have been zero for >= 1 s, the leader's odometry speed < 0.02 m/s,
+        and (coarse) the estimated position may not have changed by more than 0.10 m within 2 s."""
+        now, out = self.now(), []
+        for r in self.robots:
+            if now - self.last_cmd_t.get(r, -1e9) < 1.0:
+                out.append(f'{self.who(r)} commanded')
+                continue
+            if r == self.leader_ns and abs(self.leader_v) > 0.02:
+                out.append(f'{self.who(r)} odometry {self.leader_v:.2f} m/s')
+                continue
+            h = [q for q in self.pose_hist.get(r, []) if now - q[0] <= 2.0]
+            if len(h) >= 2 and math.hypot(h[-1][1] - h[0][1], h[-1][2] - h[0][2]) > 0.10:
+                out.append(f'{self.who(r)} position changed {math.hypot(h[-1][1] - h[0][1], h[-1][2] - h[0][2]):.2f} m')
+        return out
+
+    def _nav_active(self):
+        return self.nav_goal_status is not None and self.nav_goal_status[1] in (
+            GoalStatus.STATUS_ACCEPTED, GoalStatus.STATUS_EXECUTING)
+
+    def _cancel_nav(self, why):
+        if self.nav_cancel.service_is_ready():
+            self.nav_cancel.call_async(CancelGoal.Request())          # empty request: cancel all goals
+        self.get_logger().warn(f'navigation goal cancelled: {why}')
+
+    def _ft_refusal(self, execute):
+        """Why a universal-formation request cannot start now ('' = it can)."""
+        if self.ft is not None and self.phase in FT_ACTIVE:
+            return f'formation request {self.ft["id"]} is still running ({self.phase})'
+        if self.ft is not None and self.ft_result is None:
+            return f'formation request {self.ft["id"]} is still being planned'
+        if self.phase not in (FT_EXECUTE_FROM if execute else FT_PREVIEW_FROM):
+            return f'not possible in mission phase {self.phase}'
+        return self._ft_conditions(execute)
+
+    def _ft_conditions(self, execute):
+        """Live preconditions (poses; for execution also: swarm RUN, no navigation, all HEALTHY, all still,
+        no safety stop). '' = satisfied."""
+        stale = [self.who(r) for r in self.robots if not self._fresh(r)]
+        if stale:
+            return 'robot poses unavailable: ' + ', '.join(stale)
+        if not execute:
+            return ''
+        if self.swarm_stop:
+            return f'the swarm is stopped ({self.swarm_stop.split("|")[0]}): reset / resume first'
+        if self._nav_active():
+            return 'navigation is active: wait for the goal to finish or cancel it first'
+        if self.t_fleet is None or self.now() - self.t_fleet > 2.0:
+            return 'no fleet health status'
+        bad = [f'{self.who(r)} {self.fleet_robots.get(r, "unknown")}' for r in self.robots
+               if self.fleet_robots.get(r) != 'HEALTHY']
+        if bad:
+            return 'not every robot is HEALTHY: ' + ', '.join(bad)
+        moving = self._not_still()
+        if moving:
+            return 'robots still moving: ' + ', '.join(moving)
+        blocked = self._safety_blocked()
+        if blocked:
+            return 'safety stop active: ' + ', '.join(self.who(r) for r in blocked)
+        return ''
+
+    def _on_configure(self, req, res):
+        """/langrobot/mission/configure_formation: plan (PREVIEW, nothing moves) or plan + execute (EXECUTE).
+        Planning runs in a background thread; results and progress go to /langrobot/formation_plan."""
+        rid, execute = int(req.request_id), req.action == ConfigureFormation.Request.EXECUTE
+        res.request_id = rid
+        action = 'EXECUTE' if execute else 'PREVIEW'
+        try:
+            name, params, ahead = to_spec(req)
+            shape = fcat.build(name, params)
+        except fcat.FormationError as ex:
+            res.accepted, res.level, res.reason = False, fcat.GEOMETRY_INVALID, str(ex)
+            self._fplan_msg(rid, str(req.formation), action, 'REJECTED', fcat.GEOMETRY_INVALID, str(ex))
+            return res
+        shape_to_response(shape, res)
+        why = 'geometry: ' + shape.problems[0][1] if shape.problems else self._ft_refusal(execute)
+        if why:
+            res.accepted, res.reason = False, why
+            self._fplan_msg(rid, shape.type, action, 'REJECTED', shape.level, why, problems=res.problems)
+            self.get_logger().warn(f'formation request {rid} ({action} {shape.type}) refused: {why}')
+            return res
+        if self.phase == 'AWAITING_FORMATION':          # first assembly: at the rendezvous, as configured
+            leader_pose, steps = tuple(float(v) for v in self.a['rendezvous']), (0.0,)
+        else:
+            leader_pose = self.world_pose(self.leader_ns)
+            steps = (ahead,) if ahead is not None else ffeas.AHEAD_STEPS
+        starts = {self.rid(r): self.world_pose(r) for r in self.robots}
+        self.ft_gen += 1
+        gen = self.ft_gen
+        self.ft = {'id': rid, 'shape': shape, 'execute': execute, 'action': action, 'prev': (self.phase, self.detail),
+                   't0': self.now(), 'w0': time.time(), 'report': None, 'interventions': 0}
+        self.ft_result = None
+        leader_id = self.reg.leader.id
+
+        def work():
+            try:
+                rep_, tried = ffeas.find_assembly(shape, leader_pose, self.prior, self.planner, starts, leader_id,
+                                                  self.ft_mp, self.ft_fp, steps)
+                alts = [] if rep_.level == fcat.ASSEMBLABLE else ffeas.suggest_alternatives(
+                    shape.type, shape.params if shape.type != 'custom' else {}, rep_.anchor or leader_pose,
+                    self.planner, self.prior, self.ft_fp)
+                out = ('ok', rep_, tried, alts)
+            except Exception as ex:   # noqa: BLE001  reported, never crashes the node
+                out = ('error', repr(ex), [], [])
+            if gen == self.ft_gen:
+                self.ft_result = out
+        threading.Thread(target=work, daemon=True).start()
+        if execute:
+            self._set_phase('FORMATION_PLANNING', f'{shape.type}: planning the stationary re-assembly')
+        self._fplan_msg(rid, shape.type, action, 'PLANNING', shape.level, 'planning', drivable=shape.drivable)
+        res.accepted, res.reason = True, f'{action} {shape.type}: planning (follow /langrobot/formation_plan)'
+        self.get_logger().info(f'formation request {rid}: {action} {shape.type} {shape.params}')
+        return res
+
+    def _fplan_msg(self, rid, formation, action, state, level, reason, rep=None, problems=(), alternatives=(),
+                   progress=0.0, metrics=None, drivable=False):
+        m = FormationPlan()
+        m.header.stamp = self.get_clock().now().to_msg()
+        m.header.frame_id = 'world'
+        m.request_id, m.formation, m.action, m.state, m.level = int(rid), formation, action, state, level
+        m.drivable, m.reason, m.progress = bool(drivable), reason, float(progress)
+        if rep is not None and rep.world_slots:
+            m.anchor_x, m.anchor_y, m.anchor_yaw = (float(v) for v in rep.anchor)
+            m.anchor_ahead_m = float(rep.metrics.get('anchor_ahead_m', 0.0))
+            m.slot_x = [float(q[0]) for q in rep.world_slots]
+            m.slot_y = [float(q[1]) for q in rep.world_slots]
+            m.slot_yaw = [float(q[2]) for q in rep.world_slots]
+            m.robot_id = [int(r) for r in sorted(rep.assignment)]
+            m.slot = [int(rep.assignment[r]) for r in sorted(rep.assignment)]
+            problems = list(problems) or [txt for _, txt in rep.problems]
+        m.problems = [str(p) for p in problems]
+        m.alternatives = [str(a) for a in alternatives]
+        m.metrics_json = json.dumps(metrics if metrics is not None else (rep.metrics if rep is not None else {}))
+        self.fplan_pub.publish(m)
+
+    def _ft_poll(self):
+        """Pick up a finished background plan."""
+        if self.ft is None or self.ft_result is None or self.ft.get('report') is not None:
+            return
+        kind, rep_, tried, alts = self.ft_result
+        ft = self.ft
+        shape = ft['shape']
+        alt_txt = [f'{n} {p}' for n, p in alts]
+        if kind == 'error' or rep_.level != fcat.ASSEMBLABLE:
+            why = (f'planning error: {rep_}' if kind == 'error' else
+                   'not assemblable here: ' + (rep_.problems[0][1] if rep_.problems else rep_.level))
+            if tried:
+                why += ' | tried anchors ahead: ' + ', '.join(f'{d:g} m {lvl}' for d, lvl, _ in tried)
+            self._fplan_msg(ft['id'], shape.type, ft['action'], 'REJECTED', rep_.level if kind == 'ok' else '',
+                            why, rep_ if kind == 'ok' else None, alternatives=alt_txt, drivable=shape.drivable)
+            self.get_logger().warn(f'formation request {ft["id"]}: {why}')
+            self._ft_overlay_set('REJECTED', rep_ if kind == 'ok' else None, f'REJECTED {shape.type}: {why}')
+            if ft['execute']:
+                self._set_phase(*ft['prev'])
+            self.ft = None
+            return
+        ft['report'] = rep_
+        if not ft['execute']:
+            self._ft_overlay_set('PREVIEW', rep_, f'PREVIEW {shape.type} ({"drivable" if shape.drivable else "STATIC"}): '
+                                 f'{rep_.metrics.get("planned_makespan_s", "?")} s planned, nothing moves')
+            self._fplan_msg(ft['id'], shape.type, 'PREVIEW', 'PREVIEW_READY', rep_.level,
+                            f'{shape.type} assemblable {rep_.metrics.get("anchor_ahead_m", 0):g} m ahead; nothing moved',
+                            rep_, drivable=shape.drivable)
+            self.ft = None
+            return
+        why = self._ft_conditions(True)
+        if why:
+            self._fplan_msg(ft['id'], shape.type, 'EXECUTE', 'REJECTED', rep_.level, f'preconditions changed: {why}',
+                            rep_, drivable=shape.drivable)
+            self._set_phase(*ft['prev'])
+            self.ft = None
+            return
+        self._activation(False, 'formation transition')
+        self.ft_overlay = None
+        if self.t_asm_start is None:
+            self.t_asm_start = self.now()
+        sch = rep_.schedule
+        self.sched = sch
+        self.slots_world = list(rep_.world_slots)
+        self.slot_of = {self.reg.by_id(rid).namespace: k for rid, k in rep_.assignment.items()}
+        self.trackers = {self.reg.by_id(rid).namespace: ScheduledTracker(sch.timed[rid], sch.delay[rid], self.ft_mp)
+                         for rid in sch.order}
+        self.tau, self.t_last, self.t_exec, self.stall = 0.0, self.now(), self.now(), 0.0
+        ft.update({'min_disc': math.inf, 't_stale': None, 'last_pub': 0.0, 'exec_t0': self.now()})
+        self.get_logger().info(f'FORMATION TRANSITION {ft["id"]} -> {shape.type}: planned {sch.makespan:.1f} s, '
+                               + '; '.join(f'ID {r}->slot {rep_.assignment[r]}' for r in sorted(rep_.assignment)))
+        self._set_phase('TRANSITION_EXECUTION', f'{shape.type}: 0/{sch.makespan:.0f} s')
+        self._fplan_msg(ft['id'], shape.type, 'EXECUTE', 'EXECUTING', rep_.level, 'executing', rep_,
+                        drivable=shape.drivable)
+
+    def _ft_planning_hold(self):
+        for r in self.robots:
+            self._cmd(r, 0.0, 0.0)
+        if self._nav_active():
+            self._cancel_nav('a formation transition is being planned')
+
+    def _ft_freeze(self, why):
+        for r in self.robots:
+            self._cmd(r, 0.0, 0.0)
+        ft = self.ft
+        if ft is not None:
+            self._fplan_msg(ft['id'], ft['shape'].type, ft['action'], 'FROZEN', ft['report'].level if ft['report'] else '',
+                            why, ft['report'], progress=self.tau / max(1e-6, self.sched.makespan) if self.sched else 0.0,
+                            metrics=self._ft_metrics(), drivable=ft['shape'].drivable)
+        self.get_logger().error(f'FORMATION TRANSITION FROZEN: {why}')
+        self._set_phase('TRANSITION_FROZEN', why)
+        self.ft_gen += 1                      # a late planning result is dropped
+        self.ft = None
+
+    def _ft_metrics(self):
+        ft = self.ft or {}
+        rep_ = ft.get('report')
+        out = dict(rep_.metrics) if rep_ is not None else {}
+        if ft.get('exec_t0') is not None:
+            out['executed_s'] = round(self.now() - ft['exec_t0'], 1)
+        if math.isfinite(ft.get('min_disc', math.inf)):
+            out['observed_min_disc_distance_m'] = round(ft['min_disc'], 3)
+        out['safety_interventions'] = ft.get('interventions', 0)
+        if ft.get('deviation'):
+            out['max_cross_track_m'] = {self.who(r): round(v[0], 3) for r, v in ft['deviation'].items()}
+            out['max_schedule_lag_m'] = {self.who(r): round(v[1], 3) for r, v in ft['deviation'].items()}
+        return out
+
+    def _transition_execution(self):
+        """Execute the reservation schedule (same trackers and clock as the assembly). A fault, a separation
+        violation or a persistent stop FREEZES the transition: it never continues by itself."""
+        ft, now = self.ft, self.now()
+        dt, self.t_last = max(now - self.t_last, 0.0), now
+        poses = {r: self.world_pose(r) for r in self.robots}
+        sep, pair = self._pairwise_min_disc(poses)
+        ft['min_disc'] = min(ft['min_disc'], sep)
+        if sep < self.asm_cfg['runtime_min_disc_distance']:
+            self._ft_freeze(f'separation {sep:.2f} m between {self.who(pair[0])} and {self.who(pair[1])} '
+                            f'(< {self.asm_cfg["runtime_min_disc_distance"]:.2f} m)')
+            return
+        faults = []
+        for r in self.robots:
+            st = self.safety.get(r) if self.safety_enabled else None
+            if self.safety_enabled and (st is None or (self.get_clock().now() - st[1]).nanoseconds * 1e-9 > 1.0):
+                faults.append(f'{self.who(r)} no safety status')
+            elif st is not None and st[0].status in (SafetyStatus.STATUS_SENSOR_FAILURE, SafetyStatus.STATUS_REMOTE_STOP):
+                faults.append(f'{self.who(r)} {st[0].detail or st[0].status}')
+        if faults:
+            self._ft_freeze('fault during the transition: ' + ', '.join(faults))
+            return
+        stale = [r for r in self.robots if not self._fresh(r, self.asm_cfg['pose_timeout'])]
+        if stale:
+            ft['t_stale'] = ft['t_stale'] or now
+            if now - ft['t_stale'] > 2.0:
+                self._ft_freeze('stale pose: ' + ', '.join(self.who(r) for r in stale))
+                return
+        else:
+            ft['t_stale'] = None
+        blocked = self._safety_blocked()
+        if blocked and not getattr(self, '_ft_was_blocked', False):
+            ft['interventions'] += 1
+        self._ft_was_blocked = bool(blocked)
+        cmds = {r: (0.0, 0.0) if stale else self.trackers[r].step_scheduled(poses[r], self.tau) for r in self.robots}
+        for r, (v, w) in cmds.items():
+            self._cmd(r, v, w)
+        dev = ft.setdefault('deviation', {})       # tracking deviation (estimates): cross-track and schedule lag
+        for r, t in self.trackers.items():
+            c, lg = dev.get(r, (0.0, 0.0))
+            dev[r] = (max(c, abs(t.cross_track)), max(lg, abs(t.lag)))
+        rate = 0.0 if (stale or blocked) else clock_rate([t.lag for t in self.trackers.values()], self.ft_mp)
+        self.tau += rate * dt
+        self.stall = self.stall + dt if rate == 0.0 else 0.0
+        if self.stall > self.asm_cfg['stall_timeout']:
+            self._ft_freeze(f'no progress for {self.stall:.0f} s' + (
+                ' (safety stop ' + ', '.join(self.who(r) for r in blocked) + ')' if blocked else ''))
+            return
+        prog = min(1.0, self.tau / max(1e-6, self.sched.makespan))
+        self.detail = f'{ft["shape"].type}: tau {self.tau:.0f}/{self.sched.makespan:.0f} s' + (
+            ', HOLD: safety stop ' + ', '.join(self.who(r) for r in blocked) if blocked else '')
+        if now - ft['last_pub'] > 0.5:
+            ft['last_pub'] = now
+            self._fplan_msg(ft['id'], ft['shape'].type, 'EXECUTE', 'EXECUTING', ft['report'].level, self.detail,
+                            ft['report'], progress=prog, metrics=self._ft_metrics(), drivable=ft['shape'].drivable)
+        if all(t.done for t in self.trackers.values()) and self.tau >= self.sched.makespan - 0.5:
+            for r in self.robots:
+                self._cmd(r, 0.0, 0.0)
+            ft['executed_s'] = round(now - ft['exec_t0'], 1)
+            ft['snapshot'] = dict(poses)
+            self._set_phase('TRANSITION_VERIFICATION', f'{ft["shape"].type}: waiting for all robots to stand still')
+            self._set_sub('ft_settle')
+
+    def _transition_verification(self):
+        ft = self.ft
+        if self.sub != 'ft_correct_drive':
+            for r in self.robots:
+                self._cmd(r, 0.0, 0.0)
+        if self.sub == 'ft_correct_plan':
+            self._ft_correction_poll()
+            return
+        if self.sub == 'ft_correct_drive':
+            self._ft_correction_drive()
+            return
+        if self.now() - self.t_sub < 1.5:
+            return
+        moving = self._not_still()            # robust against the positioning noise (final commands, odometry)
+        if moving:
+            if self.now() - self.t_sub > 30.0:
+                self._ft_freeze('robots did not come to rest within 30 s: ' + ', '.join(moving))
+            return
+        tol_p, tol_y = float(self.a['position_tolerance']), float(self.a['yaw_tolerance'])
+        errs = {r: self._slot_errors(r) for r in self.robots}
+        gt = {}
+        for r in self.robots:
+            if r in self.gt:
+                sx, sy, syaw = self.slots_world[self.slot_of[r]]
+                g = self.gt[r]
+                gt[self.who(r)] = [round(math.hypot(g[0] - sx, g[1] - sy), 3), round(abs(wrap(g[2] - syaw)), 3)]
+        metrics = self._ft_metrics()
+        metrics.update({'slot_errors_estimate': {self.who(r): [round(e[0], 3), round(e[1], 3)] for r, e in errs.items()},
+                        'slot_errors_ground_truth': gt,
+                        'verification_s': round(self.now() - self.t_phase, 1)})
+        shape = ft['shape']
+        accepted = ft.setdefault('accepted_heading', {})
+        bad = [r for r, e in errs.items() if e[0] > tol_p or (e[1] > tol_y and r not in accepted)]
+        if not shape.drivable:
+            bad += [r for r, e in errs.items() if r in accepted and e[1] > self.static_yaw_tol and r not in bad]
+        if bad and ft.get('corrections', 0) < 2:
+            self._ft_start_correction(bad, errs)
+            return
+        if bad:
+            self.ft['report'].metrics.update(metrics)
+            self._ft_freeze('outside slot tolerance after 2 correction passes: ' + ', '.join(
+                f'{self.who(r)} {errs[r][0]:.2f} m {errs[r][1]:.2f} rad' for r in bad))
+            return
+        metrics['correction_passes'] = ft.get('corrections', 0)
+        if accepted:
+            gap = self._actual_footprint_gaps()
+            metrics['accepted_heading_errors_rad'] = {self.who(r): round(errs[r][1], 3) for r in accepted}
+            metrics['actual_footprint_gaps_m'] = gap
+            if gap['pair'] < self.ft_fp.footprint_gap or gap['obstacle'] < self.ft_fp.obstacle_gap:
+                self._ft_freeze(f'heading errors could not be corrected and the actual footprints are too close: {gap}')
+                return
+        self._write_json(f'formation_{ft["id"]}_{shape.type}.json', metrics)
+        if shape.drivable:
+            # Hand over to the existing, tested column verification and activation (spacing, reseed, followers).
+            self.offsets = [-shape.slots[k].x for k in range(len(shape.slots))]
+            self.formation_id = fcat.CATALOG[shape.type].existing_id
+            self.formation_params = dict(shape.params)
+            self.spacing = float(shape.params.get('spacing', self.spacing))
+            self.fv_creep = False
+            self._fplan_msg(ft['id'], shape.type, 'EXECUTE', 'VERIFYING', fcat.DRIVABLE,
+                            'slots reached; activating leader-follower control', ft['report'], progress=1.0,
+                            metrics=metrics, drivable=True)
+            self.ft = None
+            self._enter_verification()
+            return
+        self._fplan_msg(ft['id'], shape.type, 'EXECUTE', 'STATIC_HOLD', fcat.ASSEMBLABLE,
+                        f'{shape.type} assembled and held (static formation, simulation only: not drivable)',
+                        ft['report'], progress=1.0, metrics=metrics)
+        self.get_logger().info(f'STATIC FORMATION {shape.type} held: ' + ', '.join(
+            f'{self.who(r)} {errs[r][0]:.2f} m' for r in self.robots))
+        self._set_phase('STATIC_HOLD', f'{shape.type} held (static: navigation refused; '
+                                       'formation_cli set ... --execute to change)')
+        self.ft = None
+
+    def _ft_start_correction(self, bad, errs):
+        """Correction pass (as the assembly's verification does it): only the robots outside tolerance, one at a
+        time, each re-planned to its own slot with every other robot as an obstacle; the path is checked with
+        complete footprints against the standing robots and the obstacles before it is driven."""
+        ft = self.ft
+        ft['corrections'] = ft.get('corrections', 0) + 1
+        ft['corr_queue'] = sorted(bad, key=lambda r: self.slot_of[r])
+        why = ', '.join(f'{self.who(r)} {errs[r][0]:.2f} m {errs[r][1]:.2f} rad' for r in bad)
+        self.get_logger().warn(f'FORMATION CORRECTION pass {ft["corrections"]}: {why}')
+        self._set_phase('TRANSITION_VERIFICATION', f'{ft["shape"].type}: correction pass {ft["corrections"]} ({why})')
+        self._ft_corr_next()
+
+    def _ft_corr_next(self):
+        ft = self.ft
+        if not ft['corr_queue']:
+            self._set_sub('ft_settle')
+            return
+        r = ft['corr_queue'][0]
+        start, slot = self.world_pose(r), self.slots_world[self.slot_of[r]]
+        others = {q: self.world_pose(q) for q in self.robots if q != r}
+        obstacles = [(p[0], p[1], float(self.a.get('teammate_radius', 0.42))) for p in others.values()]
+        ft['corr_result'], gen = None, self.ft_gen
+
+        def work():
+            try:
+                path = self.planner.plan(start, slot, obstacles)
+                why = '' if path is not None else 'no path'
+                if path is not None:
+                    prints = [fcat.footprint(fcat.Slot(*p)) for p in others.values()]
+                    for q in path[::2]:
+                        me = fcat.footprint(fcat.Slot(q[0], q[1], q[2]))
+                        if min(fcat.polygon_gap(me, o) for o in prints) < self.ft_fp.footprint_gap or \
+                                ffeas.footprint_obstacle_gap(self.prior, q[:3]) < self.ft_fp.obstacle_gap:
+                            why = f'complete-footprint check failed at ({q[0]:.2f}, {q[1]:.2f})'
+                            break
+                out = (path, why)
+            except Exception as ex:   # noqa: BLE001
+                out = (None, repr(ex))
+            if gen == self.ft_gen:
+                ft['corr_result'] = out
+        threading.Thread(target=work, daemon=True).start()
+        self._set_sub('ft_correct_plan')
+
+    def _ft_correction_poll(self):
+        ft = self.ft
+        if ft.get('corr_result') is None:
+            return
+        path, why = ft['corr_result']
+        r = ft['corr_queue'][0]
+        if why:
+            pe, ye = self._slot_errors(r)
+            if not ft['shape'].drivable and pe <= float(self.a['position_tolerance']) and ye <= self.static_yaw_tol:
+                # static formation, only the heading is off and cannot be corrected in place: accepted subject to
+                # the complete-footprint check of the final poses (verification), reported as a quality metric
+                ft.setdefault('accepted_heading', {})[r] = round(ye, 3)
+                self.get_logger().warn(f'{self.who(r)}: heading error {ye:.2f} rad cannot be corrected in place '
+                                       f'({why}); accepted for the static formation (<= {self.static_yaw_tol} rad)')
+                ft['corr_queue'].pop(0)
+                self._ft_corr_next()
+                return
+            self._ft_freeze(f'correction of {self.who(r)} not possible: {why}')
+            return
+        ft['corr_tracker'] = PathTracker(path, TrackerParams(v_max=0.2))
+        ft['corr_t0'] = self.now()
+        self._set_sub('ft_correct_drive')
+
+    def _ft_correction_drive(self):
+        ft = self.ft
+        r = ft['corr_queue'][0]
+        for q in self.robots:
+            if q != r:
+                self._cmd(q, 0.0, 0.0)
+        sep, pair = self._pairwise_min_disc({q: self.world_pose(q) for q in self.robots})
+        if sep < self.asm_cfg['runtime_min_disc_distance']:
+            self._ft_freeze(f'separation {sep:.2f} m between {self.who(pair[0])} and {self.who(pair[1])} '
+                            'during a correction')
+            return
+        if not self._fresh(r, self.asm_cfg['pose_timeout']) or self._safety_blocked():
+            self._cmd(r, 0.0, 0.0)
+            if self.now() - ft['corr_t0'] > float(self.a['robot_timeout']):
+                self._ft_freeze(f'correction of {self.who(r)} did not finish')
+            return
+        v, w = ft['corr_tracker'].step(self.world_pose(r))
+        self._cmd(r, v, w)
+        if ft['corr_tracker'].done:
+            self._cmd(r, 0.0, 0.0)
+            ft['corr_queue'].pop(0)
+            self._ft_corr_next()
+        elif self.now() - ft['corr_t0'] > float(self.a['robot_timeout']):
+            self._ft_freeze(f'correction of {self.who(r)} did not finish within {self.a["robot_timeout"]} s')
+
+    def _actual_footprint_gaps(self):
+        """Complete-footprint gaps of the robots' estimated final poses (pairs and obstacles)."""
+        poses = {r: self.world_pose(r) for r in self.robots}
+        prints = {r: fcat.footprint(fcat.Slot(*p)) for r, p in poses.items()}
+        names = list(poses)
+        pair = min(fcat.polygon_gap(prints[a], prints[b]) for i, a in enumerate(names) for b in names[:i])
+        obs = min(ffeas.footprint_obstacle_gap(self.prior, p) for p in poses.values())
+        return {'pair': round(pair, 3), 'obstacle': round(obs, 3)}
+
+    def _static_hold(self):
+        """Static formation held, or a frozen transition: nothing drives; navigation goals are cancelled."""
+        if self.phase == 'TRANSITION_FROZEN':
+            for r in self.robots:
+                self._cmd(r, 0.0, 0.0)
+        if self._nav_active():
+            self._cancel_nav(f'{self.phase}: static formations are never driven')
+
     def _navigation(self):
         """Display-only state machine for operator goals; the robots are driven by Nav2 (leader)
         and the follower formation controllers, exactly as in the original formation demo."""
@@ -845,7 +2065,10 @@ class SwarmMission(Node):
         if self.goal_handle is not None:
             self.goal_handle.cancel_goal_async()
             self.goal_handle = None
-        if self.phase in ('ASSEMBLING', 'RECOVERING'):
+        if self.goal_handle is None and self.phase in ('EXPLORING', 'EXPLORATION_PAUSED'):
+            self.goal = None
+        if self.phase in ('ASSEMBLING', 'RECOVERING', 'GLOBAL_ASSEMBLY_PLANNING', 'ASSEMBLY_EXECUTION',
+                          'ASSEMBLY_RECOVERY', 'FORMATION_VERIFICATION'):
             for r in self.robots:
                 self._cmd(r, 0.0, 0.0)
         report = {'status': status, 'reason': why, 'seed': self.seed, 'world': self.world,
@@ -881,6 +2104,7 @@ class SwarmMission(Node):
                 report['map_note'] = 'no SLAM map received; nothing to save'
         except Exception as ex:  # saving must never hide the stop itself
             report['map_error'] = repr(ex)
+        self._publish_exploration_status()
         self._write_json('mission.json', report)
         cov = report.get('coverage_of_reachable_free_space')
         self.get_logger().info(f'MISSION {status}: {why}; coverage '
@@ -910,7 +2134,7 @@ class SwarmMission(Node):
         clear.action = Marker.DELETEALL
         arr.markers.append(clear)
         rgb = PHASE_COLOR.get(self.phase, (1, 1, 1))
-        lead = self.est.get('leader')
+        lead = self.est.get(self.leader_ns)
         txt = self._marker('phase', 0, Marker.TEXT_VIEW_FACING, rgb)
         txt.text = f'{self.phase}  {self.detail}'[:90]
         txt.scale.z = 0.35
@@ -924,14 +2148,50 @@ class SwarmMission(Node):
         rx, ry, _ = self.to_map(*self.slots_world[0])
         big.pose.position.x, big.pose.position.y, big.pose.position.z = rx, ry + 2.5, 2.0
         arr.markers.append(big)
-        if self.phase in ('DEPLOYMENT', 'ASSEMBLING'):
+        if self.phase in ('DEPLOYMENT', 'AWAITING_FORMATION', 'AWAITING_CONFIRMATION', 'ASSEMBLING',
+                          'GLOBAL_ASSEMBLY_PLANNING', 'ASSEMBLY_EXECUTION',
+                          'ASSEMBLY_RECOVERY', 'FORMATION_VERIFICATION', 'TRANSITION_EXECUTION',
+                          'TRANSITION_VERIFICATION', 'STATIC_HOLD', 'TRANSITION_FROZEN'):
+            owner = {k: r for r, k in self.slot_of.items()}
             for k, (x, y, yaw) in enumerate(self.slots_world):
                 mx, my, _ = self.to_map(x, y, yaw)
-                filled = k < self.slot_k
+                filled = (k < self.slot_k) if self.assembly_mode == 'sequential' else (
+                    k in owner and owner[k] in self.trackers and self.trackers[owner[k]].done)
                 m = self._marker('assembly_slots', k, Marker.CUBE, (0.2, 1.0, 0.2) if filled else (0.8, 0.4, 1.0), 0.35)
                 m.pose.position.x, m.pose.position.y, m.pose.position.z = mx, my, 0.02
+                _, _, myaw = self.to_map(x, y, yaw)
+                m.pose.orientation.z, m.pose.orientation.w = math.sin(myaw / 2), math.cos(myaw / 2)
                 m.scale.x, m.scale.y, m.scale.z = 0.34, 0.2, 0.04
-                arr.markers.append(m)
+                t = self._marker('assembly_slot_label', k, Marker.TEXT_VIEW_FACING, (0.9, 0.9, 0.9))
+                t.pose.position.x, t.pose.position.y, t.pose.position.z = mx, my, 0.3
+                t.scale.z = 0.12
+                t.text = f'slot {k}' + (f' <- ID {self.rid(owner[k])}' if k in owner else '')
+                arr.markers += [m, t]
+            if self.sched is not None and self.phase in ('ASSEMBLY_EXECUTION', 'ASSEMBLY_RECOVERY',
+                                                         'TRANSITION_EXECUTION'):
+                for rid in self.sched.order:
+                    ns = self.reg.by_id(rid).namespace
+                    path = self.sched.paths[rid]
+                    if len(path) > 1:
+                        m = self._marker('assembly_paths', rid, Marker.LINE_STRIP, self.reg.by_id(rid).color, 0.8)
+                        m.scale.x = 0.03
+                        for q in path[::3]:
+                            mx, my, _ = self.to_map(q[0], q[1])
+                            m.points.append(Point(x=mx, y=my, z=0.04))
+                        arr.markers.append(m)
+                    # Space-time reservation: where this robot is scheduled to be now.
+                    tp = self.sched.timed[rid].sample(np.array([self.tau - self.sched.delay[rid]]))[0]
+                    gx, gy, _ = self.to_map(tp[0], tp[1])
+                    g = self._marker('reservation', rid, Marker.SPHERE, self.reg.by_id(rid).color, 0.35)
+                    g.pose.position.x, g.pose.position.y, g.pose.position.z = gx, gy, 0.1
+                    g.scale.x = g.scale.y = g.scale.z = 0.25
+                    arr.markers.append(g)
+                    if self.tau < self.sched.delay[rid] and ns in self.est:
+                        w = self._marker('waiting', rid, Marker.TEXT_VIEW_FACING, (1.0, 0.8, 0.3))
+                        w.pose.position.x, w.pose.position.y, w.pose.position.z = self.est[ns][0], self.est[ns][1], 0.75
+                        w.scale.z = 0.12
+                        w.text = f'ID {rid} waits {self.sched.delay[rid] - self.tau:.0f} s'
+                        arr.markers.append(w)
             if self.path:
                 m = self._marker('assembly_path', 0, Marker.LINE_STRIP, (0.8, 0.4, 1.0))
                 m.scale.x = 0.04
@@ -939,6 +2199,7 @@ class SwarmMission(Node):
                     mx, my, _ = self.to_map(q[0], q[1])
                     m.points.append(Point(x=mx, y=my, z=0.05))
                 arr.markers.append(m)
+        self._draw_formation_overlay(arr)
         sel = self.last_sel
         if sel is not None and self.phase in ('EXPLORING', 'RECOVERING', 'COMPLETED', 'STUCK'):
             g = self.last_grid
@@ -963,6 +2224,51 @@ class SwarmMission(Node):
             m.scale.x = m.scale.y = m.scale.z = 0.2
             arr.markers.append(m)
         self.marker_pub.publish(arr)
+
+
+    def _draw_formation_overlay(self, arr):
+        """Universal formations: preview / rejected request (ghost footprints, red = slot with a problem),
+        assignment lines (robot -> slot) while a transition runs, formation label."""
+        ov = getattr(self, 'ft_overlay', None)
+        if ov is not None and self.now() - ov['t'] < 120.0:
+            for k, (x, y, yaw) in enumerate(ov['slots']):
+                mx, my, myaw = self.to_map(x, y, yaw)
+                bad = k in ov['bad']
+                m = self._marker('formation_preview', k, Marker.CUBE, (1.0, 0.2, 0.2) if bad else (0.6, 0.6, 0.6), 0.45)
+                m.pose.position.x, m.pose.position.y, m.pose.position.z = mx, my, 0.03
+                m.pose.orientation.z, m.pose.orientation.w = math.sin(myaw / 2), math.cos(myaw / 2)
+                m.scale.x, m.scale.y, m.scale.z = 0.34, 0.21, 0.05
+                t = self._marker('formation_preview_label', k, Marker.TEXT_VIEW_FACING, (1.0, 0.3, 0.3) if bad else
+                                 (0.85, 0.85, 0.85))
+                t.pose.position.x, t.pose.position.y, t.pose.position.z = mx, my, 0.35
+                t.scale.z = 0.12
+                t.text = (f'slot {k}' + (f' <- ID {ov["owner"][k]}' if k in ov['owner'] else '') +
+                          (' (problem)' if bad else ''))
+                arr.markers += [m, t]
+            lab = self._marker('formation_preview_title', 0, Marker.TEXT_VIEW_FACING,
+                               (1.0, 0.3, 0.3) if ov['bad'] or ov['kind'] == 'REJECTED' else (0.85, 0.85, 0.85))
+            fx, fy, _ = self.to_map(*ov['slots'][0])
+            lab.pose.position.x, lab.pose.position.y, lab.pose.position.z = fx, fy + 1.2, 1.0
+            lab.scale.z = 0.25
+            lab.text = ov['label'][:80]
+            arr.markers.append(lab)
+        if self.phase in ('TRANSITION_EXECUTION', 'TRANSITION_VERIFICATION', 'STATIC_HOLD', 'TRANSITION_FROZEN'):
+            for r, k in self.slot_of.items():
+                if r not in self.est or k >= len(self.slots_world):
+                    continue
+                sx, sy, _ = self.to_map(*self.slots_world[k])
+                m = self._marker('assignment', self.rid(r), Marker.LINE_LIST, self.reg.by_id(self.rid(r)).color, 0.6)
+                m.scale.x = 0.015
+                m.points = [Point(x=self.est[r][0], y=self.est[r][1], z=0.06), Point(x=sx, y=sy, z=0.06)]
+                arr.markers.append(m)
+
+    def _ft_overlay_set(self, kind, rep_, label):
+        if rep_ is None or not rep_.world_slots:
+            return
+        self.ft_overlay = {'t': self.now(), 'kind': kind, 'slots': list(rep_.world_slots), 'label': label,
+                           'bad': {k for ix, _ in rep_.problems for k in ix if isinstance(k, int)
+                                   and k < len(rep_.world_slots) and len(ix) == 1},
+                           'owner': {k: rid for rid, k in rep_.assignment.items()}}
 
 
 def main(args=None):

@@ -5,7 +5,6 @@ They are NOT simulation tests; Gazebo results are reported separately.
 """
 import math
 
-import pytest
 
 from langrobot_formation.mission_logic import COMPLETED, GOAL, RECOVER, STUCK, ExplorationSupervisor
 from langrobot_formation.reverse_recovery import DONE, RUNNING, RecoveryParams, ReverseController, plan_reverse

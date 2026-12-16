@@ -4,8 +4,8 @@ A synthetic SLAM map and robot poses are injected directly; Nav2 is not running,
 decision paths that do not need it are exercised: completion vs. blocked, and map/status saving.
 """
 import json
-import math
 import os
+import time
 
 import numpy as np
 import pytest
@@ -31,7 +31,8 @@ def node(tmp_path):
     n = SwarmMission(parameter_overrides=[
         Parameter('config_file', value=str(cfg_file)),
         Parameter('world_file', value=os.path.join(BRINGUP, 'worlds', 'langrobot_rooms.sdf')),
-        Parameter('report_dir', value=str(tmp_path / 'reports'))])
+        Parameter('report_dir', value=str(tmp_path / 'reports')),
+        Parameter('registry_file', value=os.path.join(BRINGUP, 'config', 'robots.yaml'))])
     yield n
     n.destroy_node()
     rclpy.shutdown()
@@ -102,3 +103,313 @@ def test_C_partial_map_and_status_saved_when_stuck(node):
     assert len(side['failed_goals']) == node.sup.max_consecutive_failures
     assert 'coverage_of_reachable_free_space' in side and 'recovery_attempts' in side
     assert any(f['reason'] for f in side['remaining_frontiers'])
+
+
+def test_goal_during_a_stop_is_cancelled_and_blocks_resume():
+    """Gazebo G1_estop_fault regression: a goal sent during the E-stop drove the swarm at resume."""
+    from action_msgs.msg import GoalStatus, GoalStatusArray
+    from langrobot_formation.fleet_monitor import FleetMonitor
+    rclpy.init(args=['--ros-args', '-p', 'registry_file:=' + os.path.join(BRINGUP, 'config', 'robots.yaml')])
+    n = FleetMonitor()
+    cancels = []
+    n._cancel_leader_goals = lambda: cancels.append(1)
+    try:
+        m = GoalStatusArray()
+        m.status_list = [GoalStatus(status=GoalStatus.STATUS_EXECUTING)]
+        n._on_goal_status(m)
+        assert not cancels                                  # running swarm: goals are normal
+        n.auth.estop()
+        n._on_goal_status(m)
+        assert cancels and any('active navigation goal' in b for b in n._blockers())
+        m.status_list = [GoalStatus(status=GoalStatus.STATUS_CANCELED)]
+        n._on_goal_status(m)
+        assert not any('active navigation goal' in b for b in n._blockers())
+    finally:
+        n.destroy_node()
+        rclpy.shutdown()
+
+
+def test_scan_filter_startup_with_missing_followers():
+    """Gazebo G2 regression: the first scan arriving before all followers reported crashed the filter
+    (NameError). It must hold scans, then release them after startup_timeout."""
+    from sensor_msgs.msg import LaserScan
+    from langrobot_formation.teammate_scan_filter import TeammateScanFilter
+    rclpy.init(args=['--ros-args', '-p', 'startup_timeout:=0.2'])
+    n = TeammateScanFilter()
+    out = []
+    n.pub.publish = out.append
+    try:
+        scan = LaserScan(range_max=8.0)
+        n._on_scan(scan)
+        assert not out and not n.complete
+        time.sleep(0.3)
+        n._on_scan(scan)
+        assert out and n.complete
+    finally:
+        n.destroy_node()
+        rclpy.shutdown()
+
+
+@pytest.fixture
+def flow(tmp_path, request):
+    """SwarmMission in operator flow, robots at a real seeded deployment of the rooms world."""
+    from rclpy.parameter import Parameter
+    from langrobot_formation.prior_map import deployment
+    from langrobot_formation.swarm_mission import SwarmMission
+    env = getattr(request, 'param', 'warehouse')
+    cfg_name, world = {'rooms': ('swarm.yaml', os.path.join(BRINGUP, 'worlds', 'langrobot_rooms.sdf')),
+                       'warehouse': ('swarm_warehouse.yaml', os.path.join(
+                           HERE, '..', '..', 'ackermann_simulation', 'worlds', 'warehouse.sdf'))}[env]
+    cfg = yaml.safe_load(open(os.path.join(BRINGUP, 'config', cfg_name)))
+    cfg['exploration']['map_save_path'] = str(tmp_path / 'maps' / 'explored')
+    cfg_file = tmp_path / 'swarm.yaml'
+    cfg_file.write_text(yaml.safe_dump(cfg))
+    poses, _, _ = deployment(cfg, world, 1)
+    rclpy.init()
+    n = SwarmMission(parameter_overrides=[
+        Parameter('config_file', value=str(cfg_file)), Parameter('world_file', value=world),
+        Parameter('report_dir', value=str(tmp_path / 'reports')), Parameter('operator_flow', value=True),
+        Parameter('leader_spawn', value=list(poses[0])),
+        Parameter('registry_file', value=os.path.join(BRINGUP, 'config', 'robots.yaml'))])
+    sent = []
+    n._cmd = lambda r, v, w: sent.append((r, v))
+    replies = []
+    n.explore_pub.publish = lambda m: replies.append(json.loads(m.data))
+
+    def refresh():
+        now = n.get_clock().now()
+        for r, p in zip(n.robots, poses):
+            x, y, yaw = n.to_map(*p)
+            n.est[r] = (x, y, yaw, now)
+    n.refresh = refresh
+    refresh()
+    n._set_phase('AWAITING_FORMATION', 'test')
+    yield n, sent, replies
+    n.destroy_node()
+    rclpy.shutdown()
+
+
+def _command(n, text):
+    from std_msgs.msg import String
+    n._on_command(String(data=text))
+
+
+def _plan(n, timeout=120):
+    import time as _t
+    end = _t.time() + timeout
+    while n.phase == 'GLOBAL_ASSEMBLY_PLANNING' and _t.time() < end:
+        n.refresh()
+        n._tick()
+        _t.sleep(0.05)
+
+
+def test_operator_flow_rejects_unsupported_and_invalid_formations(flow):
+    n, sent, replies = flow
+    for text, why in (('assemble 4', 'only formations 0'), ('assemble 9', 'unknown formation'),
+                      ('assemble 0 spacing=0.3', 'spacing'), ('assemble', 'list index'),
+                      ('confirm', 'confirm refused'), ('explore start', 'explore start refused')):
+        _command(n, text)
+        assert not replies[-1]['accepted'] and why in replies[-1]['reply'], (text, replies[-1])
+    assert n.phase == 'AWAITING_FORMATION' and not any(v for _, v in sent)
+
+
+def test_operator_flow_preview_moves_nothing_until_confirm(flow):
+    n, sent, replies = flow
+    _command(n, 'assemble 3')
+    assert replies[-1]['accepted'] and n.previewing
+    _plan(n)
+    assert n.phase == 'AWAITING_CONFIRMATION', n.detail
+    assert n.offsets[3] - n.offsets[2] == pytest.approx(1.6)            # team gap
+    assert not any(v for _, v in sent)                                    # nothing moved
+    _command(n, 'cancel')
+    assert n.phase == 'AWAITING_FORMATION' and n.preview is None
+    _command(n, 'assemble 0')
+    _plan(n)
+    assert n.phase == 'AWAITING_CONFIRMATION'
+    n.swarm_stop = 'ESTOP|x|0|'
+    _command(n, 'confirm')
+    assert not replies[-1]['accepted'] and n.phase == 'AWAITING_CONFIRMATION'
+    n.swarm_stop = ''
+    _command(n, 'confirm')
+    assert replies[-1]['accepted'] and n.phase == 'ASSEMBLY_EXECUTION'
+
+
+def test_operator_flow_stop_during_assembly_needs_a_new_confirmation(flow):
+    n, sent, replies = flow
+    _command(n, 'assemble 0')
+    _plan(n)
+    _command(n, 'confirm')
+    assert n.phase == 'ASSEMBLY_EXECUTION'
+    n.swarm_stop = 'ESTOP|x|0|'
+    n._tick()
+    assert n._paused() and all(v == 0.0 for _, v in sent[-7:])
+    n.swarm_stop = ''
+    n._tick()                                                             # operator resumed the swarm
+    _plan(n)
+    assert n.phase == 'AWAITING_CONFIRMATION'                             # not executing by itself
+
+
+@pytest.mark.parametrize('flow', ['rooms'], indirect=True)
+def test_two_teams_is_rejected_where_it_does_not_fit(flow):
+    n, sent, replies = flow
+    _command(n, 'assemble 3')
+    assert not replies[-1]['accepted'] and 'does not fit at the rendezvous' in replies[-1]['reply']
+    _command(n, 'assemble 0')
+    assert replies[-1]['accepted']
+
+
+def test_exploration_status_uses_the_slam_map_only(flow):
+    n, sent, replies = flow
+    _map(n)
+    n.explore_bounds = [-1.0, -3.5, 3.0, 3.5]
+    n._publish_exploration_status()
+    s = replies[-1]
+    assert s['mapped_area_m2'] > 0 and s['free_area_m2'] > 0 and 'unknown_inside_boundary_m2' in s
+    assert s['goals_sent'] == 0 and s['phase'] == 'AWAITING_FORMATION'
+
+
+def _at_slots(n, offset_robot=None, dy=0.2, dyaw=0.57):
+    now = n.get_clock().now()
+    n.slot_of = {r: k for k, r in enumerate(n.robots)}
+    for r, k in n.slot_of.items():
+        x, y, yaw = n.slots_world[k]
+        if r == offset_robot:
+            y, yaw = y + dy, yaw + dyaw
+        mx, my, myaw = n.to_map(x, y, yaw)
+        n.est[r] = (mx, my, myaw, now)
+
+
+def test_off_slot_robot_between_neighbours_gets_creep_correction_not_failure(flow):
+    """Gazebo 2026-12-03 warehouse two-team run: ID 2 ended 0.23 m / 0.57 rad off its slot, no
+    correction path between its neighbours -> FAILED. Now: the formation creeps forward instead."""
+    import time as _t
+    n, sent, replies = flow
+    n._select_formation(3, {})
+    _at_slots(n, 'follower_2')
+    n._set_phase('FORMATION_VERIFICATION', 'test')
+    n.fv_queue, n.fv_attempts = ['follower_2'], {}
+    n._set_sub('fv_corr_plan')
+    n._formation_verification()
+    assert n.phase == 'FORMATION_VERIFICATION' and n.sub == 'fv_creep_start', (n.phase, n.detail)
+    n._formation_verification()                         # -> reseed
+    assert n.sub == 'reseed_fv' and n.fv_creep
+    n._formation_verification()                         # reseed published -> activate
+    _t.sleep(1.6)
+    n._formation_verification()                         # activation -> creep drive
+    assert n.sub == 'fv_creep_drive'
+    sent.clear()
+    for _ in range(5):
+        _at_slots(n, 'follower_2')
+        n._formation_verification()
+    lead = [v for r, v in sent if r == 'leader']
+    assert lead and max(lead) > 0.0 and max(lead) <= 0.15 + 1e-9 and min(lead) >= 0.0   # slow, forward only
+    assert not [r for r, v in sent if r != 'leader']    # the mission commands only the leader
+
+
+def test_creep_is_refused_when_errors_are_too_large_or_already_tried(flow):
+    n, sent, replies = flow
+    n._select_formation(3, {})
+    _at_slots(n, 'follower_2', dy=0.6, dyaw=0.2)
+    assert 'too far off' in n._creep_check(['follower_2'])
+    _at_slots(n, 'follower_2')
+    assert n._creep_check(['follower_2']) == ''
+    n.fv_creep_tried = True
+    assert 'already tried' in n._creep_check(['follower_2'])
+
+
+def test_goal_interrupted_by_a_stop_is_not_restored_automatically():
+    """B-23 (Gazebo G9_leader_crash): after a stop + resume the monitor re-sent the old goal by itself
+    when the formation became INTACT again; the swarm drove 0.79 m without a new command."""
+    from geometry_msgs.msg import PoseStamped
+    from langrobot_formation.fleet_logic import Assessment
+    from langrobot_formation.fleet_monitor import FleetMonitor
+    rclpy.init(args=['--ros-args', '-p', 'registry_file:=' + os.path.join(BRINGUP, 'config', 'robots.yaml')])
+    n = FleetMonitor()
+    sent = []
+    n.goal_pub.publish = sent.append
+    n._cancel_leader_goals = lambda: None
+    state = {'formation': 'INTACT'}
+    n.health.assess = lambda now, running: Assessment(formation=state['formation'])
+    try:
+        n._on_goal(PoseStamped())
+        n.auth.estop()
+        n._tick()                                            # stopped: the goal is held
+        n.auth.reset('op')
+        n.auth.resume('op', n.auth.code)
+        state['formation'] = 'WAITING'
+        n._tick()
+        state['formation'] = 'INTACT'
+        n._tick()                                            # column whole again after the resume
+        assert not sent and n.goal_held
+        n._regoal('operator')                                # explicit operator command
+        assert len(sent) == 1 and not n.goal_held
+        # a temporary blockage WITHOUT a stop still restores the goal automatically
+        n.goal_lost, state['formation'] = True, 'WAITING'
+        n._tick()
+        state['formation'] = 'INTACT'
+        n._tick()
+        assert len(sent) == 2
+    finally:
+        n.destroy_node()
+        rclpy.shutdown()
+
+
+def test_leader_state_from_another_identity_is_ignored():
+    """B-25 (Gazebo G10_leader_crash/lidar/motor): a leader state with a foreign robot id refreshed the
+    leader's heartbeat and pose in the fleet monitor; the false pose made the formation WAITING."""
+    from langrobot_msgs.msg import LeaderState
+    from langrobot_formation.fleet_monitor import FleetMonitor
+    rclpy.init(args=['--ros-args', '-p', 'registry_file:=' + os.path.join(BRINGUP, 'config', 'robots.yaml')])
+    n = FleetMonitor()
+    try:
+        v = n.health.robots[n.leader]
+        m = LeaderState()
+        m.robot_id, m.distance_travelled = 3, 100.0
+        m.pose.position.x = 9.0
+        n._on_leader(m)
+        assert v.pose is None or v.pose[0] != 9.0
+        assert n.health.leader_travel != 100.0
+        m.robot_id = n.ids[n.leader]
+        n._on_leader(m)
+        assert v.pose[0] == 9.0 and n.health.leader_travel == 100.0
+    finally:
+        n.destroy_node()
+        rclpy.shutdown()
+
+
+def test_leader_state_reports_not_localized_when_the_pose_lookup_fails():
+    """B-26 (Gazebo G10_leader_localisation): with the map transform unavailable the publisher sent
+    nothing, so the monitor reported COMMUNICATION_LOST for a leader that was only unlocalised."""
+    from geometry_msgs.msg import TransformStamped
+    from langrobot_msgs.msg import LeaderState
+    from tf2_ros import TransformException
+    from langrobot_formation.leader_state_publisher import LeaderStatePublisher
+    rclpy.init(args=['--ros-args', '-p', 'robot_id:=1'])
+    n = LeaderStatePublisher()
+    out = []
+    n.state_pub.publish = out.append
+    n.traj_pub.publish = lambda m: None
+    n.path_pub.publish = lambda m: None
+    ok = {'v': False}
+
+    def lookup(*a):
+        if not ok['v']:
+            raise TransformException('no transform')
+        tf = TransformStamped()
+        tf.header.stamp = n.get_clock().now().to_msg()
+        tf.transform.translation.x, tf.transform.rotation.w = 2.0, 1.0
+        return tf
+    n.tf_buffer.lookup_transform = lookup
+    try:
+        n._on_timer()
+        assert out == []                                     # never localised yet: stay silent
+        ok['v'] = True
+        n._on_timer()
+        assert out[-1].status != LeaderState.STATUS_NOT_LOCALIZED
+        ok['v'] = False
+        n._on_timer()
+        assert out[-1].status == LeaderState.STATUS_NOT_LOCALIZED and out[-1].robot_id == 1
+        assert out[-1].pose.position.x == 2.0
+    finally:
+        n.destroy_node()
+        rclpy.shutdown()
