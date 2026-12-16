@@ -11,8 +11,10 @@ uint8 STATUS_ASSEMBLING=5   # swarm mode: formation control not active yet (the 
                             # coordinator drives the robot); pose is still published
 uint8 STATUS_RECOVERING=6   # swarm mode: coordinated column backup in progress (the mission
                             # coordinator drives the robot); pose is still published
+uint8 STATUS_NOT_LOCALIZED=7  # no valid position: stopped; pose = last known good pose
 
 std_msgs/Header header
+uint8 robot_id                    # permanent id from config/robots.yaml (1..255)
 string robot_name
 uint8 slot_index                  # 1..N, position in the formation
 uint8 status

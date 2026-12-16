@@ -3,14 +3,16 @@
 #
 # Followers use header.stamp (sample time) + receive time for stale-data detection, and seq to
 # detect dropped messages. The driven trajectory itself is published separately on
-# /langrobot/leader_trajectory (nav_msgs/Path, same frame, oldest -> newest).
+# /langrobot/leader_trajectory (langrobot_msgs/LeaderTrajectory, same frame, oldest -> newest).
 
 uint8 STATUS_IDLE=0        # no active navigation goal, not moving
 uint8 STATUS_NAVIGATING=1  # Nav2 NavigateToPose goal executing
 uint8 STATUS_MOVING=2      # moving without an active Nav2 goal (teleop / manual)
+uint8 STATUS_NOT_LOCALIZED=3  # localisation transform stale: followers must stop
 
 std_msgs/Header header     # stamp = time the pose was sampled; frame_id = formation frame (map)
 uint32 seq                 # incremented on every publish
+uint8 robot_id             # permanent id of the leader (config/robots.yaml)
 
 geometry_msgs/Pose pose    # leader base_footprint pose in header.frame_id
 float64 yaw                # [rad], convenience copy of the pose orientation

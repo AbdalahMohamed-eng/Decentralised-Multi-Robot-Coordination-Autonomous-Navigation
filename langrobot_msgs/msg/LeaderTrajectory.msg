@@ -8,6 +8,7 @@
 
 std_msgs/Header header   # frame_id = formation frame (map)
 uint32 seq
+uint8 robot_id          # permanent id of the leader that drove this path
 float64[] x
 float64[] y
 float64[] s

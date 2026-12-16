@@ -9,7 +9,13 @@ find_package(geometry_msgs REQUIRED)
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/LeaderState.msg"
   "msg/FollowerState.msg"
+  "msg/SafetyStatus.msg"
   "msg/LeaderTrajectory.msg"
+  "msg/FormationStatus.msg"
+  "msg/FormationAssignment.msg"
+  "msg/FormationPlan.msg"
+  "srv/SetFormation.srv"
+  "srv/ConfigureFormation.srv"
   DEPENDENCIES std_msgs geometry_msgs
 )
 
