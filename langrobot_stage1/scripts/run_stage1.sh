@@ -13,8 +13,14 @@ WORLD=$REPO/langrobot_bringup/worlds/factory.sdf
 START="6.0 8.0 1.5707963"
 [ -e "$OUT" ] && { echo "$OUT exists; runs are never overwritten" >&2; exit 2; }
 
-# one simulation at a time on this machine; let runs that are already queued go first
-while ! flock -n /tmp/langrobot_validation.lock true || pgrep -f 'run_pilot.sh|record_regress.sh' > /dev/null; do sleep 30; done
+# one simulation at a time on this machine; let runs that are already queued go first. The lock must stay
+# free for FREE_S in a row, so that this run does not slip in between the trials of another campaign.
+free=0
+while [ $free -lt ${FREE_S:-180} ]; do
+  if flock -n /tmp/langrobot_validation.lock true && ! pgrep -f 'run_pilot.sh|record_regress.sh' > /dev/null
+  then free=$((free+10)); else free=0; fi
+  sleep 10
+done
 
 set +u; source /opt/ros/humble/setup.bash; source "$WS/install/setup.bash"; source "$OVERLAY"; set -u
 python3 "$PKG/eval/manifest.py" "$OUT" --world "$WORLD" --start $START --time-limit "$LIMIT" || exit 2
