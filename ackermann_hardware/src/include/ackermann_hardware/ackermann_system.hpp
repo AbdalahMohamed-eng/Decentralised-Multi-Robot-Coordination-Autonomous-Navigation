@@ -15,6 +15,7 @@
 #ifndef ACKERMANN_HARDWARE__ACKERMANN_SYSTEM_HPP_
 #define ACKERMANN_HARDWARE__ACKERMANN_SYSTEM_HPP_
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <vector>
@@ -96,6 +97,11 @@ public:
     const rclcpp::Time & time, const rclcpp::Duration & period) override;
 
 private:
+  // B-14: time of the last valid MCU packet; write() commands zero wheel speed when it is older
+  // than cfg_.timeout_ms (sensor feedback lost: the drive must not keep running on old commands).
+  std::chrono::steady_clock::time_point last_packet_{};
+  bool packet_seen_ = false;
+  rclcpp::Clock::SharedPtr clock_ = std::make_shared<rclcpp::Clock>(RCL_STEADY_TIME);
 
   SerialComms serial_comms_;
   I2CComms i2c_comms_;

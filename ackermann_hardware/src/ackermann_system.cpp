@@ -322,6 +322,13 @@ hardware_interface::CallbackReturn AckermannHardwareSystem::on_deactivate(
 {
 
   RCLCPP_INFO(rclcpp::get_logger("AckermannHardwareSystem"), "Deactivating ...please wait...");
+
+  // B-14: deactivation must stop the drive, not only centre the steering.
+  if (serial_comms_.connected())
+  {
+    serial_comms_.set_motor_values(0.0f, 0.0f);
+  }
+  packet_seen_ = false;
   
   if (i2c_comms_.connected())
   {
@@ -347,6 +354,8 @@ hardware_interface::return_type AckermannHardwareSystem::read(
   
   if (serial_comms_.read_sensor_values(l_enc, r_enc, imu_data, is_imu_reset))
   {
+      last_packet_ = std::chrono::steady_clock::now();
+      packet_seen_ = true;
       static bool prev_imu_reset = false;
       if (is_imu_reset && !prev_imu_reset) {
           RCLCPP_WARN(rclcpp::get_logger("AckermannHardwareSystem"), 
@@ -435,6 +444,16 @@ hardware_interface::return_type AckermannHardwareSystem::write(
   
   float left_vel = wheel_l_.cmd;
   float right_vel = wheel_r_.cmd;
+  const auto age = std::chrono::steady_clock::now() - last_packet_;
+  if (!packet_seen_ || age > std::chrono::milliseconds(cfg_.timeout_ms) ||
+      !std::isfinite(left_vel) || !std::isfinite(right_vel))
+  {
+    left_vel = 0.0f;   // no fresh encoder/IMU feedback (or invalid command): stop the wheels
+    right_vel = 0.0f;
+    RCLCPP_WARN_THROTTLE(rclcpp::get_logger("AckermannHardwareSystem"), *clock_, 2000,
+                         "No valid MCU packet for %d ms or invalid command: commanding zero wheel speed",
+                         cfg_.timeout_ms);
+  }
   
   serial_comms_.set_motor_values(left_vel, right_vel);
   return hardware_interface::return_type::OK;
