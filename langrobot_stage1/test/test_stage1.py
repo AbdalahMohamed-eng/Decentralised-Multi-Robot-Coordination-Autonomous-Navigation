@@ -98,3 +98,8 @@ def test_explorer_node_starts_and_finishes(tmp_path):
     finally:
         rclpy.shutdown()
     assert (tmp_path / 'map.pgm').exists() and (tmp_path / 'exploration.json').exists()
+
+
+def test_min_gap_is_reported_even_when_far():
+    out = score.safety([(0.0, 0.0, 0.0)], [('box', 3.0, 0.0, 0.0, 0.2, 0.2)])
+    assert math.isclose(out['min_gap_m'], 2.73, abs_tol=1e-3)

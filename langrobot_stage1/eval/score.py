@@ -103,14 +103,19 @@ def gap(pose, shape):
 
 
 def safety(track, shapes):
-    reach = math.hypot(LEN, WID) / 2 + NEAR
+    half = math.hypot(LEN, WID) / 2
     radii = [s[3] if s[0] == 'cyl' else math.hypot(s[4], s[5]) / 2 for s in shapes]
     hit = close = False
     out = {'collisions': 0, 'near_collisions': 0, 'min_gap_m': None}
     best = math.inf
     for p in track:
-        g = min((gap(p, s) for s, r in zip(shapes, radii)
-                 if math.hypot(s[1] - p[0], s[2] - p[1]) <= r + reach + 0.5), default=math.inf)
+        g = math.inf
+        # nearest first; stop once no farther shape can be closer than the gap already found
+        for bound, k in sorted((math.hypot(s[1] - p[0], s[2] - p[1]) - r - half, k)
+                               for k, (s, r) in enumerate(zip(shapes, radii))):
+            if bound >= g:
+                break
+            g = min(g, gap(p, shapes[k]))
         best = min(best, g)
         out['collisions'] += (g <= CONTACT) and not hit
         out['near_collisions'] += (g < NEAR) and not close

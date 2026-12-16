@@ -17,11 +17,12 @@ while ! done_; do
   if [ $((SECONDS - start)) -gt 240 ] && [ -z "$(timeout 30 ros2 topic echo --once /clock 2>/dev/null)" ]; then
     echo "no /clock: simulation is gone"; rc=1; break; fi
   if [ $audited = 0 ] && [ -f "$OUT/mapping/exploration.json" ]; then
-    { echo "### ros2 node list"; ros2 node list
+    { echo "### ros2 node list"; ros2 node list --no-daemon --spin-time 15
       for n in /mapping_explorer /slam_toolbox /leader/planner_server /leader/controller_server \
-               /leader/bt_navigator /global_costmap/global_costmap /leader/global_costmap/global_costmap; do
-        echo "### ros2 node info $n"; timeout 30 ros2 node info "$n"; done
-      echo "### ros2 topic info -v /eval/ground_truth"; ros2 topic info -v /eval/ground_truth; } > "$OUT/isolation.txt" 2>&1
+               /leader/bt_navigator /leader/global_costmap/global_costmap \
+               /leader/local_costmap/local_costmap; do
+        echo "### ros2 node info $n"; timeout 60 ros2 node info --no-daemon --spin-time 15 "$n"; done
+      echo "### ros2 topic info -v /eval/ground_truth"; ros2 topic info -v --no-daemon --spin-time 15 /eval/ground_truth; } > "$OUT/isolation.txt" 2>&1
     audited=1
   fi
   sleep 15
