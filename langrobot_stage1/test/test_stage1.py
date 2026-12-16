@@ -74,3 +74,27 @@ def test_safety_counts_episodes():
     track = [(0.0, 0.0, 0.0), (0.66, 0.0, 0.0), (0.8, 0.0, 0.0), (0.8, 0.0, 0.0), (0.0, 0.0, 0.0)]
     out = score.safety(track, wall)
     assert (out['collisions'], out['near_collisions']) == (1, 1)
+
+
+def test_explorer_node_starts_and_finishes(tmp_path):
+    import importlib.util
+
+    import rclpy
+    from nav_msgs.msg import OccupancyGrid
+    spec = importlib.util.spec_from_file_location('explorer', os.path.join(PKG, 'scripts', 'explorer.py'))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    rclpy.init(args=['--ros-args', '-p', f'out_dir:={tmp_path}'], domain_id=87)
+    try:
+        node = mod.Explorer()
+        node.tick()
+        m = OccupancyGrid()
+        m.info.width = m.info.height = 10
+        m.info.resolution = 0.05
+        m.data = [0] * 100
+        node.map_msg, node.t_start = m, 0.0
+        node.finish('TIME_LIMIT')
+        node.destroy_node()
+    finally:
+        rclpy.shutdown()
+    assert (tmp_path / 'map.pgm').exists() and (tmp_path / 'exploration.json').exists()

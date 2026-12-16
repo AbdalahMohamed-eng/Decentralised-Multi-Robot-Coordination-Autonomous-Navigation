@@ -61,7 +61,7 @@ class Explorer(Node):
         self.planner = ActionClient(self, ComputePathToPose, f'/{ns}/compute_path_to_pose')
         self.boot = ActionClient(self, DriveOnHeading, f'/{ns}/drive_on_heading')
         self.state, self.since, self.t_start, self.result = 'BOOT', 0.0, None, ''
-        self.goal = self.key = self.future = self.handle = self.grid = self.sel = self.entry = None
+        self.goal = self.key = self.future = self.goal_handle = self.grid = self.sel = self.entry = None
         self.goals, self.empty, self.boot_attempts, self.boot_result = [], 0, 0, ''
         self.create_timer(0.5, self.tick)
         self.publish('WAITING')
@@ -124,12 +124,12 @@ class Explorer(Node):
             goal.target.x, goal.speed = self.boot_distance, self.boot_speed
             goal.time_allowance.sec = 90
             self.boot_attempts += 1
-            self.future, self.handle = self.boot.send_goal_async(goal), None
+            self.future, self.goal_handle = self.boot.send_goal_async(goal), None
         elif self.future.done():
             answer = self.future.result()
-            if self.handle is None:
+            if self.goal_handle is None:
                 if answer.accepted:
-                    self.handle, self.future = answer, answer.get_result_async()
+                    self.goal_handle, self.future = answer, answer.get_result_async()
                 elif self.boot_attempts < 60:     # Nav2 lifecycle not active yet
                     self.future = None
                     self.since = now
@@ -139,7 +139,7 @@ class Explorer(Node):
                     self.set('SETTLE')
                 return
             self.boot_result = STATUS.get(answer.status, 'UNKNOWN')
-            self.future = self.handle = None
+            self.future = self.goal_handle = None
             self.publish(f'start-up drive {self.boot_result} after {self.boot_attempts} attempt(s)')
             self.set('SETTLE')
 
@@ -173,7 +173,7 @@ class Explorer(Node):
             self.entry = {'goal_map': [round(v, 2) for v in sel.goal], 't_start': round(now, 1)}
             req = ComputePathToPose.Goal()
             req.goal, req.planner_id, req.use_start = self.stamped(*sel.goal), 'GridBased', False
-            self.handle, self.future = None, self.planner.send_goal_async(req)
+            self.goal_handle, self.future = None, self.planner.send_goal_async(req)
             self.set('PLAN')
 
     def step_plan(self, now):
@@ -182,11 +182,11 @@ class Explorer(Node):
                 self.reject('planner timeout')
             return
         answer = self.future.result()
-        if self.handle is None:
+        if self.goal_handle is None:
             if not answer.accepted:
                 self.reject('planner rejected the request')
                 return
-            self.handle, self.future = answer, answer.get_result_async()
+            self.goal_handle, self.future = answer, answer.get_result_async()
             return
         poses = [(p.pose.position.x, p.pose.position.y) for p in answer.result.path.poses]
         if answer.status != GoalStatus.STATUS_SUCCEEDED or len(poses) < 2:
@@ -199,19 +199,19 @@ class Explorer(Node):
             return
         goal = NavigateToPose.Goal()
         goal.pose = self.stamped(*self.goal)
-        self.handle, self.future = None, self.nav.send_goal_async(goal)
+        self.goal_handle, self.future = None, self.nav.send_goal_async(goal)
         self.publish(f'goal {len(self.goals) + 1} ({self.goal[0]:.2f}, {self.goal[1]:.2f})')
         self.set('DRIVE')
 
     def step_drive(self, now):
-        if self.handle is None:
+        if self.goal_handle is None:
             if not self.future.done():
                 return
             answer = self.future.result()
             if not answer.accepted:
                 self.reject('NavigateToPose rejected')
                 return
-            self.handle, self.future = answer, answer.get_result_async()
+            self.goal_handle, self.future = answer, answer.get_result_async()
         elif self.future.done():
             result = STATUS.get(self.future.result().status, 'UNKNOWN')
             self.sup.on_nav_result(self.goal, self.key, result)
@@ -219,7 +219,7 @@ class Explorer(Node):
             self.set('SETTLE')
         elif now - self.since > self.goal_timeout and not self.entry.get('timeout'):
             self.entry['timeout'] = True
-            self.handle.cancel_goal_async()
+            self.goal_handle.cancel_goal_async()
 
     def reject(self, why):
         self.sup.on_plan_rejected(self.goal, why)
@@ -232,13 +232,13 @@ class Explorer(Node):
             self.entry['reason'] = reason
         self.goals.append(self.entry)
         self.publish(f'goal {len(self.goals)} {result} {reason}')
-        self.goal = self.handle = self.future = self.entry = None
+        self.goal = self.goal_handle = self.future = self.entry = None
         self.write_report()
 
     # ------------------------------------------------------------ end
     def finish(self, result, reasons=None):
-        if self.handle is not None and self.state in ('BOOT', 'DRIVE'):
-            self.handle.cancel_goal_async()
+        if self.goal_handle is not None and self.state in ('BOOT', 'DRIVE'):
+            self.goal_handle.cancel_goal_async()
         if self.state == 'DRIVE' and self.entry:
             self.record('CUT_OFF', result)
         self.result = result
