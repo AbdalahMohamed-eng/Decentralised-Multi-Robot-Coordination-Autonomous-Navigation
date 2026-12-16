@@ -42,6 +42,7 @@ class LeaderStatePublisher(Node):
     def __init__(self):
         super().__init__('leader_state_publisher')
         self.leader = self.declare_parameter('leader_name', 'leader').value
+        self.robot_id = int(self.declare_parameter('robot_id', 0).value)   # permanent id (robots.yaml)
         self.frame = self.declare_parameter('global_frame', 'map').value
         self.base_frame = self.declare_parameter('base_frame', f'{self.leader}/base_footprint').value
         self.state_rate = self.declare_parameter('state_rate', 20.0).value
@@ -51,6 +52,7 @@ class LeaderStatePublisher(Node):
         self.seed_length = self.declare_parameter('seed_length', 6.0).value
         self.publish_enabled = self.declare_parameter('publish_enabled', True).value
         self.add_on_set_parameters_callback(self._on_params)
+        self.tf_timeout = float(self.declare_parameter('localization_timeout', 1.0).value)
 
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -135,6 +137,7 @@ class LeaderStatePublisher(Node):
         except TransformException as e:
             self.get_logger().warn(f'No TF {self.frame}->{self.base_frame}: {e}',
                                    throttle_duration_sec=5.0)
+            self._publish_not_localized()
             return
         t = tf.transform.translation
         q = tf.transform.rotation
@@ -172,6 +175,7 @@ class LeaderStatePublisher(Node):
         st.header.stamp = stamp
         st.header.frame_id = self.frame
         st.seq = self.seq
+        st.robot_id = self.robot_id
         st.pose.position.x, st.pose.position.y, st.pose.position.z = t.x, t.y, 0.0
         st.pose.orientation = q
         st.yaw = yaw
@@ -179,7 +183,11 @@ class LeaderStatePublisher(Node):
         st.angular_velocity = self.w
         st.curvature = self.w / self.v if abs(self.v) > 0.02 else 0.0
         st.distance_travelled = distance
-        if self.nav_active:
+        age = (self.get_clock().now() - rclpy.time.Time.from_msg(stamp)).nanoseconds * 1e-9
+        if age > self.tf_timeout:            # SLAM or odometry stopped: the pose is frozen, not valid
+            st.status = LeaderState.STATUS_NOT_LOCALIZED
+            st.header.stamp = self.get_clock().now().to_msg()
+        elif self.nav_active:
             st.status = LeaderState.STATUS_NAVIGATING
         elif abs(self.v) > 0.02:
             st.status = LeaderState.STATUS_MOVING
@@ -191,6 +199,7 @@ class LeaderStatePublisher(Node):
             tr = LeaderTrajectory()
             tr.header = st.header
             tr.seq = self.seq
+            tr.robot_id = self.robot_id
             tr.x, tr.y, tr.s = list(self.xs), list(self.ys), list(self.ss)
             if not self.paused:               # paused (column backup): only the recorded path
                 tr.x.append(t.x)
@@ -209,6 +218,24 @@ class LeaderStatePublisher(Node):
                 self.path_pub.publish(path)
         self.seq += 1
         self.tick += 1
+
+    def _publish_not_localized(self):
+        """B-26: the leader process is alive but has no pose (localisation stalled): keep the heartbeat
+        and say NOT_LOCALIZED, so followers stop and the monitor reports LOCALISATION_INVALID instead of
+        COMMUNICATION_LOST. Nothing is published before the first valid pose."""
+        if not self.publish_enabled or not self.xs:
+            return
+        st = LeaderState()
+        st.header.stamp = self.get_clock().now().to_msg()
+        st.header.frame_id = self.frame
+        st.seq = self.seq
+        st.robot_id = self.robot_id
+        st.pose.position.x, st.pose.position.y = self.xs[-1], self.ys[-1]
+        st.pose.orientation.w = 1.0
+        st.distance_travelled = self.ss[-1]
+        st.status = LeaderState.STATUS_NOT_LOCALIZED
+        self.state_pub.publish(st)
+        self.seq += 1
 
 
 def main(args=None):

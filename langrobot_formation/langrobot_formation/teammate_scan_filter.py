@@ -42,6 +42,12 @@ class TeammateScanFilter(Node):
         self.mask_radius = self.declare_parameter('mask_radius', 0.35).value
         # Scans are held back until every expected follower has reported its pose.
         self.expected = int(self.declare_parameter('expected_followers', 6).value)
+        # ...but never for longer than this: a follower that never reports must not starve SLAM.
+        self.startup_timeout = float(self.declare_parameter('startup_timeout', 30.0).value)
+        self.first_scan = None
+        self.complete = False
+        self.stale_after = float(self.declare_parameter('stale_after', 1.0).value)
+        self.stale_margin = float(self.declare_parameter('stale_margin', 0.3).value)
         in_topic = self.declare_parameter('input_topic', '/leader/scan').value
         out_topic = self.declare_parameter('output_topic', '/leader/scan_filtered').value
         self.tf_buffer = Buffer()
@@ -67,27 +73,37 @@ class TeammateScanFilter(Node):
         now = self.get_clock().now()
         pts = []
         step = 0.05
-        nl, nw = int(self.fp_len / step) + 1, int(self.fp_wid / step) + 1
         for name, (t, x, y) in self.followers.items():
-            if now - t > Duration(seconds=1.0):
-                continue
             yaw = getattr(self, 'yaws', {}).get(name, 0.0)
             c, s = math.cos(yaw), math.sin(yaw)
+            # Navigation footprint of a silent teammate: kept, and enlarged by the uncertainty.
+            grow = 2 * self.stale_margin if now - t > Duration(seconds=self.stale_after) else 0.0
+            length, width = self.fp_len + grow, self.fp_wid + grow
+            nl, nw = int(length / step) + 1, int(width / step) + 1
             for i in range(nl):
                 for j in range(nw):
-                    dx = -self.fp_len / 2 + i * self.fp_len / (nl - 1)
-                    dy = -self.fp_wid / 2 + j * self.fp_wid / (nw - 1)
+                    dx = -length / 2 + i * length / (nl - 1)
+                    dy = -width / 2 + j * width / (nw - 1)
                     pts.append((x + c * dx - s * dy, y + s * dx + c * dy, 0.1))
         header = Header(stamp=now.to_msg(), frame_id=self.frame)
         self.cloud_pub.publish(point_cloud2.create_cloud_xyz32(header, pts))
 
     def _on_scan(self, scan):
+        # Every follower must have reported once. One that later goes silent keeps its last known
+        # position: it is still standing there, and withholding scans would freeze the leader's SLAM.
+        pts = [(x, y) for (_, x, y) in self.followers.values()]
         now = self.get_clock().now()
-        pts = [(x, y) for (t, x, y) in self.followers.values() if now - t < Duration(seconds=1.0)]
-        if len(pts) < self.expected:
-            self.get_logger().warn(f'Only {len(pts)}/{self.expected} follower poses known: scan held back',
-                                   throttle_duration_sec=5.0)
-            return
+        if len(pts) >= self.expected:
+            self.complete = True
+        if not self.complete:
+            self.first_scan = self.first_scan or now
+            if now - self.first_scan < Duration(seconds=self.startup_timeout):
+                self.get_logger().warn(f'Only {len(pts)}/{self.expected} follower poses known: scan held back',
+                                       throttle_duration_sec=5.0)
+                return
+            self.get_logger().error(f'{self.expected - len(pts)} follower(s) never reported: SLAM scans are '
+                                    'released unmasked for them')
+            self.complete = True
         if not pts:
             self.pub.publish(scan)
             return
