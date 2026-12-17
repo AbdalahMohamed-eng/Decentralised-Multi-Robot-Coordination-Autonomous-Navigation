@@ -1,0 +1,353 @@
+{
+ "result": "STUCK",
+ "t_start": 12.5,
+ "t_end": 254.0,
+ "time_limit_s": 1200.0,
+ "boot": {
+  "result": "SUCCEEDED",
+  "attempts": 2
+ },
+ "goals": [
+  {
+   "goal_map": [
+    3.53,
+    -0.24,
+    -0.16
+   ],
+   "t_start": 32.0,
+   "result": "SUCCEEDED",
+   "t_end": 39.0
+  },
+  {
+   "goal_map": [
+    4.93,
+    -0.54,
+    -0.17
+   ],
+   "t_start": 42.5,
+   "result": "SUCCEEDED",
+   "t_end": 49.5
+  },
+  {
+   "goal_map": [
+    6.28,
+    -0.86,
+    -0.19
+   ],
+   "t_start": 53.0,
+   "result": "SUCCEEDED",
+   "t_end": 59.5
+  },
+  {
+   "goal_map": [
+    7.68,
+    -1.16,
+    -0.19
+   ],
+   "t_start": 63.0,
+   "result": "SUCCEEDED",
+   "t_end": 69.0
+  },
+  {
+   "goal_map": [
+    5.13,
+    1.33,
+    2.37
+   ],
+   "t_start": 72.5,
+   "result": "SUCCEEDED",
+   "t_end": 89.0
+  },
+  {
+   "goal_map": [
+    3.93,
+    2.23,
+    2.51
+   ],
+   "t_start": 92.5,
+   "result": "SUCCEEDED",
+   "t_end": 99.0
+  },
+  {
+   "goal_map": [
+    2.63,
+    2.78,
+    2.74
+   ],
+   "t_start": 102.5,
+   "result": "SUCCEEDED",
+   "t_end": 109.5
+  },
+  {
+   "goal_map": [
+    1.33,
+    3.33,
+    2.71
+   ],
+   "t_start": 113.0,
+   "result": "SUCCEEDED",
+   "t_end": 119.5
+  },
+  {
+   "goal_map": [
+    -0.02,
+    3.98,
+    2.7
+   ],
+   "t_start": 123.0,
+   "result": "SUCCEEDED",
+   "t_end": 130.0
+  },
+  {
+   "goal_map": [
+    -1.27,
+    4.53,
+    2.71
+   ],
+   "t_start": 133.5,
+   "result": "SUCCEEDED",
+   "t_end": 140.5
+  },
+  {
+   "goal_map": [
+    -2.62,
+    3.98,
+    -2.77
+   ],
+   "t_start": 144.0,
+   "result": "SUCCEEDED",
+   "t_end": 151.5
+  },
+  {
+   "goal_map": [
+    -3.47,
+    2.88,
+    -2.35
+   ],
+   "t_start": 155.0,
+   "result": "SUCCEEDED",
+   "t_end": 162.0
+  },
+  {
+   "goal_map": [
+    -1.98,
+    -2.32,
+    -1.31
+   ],
+   "t_start": 165.5,
+   "result": "SUCCEEDED",
+   "t_end": 183.5
+  },
+  {
+   "goal_map": [
+    -2.84,
+    -3.6,
+    -2.1
+   ],
+   "t_start": 187.0,
+   "result": "SUCCEEDED",
+   "t_end": 206.0
+  },
+  {
+   "goal_map": [
+    -3.49,
+    -4.85,
+    -2.06
+   ],
+   "t_start": 209.5,
+   "result": "SUCCEEDED",
+   "t_end": 215.5
+  },
+  {
+   "goal_map": [
+    -4.19,
+    -6.1,
+    -2.08
+   ],
+   "t_start": 219.0,
+   "result": "SUCCEEDED",
+   "t_end": 225.5
+  },
+  {
+   "goal_map": [
+    -5.09,
+    -7.69,
+    -2.08
+   ],
+   "t_start": 229.0,
+   "result": "SUCCEEDED",
+   "t_end": 237.0
+  },
+  {
+   "goal_map": [
+    -6.54,
+    -6.33,
+    2.45
+   ],
+   "t_start": 240.5,
+   "result": "REJECTED",
+   "t_end": 241.5,
+   "reason": "no Nav2 path"
+  },
+  {
+   "goal_map": [
+    -7.29,
+    -6.13,
+    2.58
+   ],
+   "t_start": 242.0,
+   "result": "REJECTED",
+   "t_end": 243.5,
+   "reason": "no Nav2 path"
+  },
+  {
+   "goal_map": [
+    -5.94,
+    -5.83,
+    2.04
+   ],
+   "t_start": 244.0,
+   "result": "REJECTED",
+   "t_end": 245.0,
+   "reason": "no Nav2 path"
+  },
+  {
+   "goal_map": [
+    -6.74,
+    -5.58,
+    2.28
+   ],
+   "t_start": 245.5,
+   "result": "REJECTED",
+   "t_end": 246.5,
+   "reason": "no Nav2 path"
+  },
+  {
+   "goal_map": [
+    -7.34,
+    -5.13,
+    2.33
+   ],
+   "t_start": 247.0,
+   "result": "REJECTED",
+   "t_end": 248.5,
+   "reason": "no Nav2 path"
+  },
+  {
+   "goal_map": [
+    -5.19,
+    -5.88,
+    1.64
+   ],
+   "t_start": 249.0,
+   "result": "REJECTED",
+   "t_end": 250.0,
+   "reason": "no Nav2 path"
+  },
+  {
+   "goal_map": [
+    -6.14,
+    -5.08,
+    1.98
+   ],
+   "t_start": 250.5,
+   "result": "REJECTED",
+   "t_end": 251.5,
+   "reason": "no Nav2 path"
+  },
+  {
+   "goal_map": [
+    -5.39,
+    -5.13,
+    1.7
+   ],
+   "t_start": 252.0,
+   "result": "REJECTED",
+   "t_end": 253.5,
+   "reason": "no Nav2 path"
+  }
+ ],
+ "supervisor": {
+  "recoveries_total": 0,
+  "recoveries_failed": 0,
+  "recoveries_in_row": 0,
+  "consecutive_failures": 8,
+  "failed_goals": [
+   {
+    "goal": [
+     -6.54,
+     -6.33,
+     2.45
+    ],
+    "result": "REJECTED",
+    "reason": "no Nav2 path"
+   },
+   {
+    "goal": [
+     -7.29,
+     -6.13,
+     2.58
+    ],
+    "result": "REJECTED",
+    "reason": "no Nav2 path"
+   },
+   {
+    "goal": [
+     -5.94,
+     -5.83,
+     2.04
+    ],
+    "result": "REJECTED",
+    "reason": "no Nav2 path"
+   },
+   {
+    "goal": [
+     -6.74,
+     -5.58,
+     2.28
+    ],
+    "result": "REJECTED",
+    "reason": "no Nav2 path"
+   },
+   {
+    "goal": [
+     -7.34,
+     -5.13,
+     2.33
+    ],
+    "result": "REJECTED",
+    "reason": "no Nav2 path"
+   },
+   {
+    "goal": [
+     -5.19,
+     -5.88,
+     1.64
+    ],
+    "result": "REJECTED",
+    "reason": "no Nav2 path"
+   },
+   {
+    "goal": [
+     -6.14,
+     -5.08,
+     1.98
+    ],
+    "result": "REJECTED",
+    "reason": "no Nav2 path"
+   },
+   {
+    "goal": [
+     -5.39,
+     -5.13,
+     1.7
+    ],
+    "result": "REJECTED",
+    "reason": "no Nav2 path"
+   }
+  ]
+ },
+ "frontiers_left": {
+  "": 9
+ }
+}

@@ -1,0 +1,326 @@
+### ros2 node list
+/leader/ackermann_controller
+/leader/behavior_server
+/leader/bt_navigator
+/leader/bt_navigator_navigate_through_poses_rclcpp_node
+/leader/bt_navigator_navigate_to_pose_rclcpp_node
+/leader/controller_manager
+/leader/controller_server
+/leader/global_costmap/global_costmap
+/leader/gz_ros2_control
+/leader/joint_state_broadcaster
+/leader/lifecycle_manager_navigation
+/leader/local_costmap/local_costmap
+/leader/planner_server
+/leader/robot_state_publisher
+/leader/smoother_server
+/leader/transform_listener_impl_5589f8bd3550
+/leader/transform_listener_impl_55ac57d2c3f0
+/leader/transform_listener_impl_55e1b17b0020
+/leader/transform_listener_impl_56347b3ebe10
+/leader/twist_stamper
+/leader/ultrasonic_safety
+/leader/velocity_smoother
+/leader/waypoint_follower
+/mapping_explorer
+/rosbag2_recorder
+/slam_toolbox
+/stage1_bridge
+/stage1_recorder
+/transform_listener_impl_55a3a263c1d0
+/ultrasonic_sim_adapter
+### ros2 node info /mapping_explorer
+/mapping_explorer
+  Subscribers:
+    /clock: rosgraph_msgs/msg/Clock
+    /map: nav_msgs/msg/OccupancyGrid
+    /tf: tf2_msgs/msg/TFMessage
+    /tf_static: tf2_msgs/msg/TFMessage
+  Publishers:
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /rosout: rcl_interfaces/msg/Log
+    /stage1/state: std_msgs/msg/String
+  Service Servers:
+    /mapping_explorer/describe_parameters: rcl_interfaces/srv/DescribeParameters
+    /mapping_explorer/get_parameter_types: rcl_interfaces/srv/GetParameterTypes
+    /mapping_explorer/get_parameters: rcl_interfaces/srv/GetParameters
+    /mapping_explorer/list_parameters: rcl_interfaces/srv/ListParameters
+    /mapping_explorer/set_parameters: rcl_interfaces/srv/SetParameters
+    /mapping_explorer/set_parameters_atomically: rcl_interfaces/srv/SetParametersAtomically
+  Service Clients:
+
+  Action Servers:
+
+  Action Clients:
+    /leader/compute_path_to_pose: nav2_msgs/action/ComputePathToPose
+    /leader/drive_on_heading: nav2_msgs/action/DriveOnHeading
+    /leader/navigate_to_pose: nav2_msgs/action/NavigateToPose
+### ros2 node info /slam_toolbox
+/slam_toolbox
+  Subscribers:
+    /clock: rosgraph_msgs/msg/Clock
+    /leader/scan: sensor_msgs/msg/LaserScan
+    /map: nav_msgs/msg/OccupancyGrid
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /slam_toolbox/feedback: visualization_msgs/msg/InteractiveMarkerFeedback
+  Publishers:
+    /map: nav_msgs/msg/OccupancyGrid
+    /map_metadata: nav_msgs/msg/MapMetaData
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /pose: geometry_msgs/msg/PoseWithCovarianceStamped
+    /rosout: rcl_interfaces/msg/Log
+    /slam_toolbox/graph_visualization: visualization_msgs/msg/MarkerArray
+    /slam_toolbox/scan_visualization: sensor_msgs/msg/LaserScan
+    /slam_toolbox/update: visualization_msgs/msg/InteractiveMarkerUpdate
+    /tf: tf2_msgs/msg/TFMessage
+  Service Servers:
+    /slam_toolbox/clear_changes: slam_toolbox/srv/Clear
+    /slam_toolbox/describe_parameters: rcl_interfaces/srv/DescribeParameters
+    /slam_toolbox/deserialize_map: slam_toolbox/srv/DeserializePoseGraph
+    /slam_toolbox/dynamic_map: nav_msgs/srv/GetMap
+    /slam_toolbox/get_interactive_markers: visualization_msgs/srv/GetInteractiveMarkers
+    /slam_toolbox/get_parameter_types: rcl_interfaces/srv/GetParameterTypes
+    /slam_toolbox/get_parameters: rcl_interfaces/srv/GetParameters
+    /slam_toolbox/list_parameters: rcl_interfaces/srv/ListParameters
+    /slam_toolbox/manual_loop_closure: slam_toolbox/srv/LoopClosure
+    /slam_toolbox/pause_new_measurements: slam_toolbox/srv/Pause
+    /slam_toolbox/save_map: slam_toolbox/srv/SaveMap
+    /slam_toolbox/serialize_map: slam_toolbox/srv/SerializePoseGraph
+    /slam_toolbox/set_parameters: rcl_interfaces/srv/SetParameters
+    /slam_toolbox/set_parameters_atomically: rcl_interfaces/srv/SetParametersAtomically
+    /slam_toolbox/toggle_interactive_mode: slam_toolbox/srv/ToggleInteractive
+  Service Clients:
+
+  Action Servers:
+
+  Action Clients:
+
+### ros2 node info /leader/planner_server
+/leader/planner_server
+  Subscribers:
+    /clock: rosgraph_msgs/msg/Clock
+    /leader/bond: bond/msg/Status
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+  Publishers:
+    /leader/bond: bond/msg/Status
+    /leader/downsampled_costmap: nav_msgs/msg/OccupancyGrid
+    /leader/downsampled_costmap_raw: nav2_msgs/msg/Costmap
+    /leader/downsampled_costmap_updates: map_msgs/msg/OccupancyGridUpdate
+    /leader/plan: nav_msgs/msg/Path
+    /leader/planner_server/transition_event: lifecycle_msgs/msg/TransitionEvent
+    /leader/unsmoothed_plan: nav_msgs/msg/Path
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /rosout: rcl_interfaces/msg/Log
+  Service Servers:
+    /leader/get_costmap: nav2_msgs/srv/GetCostmap
+    /leader/is_path_valid: nav2_msgs/srv/IsPathValid
+    /leader/planner_server/change_state: lifecycle_msgs/srv/ChangeState
+    /leader/planner_server/describe_parameters: rcl_interfaces/srv/DescribeParameters
+    /leader/planner_server/get_available_states: lifecycle_msgs/srv/GetAvailableStates
+    /leader/planner_server/get_available_transitions: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/planner_server/get_parameter_types: rcl_interfaces/srv/GetParameterTypes
+    /leader/planner_server/get_parameters: rcl_interfaces/srv/GetParameters
+    /leader/planner_server/get_state: lifecycle_msgs/srv/GetState
+    /leader/planner_server/get_transition_graph: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/planner_server/list_parameters: rcl_interfaces/srv/ListParameters
+    /leader/planner_server/set_parameters: rcl_interfaces/srv/SetParameters
+    /leader/planner_server/set_parameters_atomically: rcl_interfaces/srv/SetParametersAtomically
+  Service Clients:
+
+  Action Servers:
+    /leader/compute_path_through_poses: nav2_msgs/action/ComputePathThroughPoses
+    /leader/compute_path_to_pose: nav2_msgs/action/ComputePathToPose
+  Action Clients:
+
+### ros2 node info /leader/controller_server
+/leader/controller_server
+  Subscribers:
+    /clock: rosgraph_msgs/msg/Clock
+    /leader/bond: bond/msg/Status
+    /leader/odom: nav_msgs/msg/Odometry
+    /leader/speed_limit: nav2_msgs/msg/SpeedLimit
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+  Publishers:
+    /leader/bond: bond/msg/Status
+    /leader/cmd_vel_nav: geometry_msgs/msg/Twist
+    /leader/controller_server/transition_event: lifecycle_msgs/msg/TransitionEvent
+    /leader/transformed_global_plan: nav_msgs/msg/Path
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /rosout: rcl_interfaces/msg/Log
+    /trajectories: visualization_msgs/msg/MarkerArray
+  Service Servers:
+    /leader/controller_server/change_state: lifecycle_msgs/srv/ChangeState
+    /leader/controller_server/describe_parameters: rcl_interfaces/srv/DescribeParameters
+    /leader/controller_server/get_available_states: lifecycle_msgs/srv/GetAvailableStates
+    /leader/controller_server/get_available_transitions: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/controller_server/get_parameter_types: rcl_interfaces/srv/GetParameterTypes
+    /leader/controller_server/get_parameters: rcl_interfaces/srv/GetParameters
+    /leader/controller_server/get_state: lifecycle_msgs/srv/GetState
+    /leader/controller_server/get_transition_graph: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/controller_server/list_parameters: rcl_interfaces/srv/ListParameters
+    /leader/controller_server/set_parameters: rcl_interfaces/srv/SetParameters
+    /leader/controller_server/set_parameters_atomically: rcl_interfaces/srv/SetParametersAtomically
+  Service Clients:
+
+  Action Servers:
+    /leader/follow_path: nav2_msgs/action/FollowPath
+  Action Clients:
+
+### ros2 node info /leader/bt_navigator
+/leader/bt_navigator
+  Subscribers:
+    /clock: rosgraph_msgs/msg/Clock
+    /leader/bond: bond/msg/Status
+    /leader/goal_pose: geometry_msgs/msg/PoseStamped
+    /leader/odom: nav_msgs/msg/Odometry
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /tf: tf2_msgs/msg/TFMessage
+    /tf_static: tf2_msgs/msg/TFMessage
+  Publishers:
+    /leader/bond: bond/msg/Status
+    /leader/bt_navigator/transition_event: lifecycle_msgs/msg/TransitionEvent
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /rosout: rcl_interfaces/msg/Log
+  Service Servers:
+    /leader/bt_navigator/change_state: lifecycle_msgs/srv/ChangeState
+    /leader/bt_navigator/describe_parameters: rcl_interfaces/srv/DescribeParameters
+    /leader/bt_navigator/get_available_states: lifecycle_msgs/srv/GetAvailableStates
+    /leader/bt_navigator/get_available_transitions: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/bt_navigator/get_parameter_types: rcl_interfaces/srv/GetParameterTypes
+    /leader/bt_navigator/get_parameters: rcl_interfaces/srv/GetParameters
+    /leader/bt_navigator/get_state: lifecycle_msgs/srv/GetState
+    /leader/bt_navigator/get_transition_graph: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/bt_navigator/list_parameters: rcl_interfaces/srv/ListParameters
+    /leader/bt_navigator/set_parameters: rcl_interfaces/srv/SetParameters
+    /leader/bt_navigator/set_parameters_atomically: rcl_interfaces/srv/SetParametersAtomically
+  Service Clients:
+
+  Action Servers:
+    /leader/navigate_through_poses: nav2_msgs/action/NavigateThroughPoses
+    /leader/navigate_to_pose: nav2_msgs/action/NavigateToPose
+  Action Clients:
+    /leader/navigate_to_pose: nav2_msgs/action/NavigateToPose
+### ros2 node info /leader/global_costmap/global_costmap
+/leader/global_costmap/global_costmap
+  Subscribers:
+    /clock: rosgraph_msgs/msg/Clock
+    /leader/global_costmap/footprint: geometry_msgs/msg/Polygon
+    /leader/scan: sensor_msgs/msg/LaserScan
+    /map: nav_msgs/msg/OccupancyGrid
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+  Publishers:
+    /leader/global_costmap/costmap: nav_msgs/msg/OccupancyGrid
+    /leader/global_costmap/costmap_raw: nav2_msgs/msg/Costmap
+    /leader/global_costmap/costmap_updates: map_msgs/msg/OccupancyGridUpdate
+    /leader/global_costmap/global_costmap/transition_event: lifecycle_msgs/msg/TransitionEvent
+    /leader/global_costmap/published_footprint: geometry_msgs/msg/PolygonStamped
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /rosout: rcl_interfaces/msg/Log
+  Service Servers:
+    /leader/global_costmap/clear_around_global_costmap: nav2_msgs/srv/ClearCostmapAroundRobot
+    /leader/global_costmap/clear_entirely_global_costmap: nav2_msgs/srv/ClearEntireCostmap
+    /leader/global_costmap/clear_except_global_costmap: nav2_msgs/srv/ClearCostmapExceptRegion
+    /leader/global_costmap/get_costmap: nav2_msgs/srv/GetCostmap
+    /leader/global_costmap/global_costmap/change_state: lifecycle_msgs/srv/ChangeState
+    /leader/global_costmap/global_costmap/describe_parameters: rcl_interfaces/srv/DescribeParameters
+    /leader/global_costmap/global_costmap/get_available_states: lifecycle_msgs/srv/GetAvailableStates
+    /leader/global_costmap/global_costmap/get_available_transitions: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/global_costmap/global_costmap/get_parameter_types: rcl_interfaces/srv/GetParameterTypes
+    /leader/global_costmap/global_costmap/get_parameters: rcl_interfaces/srv/GetParameters
+    /leader/global_costmap/global_costmap/get_state: lifecycle_msgs/srv/GetState
+    /leader/global_costmap/global_costmap/get_transition_graph: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/global_costmap/global_costmap/list_parameters: rcl_interfaces/srv/ListParameters
+    /leader/global_costmap/global_costmap/set_parameters: rcl_interfaces/srv/SetParameters
+    /leader/global_costmap/global_costmap/set_parameters_atomically: rcl_interfaces/srv/SetParametersAtomically
+  Service Clients:
+
+  Action Servers:
+
+  Action Clients:
+
+### ros2 node info /leader/local_costmap/local_costmap
+/leader/local_costmap/local_costmap
+  Subscribers:
+    /clock: rosgraph_msgs/msg/Clock
+    /leader/local_costmap/footprint: geometry_msgs/msg/Polygon
+    /leader/scan: sensor_msgs/msg/LaserScan
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+  Publishers:
+    /leader/local_costmap/costmap: nav_msgs/msg/OccupancyGrid
+    /leader/local_costmap/costmap_raw: nav2_msgs/msg/Costmap
+    /leader/local_costmap/costmap_updates: map_msgs/msg/OccupancyGridUpdate
+    /leader/local_costmap/local_costmap/transition_event: lifecycle_msgs/msg/TransitionEvent
+    /leader/local_costmap/published_footprint: geometry_msgs/msg/PolygonStamped
+    /parameter_events: rcl_interfaces/msg/ParameterEvent
+    /rosout: rcl_interfaces/msg/Log
+  Service Servers:
+    /leader/local_costmap/clear_around_local_costmap: nav2_msgs/srv/ClearCostmapAroundRobot
+    /leader/local_costmap/clear_entirely_local_costmap: nav2_msgs/srv/ClearEntireCostmap
+    /leader/local_costmap/clear_except_local_costmap: nav2_msgs/srv/ClearCostmapExceptRegion
+    /leader/local_costmap/get_costmap: nav2_msgs/srv/GetCostmap
+    /leader/local_costmap/local_costmap/change_state: lifecycle_msgs/srv/ChangeState
+    /leader/local_costmap/local_costmap/describe_parameters: rcl_interfaces/srv/DescribeParameters
+    /leader/local_costmap/local_costmap/get_available_states: lifecycle_msgs/srv/GetAvailableStates
+    /leader/local_costmap/local_costmap/get_available_transitions: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/local_costmap/local_costmap/get_parameter_types: rcl_interfaces/srv/GetParameterTypes
+    /leader/local_costmap/local_costmap/get_parameters: rcl_interfaces/srv/GetParameters
+    /leader/local_costmap/local_costmap/get_state: lifecycle_msgs/srv/GetState
+    /leader/local_costmap/local_costmap/get_transition_graph: lifecycle_msgs/srv/GetAvailableTransitions
+    /leader/local_costmap/local_costmap/list_parameters: rcl_interfaces/srv/ListParameters
+    /leader/local_costmap/local_costmap/set_parameters: rcl_interfaces/srv/SetParameters
+    /leader/local_costmap/local_costmap/set_parameters_atomically: rcl_interfaces/srv/SetParametersAtomically
+  Service Clients:
+
+  Action Servers:
+
+  Action Clients:
+
+### ros2 topic info -v /eval/ground_truth
+Type: tf2_msgs/msg/TFMessage
+
+Publisher count: 1
+
+Node name: stage1_bridge
+Node namespace: /
+Topic type: tf2_msgs/msg/TFMessage
+Endpoint type: PUBLISHER
+GID: 01.0f.7f.01.d6.00.0c.6b.00.00.00.00.00.00.15.03.00.00.00.00.00.00.00.00
+QoS profile:
+  Reliability: RELIABLE
+  History (Depth): UNKNOWN
+  Durability: VOLATILE
+  Lifespan: Infinite
+  Deadline: Infinite
+  Liveliness: AUTOMATIC
+  Liveliness lease duration: Infinite
+
+Subscription count: 2
+
+Node name: stage1_recorder
+Node namespace: /
+Topic type: tf2_msgs/msg/TFMessage
+Endpoint type: SUBSCRIPTION
+GID: 01.0f.7f.01.b0.00.7a.23.00.00.00.00.00.00.14.04.00.00.00.00.00.00.00.00
+QoS profile:
+  Reliability: RELIABLE
+  History (Depth): UNKNOWN
+  Durability: VOLATILE
+  Lifespan: Infinite
+  Deadline: Infinite
+  Liveliness: AUTOMATIC
+  Liveliness lease duration: Infinite
+
+Node name: rosbag2_recorder
+Node namespace: /
+Topic type: tf2_msgs/msg/TFMessage
+Endpoint type: SUBSCRIPTION
+GID: 01.0f.7f.01.b1.00.ba.8e.00.00.00.00.00.00.17.04.00.00.00.00.00.00.00.00
+QoS profile:
+  Reliability: RELIABLE
+  History (Depth): UNKNOWN
+  Durability: VOLATILE
+  Lifespan: Infinite
+  Deadline: Infinite
+  Liveliness: AUTOMATIC
+  Liveliness lease duration: Infinite
+

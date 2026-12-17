@@ -1,0 +1,90 @@
+{
+ "created": "2026-12-17T08:24:12+00:00",
+ "comparability": "ROS 2 Humble packages were upgraded on 2026-12-16 01:45 (apt upgrade). NOT comparable with December results from before that upgrade.",
+ "factory": {
+  "file": "factory.sdf",
+  "sha256": "a4b4ddc91ed9cd6b084fb4f5e4b92c97b144afc25baa60b115c871ae18cb6edf",
+  "last_commit": ""
+ },
+ "robot_config": {
+  "robot": "leader (robots.yaml), namespaced, one instance",
+  "files_sha256": {
+   "langrobot_bringup/config/robots.yaml": "3a64038c6fc407dbde5fa891f68e32aa3d122e576083bb3eafe6f915033a5a5a",
+   "langrobot_bringup/config/leader_nav2_params.yaml": "21c55f64e20cc9326a39f79ab7c588bc1113a279731716b3c57a7a6dca106021",
+   "langrobot_bringup/config/leader_nav2_bt.xml": "55844ce9a2beda5846845041ca45a68cb8cff9417b0b76a17cb2baa235426294",
+   "langrobot_bringup/config/ultrasonic.yaml": "947cb44c69fc2b2a78d832ff941938fe9cbb26d94bab08b3fe107d4e72def7bb",
+   "ackermann_bringup/config/slam.yaml": "89285405d0c3a3754e102c9d9dd0ff823fe648f6c2c906870f93505b77dd8822",
+   "ackermann_bringup/config/controllers.yaml": "f0343820af18fff57380c8902c62d762a84abb45a13bbf251262d5fd935ccc6f",
+   "ackermann_description/urdf/robot.xacro": "f4530dd08bb5743e21e88196042972a48c1f7c266ce208ce8c9e5533b92f55ca",
+   "ackermann_description/urdf/base.xacro": "95b10ce247d340bdc7c6f4fbaec57038264a8ed97ff88014eb87fc5e2bfd3854",
+   "ackermann_description/urdf/sensors.xacro": "619a7a10561162567ebef30805efdce556867ebba578775620ba12edcd1745cd",
+   "ackermann_description/urdf/ultrasonic.xacro": "d93c12fcec8ea79f6c36c30908ccba9283872a0af4ce66e4faa75080e18216f2"
+  }
+ },
+ "start_pose_world": [
+  6.0,
+  8.0,
+  1.5707963
+ ],
+ "sensor_config": {
+  "lidar": {
+   "samples": "360",
+   "min_angle": "-3.14159",
+   "max_angle": "3.14159",
+   "min": "0.15",
+   "max": "12.0",
+   "stddev": "0.01"
+  },
+  "lidar_rate_hz": 10,
+  "ultrasonic": "3 front + 5 rear, config/ultrasonic.yaml"
+ },
+ "seed": {
+  "value": 1,
+  "note": "label only: start pose is fixed; Gazebo sensor noise and MPPI sampling take no seed, so runs are not bit-repeatable"
+ },
+ "time_limit_sim_s": 1200.0,
+ "git": {
+  "stage1": {
+   "path": "/root/ackermann_ws/src/ackermann_robot",
+   "branch": "",
+   "commit": "",
+   "uncommitted": []
+  },
+  "underlay_source": {
+   "path": "/root/ackermann_ws/src/ackermann_robot",
+   "branch": "",
+   "commit": "",
+   "uncommitted": []
+  },
+  "navigation2": {
+   "path": "/root/ackermann_ws/src/navigation2",
+   "branch": "humble",
+   "commit": "c8962f09db8a47b4d170240003fd035ec4610643",
+   "uncommitted": []
+  }
+ },
+ "ros_package_versions_apt": {
+  "rclcpp": "16.0.23-1jammy.20261110.085103",
+  "fastrtps": "2.6.12-1jammy.20261031.123121",
+  "rmw-fastrtps-cpp": "6.2.11-1jammy.20261105.211300",
+  "slam-toolbox": "2.6.10-1jammy.20261123.222934",
+  "gz-ros2-control": "0.7.21-1jammy.20261110.120209",
+  "controller-manager": "2.54.4-1jammy.20261110.114722",
+  "ackermann-steering-controller": "2.54.1-1jammy.20261110.121100",
+  "ros-gz-sim": "0.244.27-1jammy.20261110.095230",
+  "ros-gz-bridge": "0.244.27-1jammy.20261110.110817",
+  "tf2-ros": "0.25.24-1jammy.20261110.101213",
+  "rosbag2": "0.15.17-1jammy.20261110.133901"
+ },
+ "package_prefixes": {
+  "nav2_controller": "/root/ackermann_ws/install/nav2_controller",
+  "nav2_planner": "/root/ackermann_ws/install/nav2_planner",
+  "nav2_mppi_controller": "/root/ackermann_ws/install/nav2_mppi_controller",
+  "nav2_smac_planner": "/root/ackermann_ws/install/nav2_smac_planner",
+  "slam_toolbox": "/opt/ros/humble"
+ },
+ "host": {
+  "kernel": "6.18.44-fc-v2771",
+  "cpus": 4
+ }
+}

@@ -1,0 +1,6 @@
+name: stage1_run1
+date: 2026-12-17T08:24:13+00:00
+launch: langrobot_stage1 stage1.launch.py mapping:=true world:=/root/ackermann_ws/src/ackermann_robot/langrobot_bringup/worlds/factory.sdf time_limit:=1200 out_dir:=/root/ackermann_ws/validation_logs/20261217/stage1_run1/mapping
+probe: bash /root/ackermann_ws/src/ackermann_robot/langrobot_stage1/scripts/probe.sh /root/ackermann_ws/validation_logs/20261217/stage1_run1 7200
+ROS_DOMAIN_ID=42 RMW=rmw_fastrtps_cpp ROS_LOCALHOST_ONLY=1 (private net namespace)
+probe exit 0
