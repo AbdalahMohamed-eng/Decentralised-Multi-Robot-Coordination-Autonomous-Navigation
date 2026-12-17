@@ -1,0 +1,112 @@
+{
+ "schema": "semantic_factory_manifest/1",
+ "branch": "feat/semantic-factory",
+ "status": "harness only: NO RUN OF THE STUDY, NO RESULTS. No ROS 2, Gazebo or GPU in the authoring container.",
+ "metrics_spec_version": "metrics-spec/1.0",
+ "frozen_sha256": {
+  "METRICS.md": "e4175ef23febc071ab609a0814ac412b244aa395f7c56e27c3875f414d349731",
+  "semantic_eval/spec.py": "adb58762e2dbddd2b7179372de4a36b991d7efc4de41bb405a78035a9a35b599"
+ },
+ "world": {
+  "generator": "tools/gen_factory_world.py",
+  "seed": 20261217,
+  "sdf": "worlds/factory.sdf",
+  "sdf_sha256": "6ecfc5af2861122877e21b6a4eb989235455f8b3b59b86abad84998f35b7f3c2",
+  "n_objects": 127,
+  "loaded_in_gazebo": false
+ },
+ "environment_of_checks": {
+  "python": "3.13.18",
+  "numpy": "2.5.3",
+  "ros2": null,
+  "gazebo": null,
+  "gpu": null,
+  "torch_installed": false,
+  "depth_model_installed": false,
+  "detector_run": false
+ },
+ "checks_executed_in_authoring_container": [
+  {
+   "what": "python3 tools/gen_factory_world.py",
+   "result": "127 objects; all 13 key points connected to clearance radius 0.70 m (0.1 m grid); no pairwise overlap"
+  },
+  {
+   "what": "python3 tools/derive_inventory.py",
+   "result": "127 objects, 8/8 classes present; class set, unique ids, single collision box, zone containment, no overlap all asserted"
+  },
+  {
+   "what": "python3 -m pytest -q tests",
+   "result": "27 passed (synthetic input only: geometry, AP by hand, perfect map, failure modes, scale vs bearing, latency, not-computed paths, world->inventory chain)"
+  },
+  {
+   "what": "CLI smoke: semantic_eval.evaluate on a synthetic 2-robot map written to the scratchpad (not committed)",
+   "result": "ran; latency_and_rate reported not_computed because the synthetic map had no frame_log"
+  }
+ ],
+ "not_executed": [
+  "gz sdf -k worlds/factory.sdf",
+  "any Gazebo load",
+  "any robot, camera, depth sensor, detector, monocular depth model",
+  "any exploration run",
+  "any semantic map from a real run"
+ ],
+ "retries": [
+  {
+   "n": 1,
+   "step": "tools/gen_factory_world.py first run",
+   "failure": "AssertionError: workbench wall1 outside the 0.2 m floor margin (east-wall benches at x=47.5, extent to 47.9)",
+   "action": "moved the five east-wall benches to x=47.4",
+   "outcome": "rerun passed"
+  },
+  {
+   "n": 2,
+   "step": "free-space connectivity in the generator",
+   "failure": "connected only up to clearance radius 0.35 m (below the 0.45 m design target)",
+   "cause_found": "manual pallet asm2 stood in front of the east personnel door (diagnosed with a scratch script)",
+   "action": "moved asm2 to (43.5, 21.0)",
+   "outcome": "rerun: connected up to 0.70 m"
+  },
+  {
+   "n": 3,
+   "step": "pytest, first run of the DepthScale tests",
+   "failure": "2 failed: detections were assigned to the nearest ground-truth object by 3D distance, so a wrong range scale re-assigned them to other same-class objects and contaminated scale/association",
+   "action": "design change before any study run: assignment M3 by viewing ray; added optional depth_est_m/depth_ref_m primary scale metric; tests rewritten to match; METRICS.md written after the change",
+   "outcome": "26 passed, 1 failed"
+  },
+  {
+   "n": 4,
+   "step": "pytest second run",
+   "failure": "1 failed: test still used the renamed key scale_median_ratio",
+   "action": "updated the test key",
+   "outcome": "27 passed"
+  }
+ ],
+ "corrections_to_own_documents": [
+  "WORLD.md first draft said wheelbase unknown; the repo's static audit lists 0.235 m / R~0.60 m: text corrected, still marked unverified",
+  "WORLD.md first draft had cross-aisle 3.9 m, main-walkway 7.5 m and 17 wall segments; corrected to 4.0 m, 5.5 m zone width and 16 after checking the geometry",
+  "metrics.py: a malformed gt_box expression was fixed before the first test run"
+ ],
+ "network_or_tool_retries": [],
+ "files": {
+  ".gitignore": "c30f9bc45238a2e6624722bb4ef666e23f8823fcc9f3bc4fc5277723185fa701",
+  "INTERFACE.md": "f02e790c55a731d8268e62918b29315885a6975c7d3844fa650dff837d6137d7",
+  "METRICS.md": "e4175ef23febc071ab609a0814ac412b244aa395f7c56e27c3875f414d349731",
+  "README.md": "34e2b57aa66360d9a088a25fe3a7fe6b18694105f238ad61fe6c372f6954207a",
+  "REPORT.md": "804e9b573309d88031b7f4f4851f49b981afa99b2e34f03557b24b782037c2d5",
+  "WORLD.md": "a0e14c134cde0f214645aa40368e7b9e3098245751dec0434f9ced814923d2de",
+  "semantic_eval/__init__.py": "ece7dbf5a63cf8f9a9bf74503f3b4a16817f316c0ac67b858feb347147e2a735",
+  "semantic_eval/evaluate.py": "744ce2ead7fb2ee681b553985dedef9b979e2c3d6d0a3afab555da2125b3167d",
+  "semantic_eval/geometry.py": "610a5f4a51968e368cf47601ab07c1310bd752bbfb876f8b6cf71b5c6c03fbad",
+  "semantic_eval/loaders.py": "6211130f9f73ec80d55d9d71db3a9c28619317d6464c6361f4a47cc970b28351",
+  "semantic_eval/metrics.py": "680fe742888e56d686ddd24dc2fdc49387be63e201ab3fcc7cb1211cfac33b61",
+  "semantic_eval/spec.py": "adb58762e2dbddd2b7179372de4a36b991d7efc4de41bb405a78035a9a35b599",
+  "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "tests/synthetic.py": "7daedb923d4aa56ce437494cfe4ff4480840acf0c994a318800ef5b285e1d63f",
+  "tests/test_evaluator.py": "d95f964b45f7ddef33a9832beea95d436d13cd58533ebfac58dc2183edc0b293",
+  "tests/test_world.py": "6128f9ed1e0672756f4cb505c847f7a180296ed6922df01a41d0ba48d65df9b9",
+  "tools/derive_inventory.py": "c138e7ae6dc8c5217f2c6634b63398041fd9a4823db6d97b0e53a1fe5f544b01",
+  "tools/gen_factory_world.py": "6ce94c221b625662b7549db1c18e5b2614843a05a273545e83550069ac07dfa7",
+  "worlds/factory.sdf": "6ecfc5af2861122877e21b6a4eb989235455f8b3b59b86abad84998f35b7f3c2",
+  "worlds/factory_inventory.json": "c891bed9b23d7810f7bc1e65560cf27f1e8b7c9b41a6d92af6334b10b9d31699"
+ }
+}
