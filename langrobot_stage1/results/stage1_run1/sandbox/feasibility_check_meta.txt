@@ -1,0 +1,6 @@
+name: feas1
+date: 2026-12-17T08:19:39+00:00
+launch: langrobot_stage1 stage1.launch.py mapping:=true world:=/root/ackermann_ws/src/ackermann_robot/langrobot_bringup/worlds/factory.sdf time_limit:=40 out_dir:=/root/feas_logs/feas1/mapping
+probe: sleep 45; timeout 20 ros2 topic echo --once /clock | head -3; timeout 20 ros2 topic hz /leader/scan --window 20 2>&1 | head -3; timeout 20 ros2 topic echo --once /map --field info | head -8
+ROS_DOMAIN_ID=42 RMW=rmw_fastrtps_cpp ROS_LOCALHOST_ONLY=1 (private net namespace)
+probe exit 0

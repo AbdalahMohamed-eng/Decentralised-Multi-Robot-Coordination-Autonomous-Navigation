@@ -1,0 +1,3 @@
+source /root/env.sh; export DEBIAN_FRONTEND=noninteractive
+apt-get install -y --no-install-recommends ros-humble-robot-localization ros-humble-rplidar-ros ros-humble-joint-state-publisher ros-humble-ros2controlcli ros-humble-imu-sensor-broadcaster ros-humble-joint-state-broadcaster ros-humble-ros2-controllers-test-nodes ros-humble-teleop-twist-keyboard ros-humble-rviz2 ros-humble-ros-gz-interfaces ros-humble-nav2-common ros-humble-nav2-map-server ros-humble-ackermann-steering-controller ros-humble-sensor-msgs-py libserial-dev 2>&1 | tail -4
+ls /opt/ros/humble/share | grep -E "ackermann_steering|imu_sensor"

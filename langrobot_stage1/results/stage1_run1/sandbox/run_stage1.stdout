@@ -1,0 +1,36 @@
+{
+ "stop_condition": "STUCK",
+ "total_time_sim_s": 241.5,
+ "coverage_pct": 52.66,
+ "unknown_pct": 53.57,
+ "free_iou": 0.5211,
+ "occupied_iou": 0.1282,
+ "wall_precision_10cm": 0.9941,
+ "wall_recall_10cm": 0.3379,
+ "mapped_free_m2": 274.99,
+ "true_reachable_free_m2": 527.16,
+ "path_length_m": 38.52,
+ "mean_linear_velocity_mps": 0.159,
+ "mean_velocity_while_moving_mps": 0.297,
+ "frontier_goals_attempted": 25,
+ "goal_results": {
+  "SUCCEEDED": 17,
+  "REJECTED": 8
+ },
+ "collisions": 0,
+ "near_collisions": 0,
+ "min_gap_m": 0.371,
+ "safety_supervisor_status_changes": 7,
+ "safety_supervisor_status_counts": {
+  "0": 3,
+  "1": 3,
+  "4": 1
+ },
+ "position_error_rmse_m": 0.03,
+ "first_true_pose": [
+  6.0,
+  8.0,
+  1.571
+ ]
+}
+rc=0
