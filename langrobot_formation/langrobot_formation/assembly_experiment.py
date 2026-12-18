@@ -245,6 +245,92 @@ def nav_record(drivable, refused_message=None, result=None):
     return {'outcome': NAV_SUCCEEDED if result == 'SUCCEEDED' else NAV_FAILED, 'nav_result': result}
 
 
+# ---------------------------------------------------------------- screenshot framing
+COLUMN_TAIL_X = -4.8  # swarm_warehouse.yaml: the column at the rendezvous (0, 0) runs back to x = -4.8
+
+
+def view_centre(xy_points):
+    """World-frame centre of one fixed view per layout: bounding box of the scattered starts and of the
+    assembled column (rendezvous and its tail). Used for RViz and for the Gazebo camera, start and end."""
+    pts = list(xy_points) + [(0.0, 0.0), (COLUMN_TAIL_X, 0.0)]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return ((min(xs) + max(xs)) / 2.0, (min(ys) + max(ys)) / 2.0)
+
+
+# ---------------------------------------------------------------- navigation session + limits
+# Navigation session type (column and two_teams only). Goal: world frame, yaw in degrees. Chosen from the
+# warehouse prior map: 6.0 m from the assembly anchor (0, 0), straight ahead, clearance >= 0.70 m along the
+# whole corridor x -4.8 .. 6.0 (the tugbot box limits it) and 0.96 m at the goal; column_clearance is 0.5.
+NAV_GOAL = ('N-01', (6.0, 0.0, 0.0))
+NAV_XY_TOLERANCE_M = 0.25  # leader_nav2_params.yaml general_goal_checker xy_goal_tolerance
+NAV_MIN_TRAVEL_M = 5.0  # leader ground-truth path length that must be driven
+NAV_SUCCESS = 'NAV_SUCCESS'
+NAV_FAIL_GOAL_ERROR = 'NAV_FAIL_GOAL_ERROR'
+NAV_FAIL_TRAVEL = 'NAV_FAIL_TRAVEL'
+NAV_INVALID_FOREIGN_GOAL = 'NAV_INVALID_FOREIGN_GOAL'
+TIMEOUT = 'TIMEOUT'
+# wall-clock limits [s] (a slow GUI run is ~0.1 x real time: sim-second limits are not limits)
+SESSION_WALL_LIMIT_S = 2700.0  # 45 min from the probe start
+STEP_WALL_LIMIT_S = {'terminal_phase': 180.0, 'evidence': 180.0, 'hold_still': 60.0, 'nav': 900.0}
+
+
+class Deadline:
+    """Wall-clock limit for one step, bounded by the session limit. ``clock`` is injectable for tests."""
+
+    def __init__(self, step_limit_s, session_end, clock=None):
+        import time as _t
+
+        self.clock = clock or _t.time
+        self.end = min(self.clock() + step_limit_s, session_end)
+        self.session_end = session_end
+
+    def expired(self):
+        return self.clock() >= self.end
+
+    def reason(self, step):
+        which = 'session limit' if self.end >= self.session_end else 'step limit'
+        return f'{TIMEOUT}: {step} ({which})'
+
+
+def judge_nav(goal_xy, leader_end_xy, travelled_m, foreign_goal=False, timed_out=False):
+    """Navigation outcome from ground truth only (the mission / Nav2 status is logged, never used).
+    Success = leader within NAV_XY_TOLERANCE_M of the goal AND travelled >= NAV_MIN_TRAVEL_M."""
+    err = math.hypot(leader_end_xy[0] - goal_xy[0], leader_end_xy[1] - goal_xy[1])
+    if foreign_goal:
+        out = NAV_INVALID_FOREIGN_GOAL
+    elif timed_out:
+        out = TIMEOUT
+    elif err >= NAV_XY_TOLERANCE_M:
+        out = NAV_FAIL_GOAL_ERROR
+    elif travelled_m < NAV_MIN_TRAVEL_M:
+        out = NAV_FAIL_TRAVEL
+    else:
+        out = NAV_SUCCESS
+    return {
+        'outcome': out,
+        'goal_error_gt_m': round(err, 3),
+        'travelled_gt_m': round(travelled_m, 3),
+        'xy_tolerance_m': NAV_XY_TOLERANCE_M,
+        'min_travel_m': NAV_MIN_TRAVEL_M,
+    }
+
+
+def foreign_goal_ids(status_goal_ids, own_goal_ids):
+    """Goal ids seen on the action status topic that the probe did not send (e.g. an RViz 2D Goal Pose)."""
+    return sorted(set(status_goal_ids) - set(own_goal_ids))
+
+
+def realtime_factor(samples):
+    """samples: [(sim_s, wall_s), ...] in time order. Overall factor and the factor of each interval."""
+    if len(samples) < 2:
+        return {'rtf_overall': None, 'rtf_intervals': []}
+    iv = []
+    for (s0, w0), (s1, w1) in zip(samples, samples[1:], strict=False):
+        iv.append(round((s1 - s0) / (w1 - w0), 3) if w1 > w0 else None)
+    (s0, w0), (s1, w1) = samples[0], samples[-1]
+    return {'rtf_overall': round((s1 - s0) / (w1 - w0), 3) if w1 > w0 else None, 'rtf_intervals': iv}
+
+
 # ---------------------------------------------------------------- analysis
 def _ms(vals):
     vals = [v for v in vals if v is not None]

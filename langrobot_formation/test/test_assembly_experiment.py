@@ -118,3 +118,53 @@ def test_summarise_keeps_failed_and_infeasible_out_of_the_mean_and_ranks_per_lay
 
 def test_labels_are_distinct():
     assert ae.PLANNED != ae.EXECUTED and 'PLANNED' in ae.PLANNED
+
+
+def test_nav_goal_is_six_metres_from_the_anchor_and_tolerance_is_the_nav2_value():
+    gx, gy, _ = ae.NAV_GOAL[1]
+    assert (gx**2 + gy**2) ** 0.5 >= ae.NAV_MIN_TRAVEL_M
+    assert ae.NAV_XY_TOLERANCE_M == 0.25
+
+
+def test_judge_nav_needs_goal_error_below_tolerance_and_five_metres_travelled():
+    g = (6.0, 0.0)
+    assert ae.judge_nav(g, (5.9, 0.1), 6.1)['outcome'] == ae.NAV_SUCCESS
+    assert ae.judge_nav(g, (5.5, 0.0), 6.1)['outcome'] == ae.NAV_FAIL_GOAL_ERROR
+    # the pilot G case: the leader was already at the goal (travelled 0): the old status said SUCCEEDED
+    assert ae.judge_nav(g, (6.0, 0.0), 0.2)['outcome'] == ae.NAV_FAIL_TRAVEL
+    # the pilot G case 2: a foreign goal drove the leader somewhere else
+    assert ae.judge_nav(g, (-1.5, -3.0), 6.0, foreign_goal=True)['outcome'] == ae.NAV_INVALID_FOREIGN_GOAL
+    assert ae.judge_nav(g, (-1.5, -3.0), 6.0)['outcome'] == ae.NAV_FAIL_GOAL_ERROR
+    assert ae.judge_nav(g, (3.0, 0.0), 3.0, timed_out=True)['outcome'] == ae.TIMEOUT
+
+
+def test_foreign_goal_ids_are_the_ids_the_probe_did_not_send():
+    assert ae.foreign_goal_ids({b'a', b'b', b'c'}, {b'b'}) == [b'a', b'c']
+    assert ae.foreign_goal_ids({b'b'}, {b'b'}) == []
+
+
+def test_realtime_factor_overall_and_per_interval():
+    r = ae.realtime_factor([(0.0, 0.0), (10.0, 100.0), (30.0, 200.0)])
+    assert r['rtf_overall'] == 0.15
+    assert r['rtf_intervals'] == [0.1, 0.2]
+    assert ae.realtime_factor([(1.0, 1.0)])['rtf_overall'] is None
+
+
+def test_deadline_step_limit_is_capped_by_the_session_limit():
+    now = [100.0]
+    d = ae.Deadline(50.0, 130.0, clock=lambda: now[0])
+    assert not d.expired()
+    now[0] = 129.0
+    assert not d.expired()
+    now[0] = 130.0
+    assert d.expired() and 'session limit' in d.reason('nav')
+    d2 = ae.Deadline(10.0, 1000.0, clock=lambda: 0.0)
+    assert d2.end == 10.0 and 'step limit' in d2.reason('nav')
+
+
+def test_view_centre_is_the_bounding_box_middle_including_the_assembled_column():
+    cx, cy = ae.view_centre([(10.0, 6.0), (-6.0, -4.0)])
+    assert (cx, cy) == (2.0, 1.0)
+    # a layout entirely east of the column still includes the column tail and the rendezvous
+    cx, cy = ae.view_centre([(8.0, 2.0), (9.0, 3.0)])
+    assert cx == (ae.COLUMN_TAIL_X + 9.0) / 2.0 and cy == 1.5
