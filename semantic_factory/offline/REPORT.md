@@ -270,7 +270,7 @@ Units: position σ in m (isotropic 3D), bearing σ in degrees (applied to azimut
 See `ros2/README.md` (node → module → missing INTERFACE.md items). In short: `association_node` needs nothing from INTERFACE.md;
 `map_recorder_node` needs the stop condition (2) and robot ids (1); `detector_node` needs the camera intrinsics/mount/TF and the simulated depth
 sensor (5), rates (3), robot ids (1), a detector plugin and a depth plugin (no model chosen). Footprint (4) is needed by nothing here.
-Known gaps: the detector's dropped-frame log needs a multithreaded executor; association re-runs on the whole buffer each period.
+Known gap: the detector's dropped-frame log needs a multithreaded executor.
 Verified only by static tests (`tests/test_ros_package.py`), never built.
 
 ## 6. The single most important thing left

@@ -1,4 +1,5 @@
 """Association rule, one clause per test. Hand-built detection records; synthetic; no ground truth involved."""
+import os
 import math
 import random
 import unittest
@@ -87,3 +88,31 @@ class Rule(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IncrementalEquivalence(unittest.TestCase):
+    def _dets(self, seed, **kw):
+        from synthgen.generator import SynthConfig, generate, load_inventory_raw
+        from semantic_eval.loaders import load_inventory
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "worlds", "factory_inventory.json")
+        run = generate(load_inventory_raw(path), SynthConfig(n_robots=7, seed=seed, **kw))
+        return [{k: v for k, v in d.items() if k != "depth_ref_m"} for d in run.detections]
+
+    def test_streaming_by_whole_batches_equals_batch_associate(self):
+        import itertools
+        from semantic_pipeline.association import IncrementalAssociator, associate
+        dets = self._dets(5, pos_sigma_m=0.2, bearing_sigma_deg=1.0, miss_rate=0.1, fp_per_frame=0.5, confusion_rate=0.05)
+        dets.sort(key=lambda d: (d["t_s"], str(d["robot"]), d["frame_id"], d["detection_id"]))
+        groups = [list(g) for _, g in itertools.groupby(dets, key=lambda d: (d["t_s"], str(d["robot"]), d["frame_id"]))]
+        inc = IncrementalAssociator()
+        for i in range(0, len(groups), 3):
+            inc.add([d for g in groups[i:i + 3] for d in g])
+        self.assertEqual(inc.records(), associate(dets))
+
+    def test_an_older_batch_after_a_newer_one_is_refused(self):
+        from semantic_pipeline.association import IncrementalAssociator
+        dets = self._dets(6)
+        dets.sort(key=lambda d: d["t_s"])
+        inc = IncrementalAssociator().add(dets[-5:])
+        with self.assertRaises(ValueError):
+            inc.add(dets[:5])

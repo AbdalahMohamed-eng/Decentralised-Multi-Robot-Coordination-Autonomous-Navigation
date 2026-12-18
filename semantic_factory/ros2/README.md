@@ -29,7 +29,7 @@ INTERFACE.md items: **1** start poses / robot ids, **2** stop condition, **3** e
 
 | Node | Wraps | Still needs |
 |---|---|---|
-| `association_node` | `semantic_pipeline.association.associate`, `AssocParams` | Nothing from INTERFACE.md. Open: re-associates the whole buffer each period (batch API); an incremental API would change behaviour and require re-running the sensitivity study. |
+| `association_node` | `semantic_pipeline.association.associate`, `AssocParams` | Nothing from INTERFACE.md. Now incremental (`IncrementalAssociator`), identical to the batch result when fed in time order; holds detections `reorder_window_s` (uncalibrated) to restore order across robots and drops stragglers with a warning. |
 | `map_recorder_node` | `semantic_pipeline.semantic_map.build_map` | **2** (stop condition: who publishes `/semantic/stop` and when); **1** (robot ids → `run`). It writes `simulation_only: true`; the single R4 hardware run must override it. |
 | `detector_node` | `semantic_pipeline.backproject` (`backproject`, `oriented_box_from_points`) | **5** (intrinsics via `CameraInfo`, mounting via TF, frame-id mismatch `camera_link_optical` vs `camera_optical_frame` fixed, simulated depth sensor and its range convention); **3** (rate, compute budget; drops need a multithreaded executor, see the module docstring); **1** (robot ids); a detector plugin and a depth plugin — **no model is chosen here**. |
 

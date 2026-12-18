@@ -120,42 +120,57 @@ def _shape_ok(P, yaw_a, dims_a, yaw_b, dims_b):
     return True
 
 
-def associate(detections, params=AssocParams()):
-    """detections: iterable of detection dicts. Returns a list of record dicts (semantic_map/1 `records`)."""
-    P = params
-    dets = list(detections)
-    for d in dets:
-        _check(d)
-    dets.sort(key=lambda d: (d["t_s"], str(d["robot"]), d["frame_id"], d["detection_id"]))
-    recs, grid, nxt = {}, {}, [0]
+class IncrementalAssociator:
+    """The association rule as a stream. `add()` takes detections (any number, at least one whole (t_s, robot, frame_id) batch at a
+    time) and `records()` returns the current records. Feeding the detections of a run in time order gives EXACTLY the records
+    `associate()` gives for the whole list (tests/test_association.py); `associate()` is implemented on top of this class.
+    A batch older than one already processed raises ValueError (the rule is order dependent; reorder upstream)."""
 
-    def cell_of(r):
+    def __init__(self, params=AssocParams()):
+        self.P = params
+        self.recs, self.grid, self.nxt, self.last_key = {}, {}, 0, None
+
+    def _cell_of(self, r):
         x, y, _ = r.pos
         return (int(math.floor(x / CELL_M)), int(math.floor(y / CELL_M)))
 
-    def reindex(r):
-        c = cell_of(r)
+    def _reindex(self, r):
+        c = self._cell_of(r)
         if c != r.cell:
             if r.cell is not None:
-                grid[(r.cls, r.cell)].discard(r.idx)
-            grid.setdefault((r.cls, c), set()).add(r.idx)
+                self.grid[(r.cls, r.cell)].discard(r.idx)
+            self.grid.setdefault((r.cls, c), set()).add(r.idx)
             r.cell = c
 
-    def neighbours(cls, x, y):
+    def _neighbours(self, cls, x, y):
         cx, cy = int(math.floor(x / CELL_M)), int(math.floor(y / CELL_M))
         for i in (-1, 0, 1):
             for j in (-1, 0, 1):
-                for k in grid.get((cls, (cx + i, cy + j)), ()):
-                    yield recs[k]
+                for k in self.grid.get((cls, (cx + i, cy + j)), ()):
+                    yield self.recs[k]
 
-    i = 0
-    while i < len(dets):
-        j = i
-        key = (dets[i]["t_s"], dets[i]["robot"], dets[i]["frame_id"])
-        while j < len(dets) and (dets[j]["t_s"], dets[j]["robot"], dets[j]["frame_id"]) == key:
-            j += 1
-        batch = dets[i:j]
-        i = j
+    def add(self, detections):
+        dets = list(detections)
+        for d in dets:
+            _check(d)
+        dets.sort(key=lambda d: (d["t_s"], str(d["robot"]), d["frame_id"], d["detection_id"]))
+        i = 0
+        while i < len(dets):
+            j = i
+            key = (dets[i]["t_s"], dets[i]["robot"], dets[i]["frame_id"])
+            while j < len(dets) and (dets[j]["t_s"], dets[j]["robot"], dets[j]["frame_id"]) == key:
+                j += 1
+            sk = (key[0], str(key[1]), key[2])
+            if self.last_key is not None and sk < self.last_key:
+                raise ValueError(f"batch {key} is older than an already processed batch; feed detections in time order")
+            self.last_key = sk
+            self._batch(dets[i:j])
+            i = j
+        return self
+
+    def _batch(self, batch):
+        P, recs, grid = self.P, self.recs, self.grid
+        neighbours, reindex = self._neighbours, self._reindex
         cands = []
         for bi, d in enumerate(batch):
             rng = math.dist(d["position"], d["camera_position"])
@@ -180,7 +195,7 @@ def associate(detections, params=AssocParams()):
         for bi, d in enumerate(batch):
             if bi in used_d:
                 continue
-            r = _Rec(nxt[0], d["class"]); nxt[0] += 1
+            r = _Rec(self.nxt, d["class"]); self.nxt += 1
             r.add(d)
             recs[r.idx] = r
             touched.add(r.idx)
@@ -203,14 +218,21 @@ def associate(detections, params=AssocParams()):
                         del recs[gone.idx]
                         reindex(keep)
                         r = keep
-    out = []
-    for n, r in enumerate(sorted(recs.values(), key=lambda q: q.idx)):
-        out.append({
-            "record_id": f"rec_{n:05d}", "class": r.cls, "position": [float(v) for v in r.pos], "yaw_rad": float(r.yaw),
-            "dimensions": [float(v) for v in r.dims], "confidence": float(min(1.0 - r.q, P.conf_cap)),
-            "observed_by": sorted(r.robots), "last_observed_s": float(r.last_t), "member_detections": list(r.members),
-        })
-    return out
+
+    def records(self):
+        out = []
+        for n, r in enumerate(sorted(self.recs.values(), key=lambda q: q.idx)):
+            out.append({
+                "record_id": f"rec_{n:05d}", "class": r.cls, "position": [float(v) for v in r.pos], "yaw_rad": float(r.yaw),
+                "dimensions": [float(v) for v in r.dims], "confidence": float(min(1.0 - r.q, self.P.conf_cap)),
+                "observed_by": sorted(r.robots), "last_observed_s": float(r.last_t), "member_detections": list(r.members),
+            })
+        return out
+
+
+def associate(detections, params=AssocParams()):
+    """detections: iterable of detection dicts. Returns a list of record dicts (semantic_map/1 `records`)."""
+    return IncrementalAssociator(params).add(detections).records()
 
 
 def identity_associate(detections):

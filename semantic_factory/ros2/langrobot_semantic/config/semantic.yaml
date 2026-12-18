@@ -11,7 +11,8 @@ association_node:
     size_ratio_max: 2.0
     merge_records: true
     conf_cap: 0.999
-    reassociate_period_s: 1.0
+    reassociate_period_s: 1.0   # publish period
+    reorder_window_s: 0.5       # NOT calibrated; hold time to restore time order across robots
     detections_topic: /semantic/detections
     records_topic: /semantic/records
 detector_node:
