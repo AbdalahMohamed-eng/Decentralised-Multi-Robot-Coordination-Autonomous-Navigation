@@ -108,3 +108,21 @@ control law only.
 * Goals that force the leader to loop back over its own 4.8 m column can be infeasible. Nav2 aborts and
   the robots stop.
 * Real hardware: not tested.
+
+## 8. Formation assembly from scattered start: PILOT (2026-12-18, seed 2, GAZEBO-EXECUTED)
+
+Command per row (fresh session, Gazebo GUI + RViz2 open on the developer's screen, worktree `assembly_dev`, overlay import verified in each `manifest.json`):
+`GUI=1 OVERLAY=~/ackermann_ws/assembly_dev/ws/install/setup.bash langrobot_bringup/scripts/validation/assembly_run.py --run-dir <run> --planned planned_recomputed.json --seed 2 --gui --master-seed pilot-1`
+Run folder: `~/ackermann_ws/validation_logs/20261218/formation_assembly/pilot_seed2_a/` (`order.json`, `state.jsonl`, `sessions/*/{manifest,result}.json`).
+`ros2 node list` and `ros2 topic hz /clock` (about 21-25 Hz) are stored in every `result.json` under `evidence_*`; screenshots in `sessions/*/screens/` for cross_a2 onward (diamond, double_column: none, see problems).
+
+| Formation | Result | Evidence |
+|---|---|---|
+| column, two_teams | ASSEMBLED, D-03 SUCCEEDED | `sessions/column_a1*`, `two_teams_a1*` |
+| diamond, cross, wedge | ASSEMBLED; direct nav NAV_REFUSED_STATIC; return-to-column + D-03 SUCCEEDED | `sessions/diamond_a1*`, `cross_a2*`, `wedge_a1*` |
+| v | ASSEMBLED; nav refused; return-to-column FROZEN (no path for follower_5) | `sessions/v_a1*` |
+| circle, double_column | ASSEMBLED; nav refused; return-to-column stuck in FORMATION_VERIFICATION | `sessions/circle_a1*`, `double_column_a1*` |
+| row | INFEASIBLE (offline, no session) | `planned_recomputed.json` |
+| cross first try | FAILED start-up (sim stalled, re-run once) | `sessions/cross_a1*` |
+
+Not verified: RViz slot markers are visible live and in cross_a2 onward screenshots only as small overlays (window cropped); I looked at one screenshot (cross_a2 assembled). Full run NOT RUN.

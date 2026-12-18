@@ -47,5 +47,5 @@ Full run estimate: 5 layouts x about 8 sessions = 40 sessions, about 11 h (not t
 
 ## 6. Known problems
 Start-up failure (cross, first try: sim stalled at 6.5 s sim time, no leader odom; re-run succeeded). `2c9875e` still has the OLD stand-still
-check (fixed only in an uncommitted tree); it stalled the return-to-column verification of circle and double_column and affects
+check (fixed only in an uncommitted tree); circle and double_column sat in `FORMATION_VERIFICATION` 'waiting for all robots to stand still' until the probe gave up (cause consistent with that old check, not isolated); it also may affect
 column/two_teams timing. Seed 1 differs in feasibility (wedge, circle).
