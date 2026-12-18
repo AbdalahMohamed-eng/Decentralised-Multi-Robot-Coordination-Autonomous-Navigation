@@ -39,6 +39,9 @@ assembly:
   creep_max_position_error: 0.45        # [m]
   creep_max_yaw_error: 0.8              # [rad]
   teammate_radius: 0.42                 # parked teammates inflate the planning map by this
+  planning:                             # planner input: average of pose readings while the robots stand still
+    pose_samples: 10                    # readings per robot
+    pose_window_s: 1.0                  # [s] time they are spread over
   # SIMULTANEOUS assembly (assembly_mode:=simultaneous, default): all robots planned together,
   # space-time reservation, common schedule clock (langrobot_formation/multi_robot_assembly.py).
   simultaneous:

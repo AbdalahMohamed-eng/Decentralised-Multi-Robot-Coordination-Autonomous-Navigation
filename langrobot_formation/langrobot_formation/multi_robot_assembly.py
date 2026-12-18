@@ -222,6 +222,16 @@ class Schedule:
         return best
 
 
+def schedule_record(sched):
+    """Plain-data summary of a schedule for result files: who goes where, in which order, starting when."""
+    return {'reservation_order': [int(r) for r in sched.order],
+            'assignment': {int(r): int(k) for r, k in sched.assignment.items()},
+            'start_delay_s': {int(r): round(float(sched.delay[r]), 1) for r in sched.order},
+            'drive_time_s': {int(r): round(float(sched.timed[r].duration), 1) for r in sched.order},
+            'makespan_s': round(float(sched.makespan), 1),
+            'min_disc_distance_m': round(float(sched.min_separation), 3)}
+
+
 def _timeline(own, start_disc, k, n):
     """Disc array over n steps: waiting at the start for k steps, then the path, then parked."""
     m = len(own)

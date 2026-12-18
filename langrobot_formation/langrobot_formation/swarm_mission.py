@@ -66,9 +66,10 @@ from langrobot_formation.leader_state_publisher import yaw_from_quat
 from langrobot_formation.mission_logic import COMPLETED, GOAL, RECOVER, ExplorationSupervisor
 from langrobot_formation.reverse_recovery import DONE, RUNNING, RecoveryParams, ReverseController, plan_reverse
 from langrobot_formation.trajectory import Trajectory
+from langrobot_formation.planning.robust_input import PoseWindow, average_pose
 from langrobot_formation.prior_map import column_slots, load_prior_map, reachable_mask
 from langrobot_formation.multi_robot_assembly import (MultiParams, ScheduledTracker, _discs, _min_disc_distance,
-                                                     clock_rate, plan_assembly)
+                                                     clock_rate, plan_assembly, schedule_record)
 from langrobot_formation.robot_registry import load_registry
 from langrobot_formation.formation_geometry import REGISTRY as FORMATIONS, FormationError, build as build_formation
 from langrobot_formation.prior_map import validate_rendezvous
@@ -204,6 +205,8 @@ class SwarmMission(Node):
         self.ft_result = None          # background planning result
         self.ft_gen = 0
         self.pose_hist = {}            # robot -> [(t, x, y)] pose estimates of the last 3 s (noisy: coarse check only)
+        plan_cfg = a.get('planning', {}) or {}      # robust planner input: see planning/robust_input.py
+        self.pose_window = PoseWindow(int(plan_cfg.get('pose_samples', 10)), float(plan_cfg.get('pose_window_s', 1.0)))
         self.fv_samples = []           # [(t, [(x, y) per robot])] window of the stand-still check (_column_still)
         self.last_cmd_t = {}           # robot -> time of the last NON-zero FINAL command (supervisor output)
         if self.safety_enabled:        # read-only: the supervisors' output to the Ackermann controllers
@@ -1559,6 +1562,7 @@ class SwarmMission(Node):
                 if not h or now - h[-1][0] >= 0.1:
                     h.append((now, e[0], e[1]))
                     del h[:max(0, len(h) - 31)]
+                self.pose_window.add(r, now, self.world_pose(r))
 
     def _on_final_cmd(self, r, m):
         if abs(m.twist.linear.x) > 0.005:
@@ -1626,6 +1630,17 @@ class SwarmMission(Node):
             return 'safety stop active: ' + ', '.join(self.who(r) for r in blocked)
         return ''
 
+    def _planner_starts(self):
+        """({robot id: start pose}, record). While every robot stands still the pose is the average of the last
+        second of readings; a moving robot (preview only) is taken at its newest pose."""
+        now, moving = self.now(), bool(self._not_still())
+        starts, count = {}, {}
+        for r in self.robots:
+            got = [] if moving else self.pose_window.samples(r, now)
+            starts[self.rid(r)] = average_pose(got) if got else self.world_pose(r)
+            count[self.rid(r)] = len(got) or 1
+        return starts, {'poses_world': {i: [round(v, 4) for v in p] for i, p in starts.items()}, 'readings': count}
+
     def _on_configure(self, req, res):
         """/langrobot/mission/configure_formation: plan (PREVIEW, nothing moves) or plan + execute (EXECUTE).
         Planning runs in a background thread; results and progress go to /langrobot/formation_plan."""
@@ -1634,7 +1649,7 @@ class SwarmMission(Node):
         action = 'EXECUTE' if execute else 'PREVIEW'
         try:
             name, params, ahead = to_spec(req)
-            shape = fcat.build(name, params)
+            shape = fcat.build(name, params, robot_count=len(self.robots))
         except fcat.FormationError as ex:
             res.accepted, res.level, res.reason = False, fcat.GEOMETRY_INVALID, str(ex)
             self._fplan_msg(rid, str(req.formation), action, 'REJECTED', fcat.GEOMETRY_INVALID, str(ex))
@@ -1651,11 +1666,11 @@ class SwarmMission(Node):
         else:
             leader_pose = self.world_pose(self.leader_ns)
             steps = (ahead,) if ahead is not None else ffeas.AHEAD_STEPS
-        starts = {self.rid(r): self.world_pose(r) for r in self.robots}
+        starts, inputs = self._planner_starts()
         self.ft_gen += 1
         gen = self.ft_gen
         self.ft = {'id': rid, 'shape': shape, 'execute': execute, 'action': action, 'prev': (self.phase, self.detail),
-                   't0': self.now(), 'w0': time.time(), 'report': None, 'interventions': 0}
+                   't0': self.now(), 'w0': time.time(), 'report': None, 'interventions': 0, 'inputs': inputs}
         self.ft_result = None
         leader_id = self.reg.leader.id
 
@@ -1722,6 +1737,8 @@ class SwarmMission(Node):
             self.ft = None
             return
         ft['report'] = rep_
+        rep_.metrics['planner_input'] = ft['inputs']
+        rep_.metrics['schedule'] = schedule_record(rep_.schedule)
         if not ft['execute']:
             self._ft_overlay_set('PREVIEW', rep_, f'PREVIEW {shape.type} ({"drivable" if shape.drivable else "STATIC"}): '
                                  f'{rep_.metrics.get("planned_makespan_s", "?")} s planned, nothing moves')
