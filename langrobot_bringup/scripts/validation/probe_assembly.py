@@ -112,6 +112,16 @@ def bash_out(text):
     return text[-1500:]
 
 
+def frame_gazebo(x, y, z=5.0):
+    """Gazebo GUI camera straight down over the formation (the default view shows 7 dots)."""
+    req = (f'pose: {{position: {{x: {x:.2f}, y: {y:.2f}, z: {z}}}, '
+           'orientation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}}')
+    r = sh(['ign', 'service', '-s', '/gui/move_to/pose', '--reqtype', 'ignition.msgs.GUICamera',
+            '--reptype', 'ignition.msgs.Boolean', '--timeout', '4000', '--req', req], 10)
+    time.sleep(3.0)
+    return r
+
+
 def evidence(n, tag, shots=False):
     """ros2 node list + topic hz (CLAUDE.md s.1 evidence) and, with a display, Gazebo + RViz screenshots."""
     d = os.path.dirname(os.path.abspath(__file__))
@@ -122,6 +132,8 @@ def evidence(n, tag, shots=False):
         'topic_hz_formation_plan': 'latched, event driven (no hz)',
     }
     if shots and os.environ.get('GUI') == '1':
+        x, y, _ = n.gt['leader']
+        out['gazebo_camera'] = frame_gazebo(x, y)
         os.makedirs(os.path.join(OUT, 'screens', tag), exist_ok=True)
         out['screenshots'] = sh(
             f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {OUT}/screens/{tag} Gazebo RViz', 60

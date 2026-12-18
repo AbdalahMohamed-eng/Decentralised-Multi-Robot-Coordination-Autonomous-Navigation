@@ -2,12 +2,24 @@
 """Capture X11/XWayland application windows by title substring:  screenshot.py out_dir RViz Gazebo
 
 Uses xwd on the window id (Qt/PIL screen grabs come back black under XWayland)."""
+import ctypes
 import re
 import struct
 import subprocess
 import sys
+import time
 
 from PIL import Image
+
+
+def raise_window(wid):
+    """Raise a window to the top (windows overlap on a small screen; xwd copies the screen area)."""
+    x11 = ctypes.CDLL('libX11.so.6')
+    x11.XOpenDisplay.restype = ctypes.c_void_p
+    d = ctypes.c_void_p(x11.XOpenDisplay(None))
+    x11.XRaiseWindow(d, ctypes.c_ulong(int(wid, 16)))
+    x11.XFlush(d)
+    time.sleep(1.0)
 
 
 def capture(wid, path):
@@ -30,6 +42,7 @@ for want in sys.argv[2:]:
         continue
     path = f'{sys.argv[1]}/{want.lower()}.png'
     try:
+        raise_window(best[0])
         capture(best[0], path)
         print(f'{want}: "{best[3]}" {best[1]}x{best[2]} -> {path}')
     except Exception as ex:  # noqa: BLE001
