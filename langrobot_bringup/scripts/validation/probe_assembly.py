@@ -134,8 +134,7 @@ def evidence(n, tag, shots=False):
         'topic_hz_formation_plan': 'latched, event driven (no hz)',
     }
     if shots and os.environ.get('GUI') == '1':
-        x, y, _ = n.gt['leader']
-        out['gazebo_camera'] = frame_gazebo(x, y)
+        out['gazebo_camera'] = frame_gazebo(-2.4, 0.0)  # middle of the formations, world frame
         os.makedirs(os.path.join(OUT, 'screens', tag), exist_ok=True)
         out['screenshots'] = sh(
             f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {OUT}/screens/{tag} Gazebo RViz', 60

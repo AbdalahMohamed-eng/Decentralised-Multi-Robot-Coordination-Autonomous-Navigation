@@ -19,6 +19,7 @@ worktree during a run. Needs OVERLAY (the worktree's install/setup.bash) in the 
 import argparse
 import fcntl
 import json
+import math
 import os
 import subprocess
 import sys
@@ -29,6 +30,8 @@ from langrobot_formation import assembly_experiment as ae
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMATIONS = ['column', 'row', 'wedge', 'v', 'diamond', 'circle', 'cross', 'double_column', 'two_teams']
+# world x of the middle of the formations (rendezvous x = 0, column to x = -4.8: swarm_warehouse.yaml)
+VIEW_CENTRE_X = -2.4
 RVIZ = os.path.normpath(os.path.join(HERE, '..', '..', 'rviz', 'assembly_experiment.rviz'))
 MAX_ATTEMPTS = 2
 
@@ -66,6 +69,23 @@ def session_dir(run, f, attempt, seed):
     return os.path.join(run, 'sessions', f'{f}_a{attempt}_uf_assemble_warehouse_{f}_{seed}_s{seed}')
 
 
+def seed_rviz(run, seed, planned):
+    """RViz config centred on the formation: world point (VIEW_CENTRE_X, 0) in the leader's map frame.
+    The map frame is the leader's spawn frame (Mission.to_map), so the centre depends on the layout."""
+    poses = json.load(open(planned))['layouts'][str(seed)]['poses']
+    sx, sy, syaw = poses['leader']
+    dx, dy = VIEW_CENTRE_X - sx, 0.0 - sy
+    mx = math.cos(-syaw) * dx - math.sin(-syaw) * dy
+    my = math.sin(-syaw) * dx + math.cos(-syaw) * dy
+    txt = open(RVIZ).read()
+    txt = txt.replace('Target Frame: leader/base_footprint', 'Target Frame: map', 1)
+    txt = txt.replace('      X: 0.0\n      Y: 0.0\n', f'      X: {mx:.3f}\n      Y: {my:.3f}\n', 1)
+    out = os.path.join(run, f'rviz_s{seed}.rviz')
+    with open(out, 'w') as fh:
+        fh.write(txt)
+    return out
+
+
 def session(run, seed, f, order, attempt, gui, planned):
     sd = session_dir(run, f, attempt, seed)
     env = dict(
@@ -77,7 +97,7 @@ def session(run, seed, f, order, attempt, gui, planned):
         GUI='1' if gui else '0',
     )
     if gui:
-        env['RVIZ_CONFIG'] = RVIZ
+        env['RVIZ_CONFIG'] = seed_rviz(run, seed, planned)
     t0 = time.time()
     p = subprocess.run(
         ['./regress.sh', f'{f}_a{attempt}', f'uf_assemble:{f}:{seed}@warehouse#{seed}'],
