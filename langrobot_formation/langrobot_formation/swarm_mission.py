@@ -204,6 +204,7 @@ class SwarmMission(Node):
         self.ft_result = None          # background planning result
         self.ft_gen = 0
         self.pose_hist = {}            # robot -> [(t, x, y)] pose estimates of the last 3 s (noisy: coarse check only)
+        self.fv_samples = []           # [(t, [(x, y) per robot])] window of the stand-still check (_column_still)
         self.last_cmd_t = {}           # robot -> time of the last NON-zero FINAL command (supervisor output)
         if self.safety_enabled:        # read-only: the supervisors' output to the Ackermann controllers
             for r in self.robots:
@@ -849,7 +850,7 @@ class SwarmMission(Node):
 
     # ---------------------------------------------------------------- FORMATION_VERIFICATION
     def _enter_verification(self):
-        self.fv_snapshot = {r: self.world_pose(r) for r in self.robots}
+        self.fv_samples = []
         self.fv_queue, self.fv_tracker, self.fv_robot, self.fv_attempts = [], None, None, {}
         self._set_phase('FORMATION_VERIFICATION', 'waiting for all robots to stand still')
         self._set_sub('fv_settle')
@@ -858,20 +859,42 @@ class SwarmMission(Node):
         p, (sx, sy, syaw) = self.world_pose(r), self.slots_world[self.slot_of[r]]
         return math.hypot(p[0] - sx, p[1] - sy), abs(wrap(p[2] - syaw))
 
+    def _column_still(self):
+        """True once no robot has moved for settle_window seconds. Single samples cannot tell: positioning
+        noise (sigma 2 cm, filtered) makes a standing follower's estimate jump ~1 cm from second to second. So:
+        _not_still() (final commands, leader odometry) must be clear, every pose fresh, and the speed fitted
+        (least squares) to each robot's estimates over the whole window must not exceed settle_speed."""
+        window = float(self.a.get('settle_window', 4.0))
+        limit = float(self.a.get('settle_speed', 0.008))
+        now = self.now()
+        moving = self._not_still() + [f'{self.who(r)} pose stale' for r in self.robots if not self._fresh(r)]
+        if moving:
+            self.fv_samples = []                 # the window starts again
+        else:
+            if not self.fv_samples or now - self.fv_samples[-1][0] >= 0.1:
+                self.fv_samples.append((now, [self.world_pose(r)[:2] for r in self.robots]))
+            while len(self.fv_samples) > 2 and now - self.fv_samples[1][0] >= window:
+                del self.fv_samples[0]
+            if now - self.fv_samples[0][0] < window:
+                return False
+            t = np.array([s[0] for s in self.fv_samples]) - self.fv_samples[0][0]
+            xy = np.array([s[1] for s in self.fv_samples]).reshape(len(t), -1)
+            speed = np.hypot(*np.polyfit(t, xy, 1)[0].reshape(-1, 2).T)
+            moving = [f'{self.who(r)} {v:.3f} m/s' for r, v in zip(self.robots, speed) if v > limit]
+            if not moving:
+                return True
+        if now - self.t_sub > 30.0:
+            self.detail = 'waiting to stand still: ' + ', '.join(moving)
+            self.get_logger().warn(self.detail, throttle_duration_sec=30.0)
+        return False
+
     def _formation_verification(self):
         tol_p, tol_y = float(self.a['position_tolerance']), float(self.a['yaw_tolerance'])
         if self.sub == 'fv_settle':
             for r in self.robots:
                 self._cmd(r, 0.0, 0.0)
-            if self.now() - self.t_sub < 1.0:
-                return
-            moved = max(math.hypot(self.world_pose(r)[0] - self.fv_snapshot[r][0],
-                                   self.world_pose(r)[1] - self.fv_snapshot[r][1]) for r in self.robots)
-            if moved > 0.01:                     # still moving: wait another second
-                self.fv_snapshot = {r: self.world_pose(r) for r in self.robots}
-                self._set_sub('fv_settle')
-                return
-            self._set_sub('fv_check')
+            if self._column_still():
+                self._set_sub('fv_check')
             return
         if self.sub == 'fv_check':
             bad = [r for r in sorted(self.robots, key=lambda r: self.slot_of[r])

@@ -413,3 +413,54 @@ def test_leader_state_reports_not_localized_when_the_pose_lookup_fails():
     finally:
         n.destroy_node()
         rclpy.shutdown()
+
+
+def _verify(n, seconds, speed=0.0, mover='follower_3', seed=0, silent=()):
+    """Run the stand-still step of FORMATION_VERIFICATION on a simulated clock. Followers get sim_positioning's
+    noise (sigma 2 cm per fix at 10 Hz, low-pass 0.2), the leader none; `mover` creeps at `speed`.
+    Returns the seconds until the step was left, or None."""
+    rng = np.random.default_rng(seed)
+    _poses(n)
+    n.slots_world = [(5.0 - 0.8 * i, 0.0, 0.0) for i in range(len(n.robots))]
+    truth = {r: n.est[r][:2] for r in n.robots}
+    noise = {f: rng.normal(0.0, 0.02 * (0.2 / 1.8) ** 0.5, 2) for f in n.followers}     # stationary value
+    clock = [100.0]
+    n.now = lambda: clock[0]
+    n.leader_v = speed if mover == n.leader_ns else 0.0
+    n._enter_verification()
+    for k in range(int(seconds * 10)):
+        clock[0] = 100.0 + 0.1 * k
+        for r in n.robots:
+            if r in silent and k:
+                continue                                      # no new estimate: the pose goes stale
+            x, y = truth[r]
+            x += speed * 0.1 * k if r == mover else 0.0
+            if r in noise:
+                noise[r] = 0.8 * noise[r] + 0.2 * rng.normal(0.0, 0.02, 2)
+                x, y = x + noise[r][0], y + noise[r][1]
+            stamp = n.get_clock().now()
+            if r in silent:
+                stamp = rclpy.time.Time(clock_type=stamp.clock_type)     # old stamp: not fresh
+            n.est[r] = (x, y, 0.0, stamp)
+        n._update_speeds()
+        n._formation_verification()
+        if n.sub != 'fv_settle':
+            return clock[0] - 100.0
+    return None
+
+
+@pytest.mark.parametrize('seed', range(5))
+def test_stand_still_noisy_motionless_column_settles_promptly(node, seed):
+    t = _verify(node, 30.0, seed=seed)
+    assert t is not None and t < 8.0 and node.sub == 'fv_check'
+
+
+@pytest.mark.parametrize('mover,speed', [('follower_3', 0.02), ('follower_6', -0.015), ('leader', 0.03)])
+def test_stand_still_refuses_a_moving_column(node, mover, speed):
+    assert _verify(node, 40.0, speed=speed, mover=mover) is None
+
+
+def test_stand_still_refuses_a_stale_pose_and_a_commanded_robot(node):
+    assert _verify(node, 20.0, silent=('follower_2',)) is None
+    node.last_cmd_t = {'follower_1': 1e9}                     # a non-zero final command just now
+    assert _verify(node, 20.0) is None
