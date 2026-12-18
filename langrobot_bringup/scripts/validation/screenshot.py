@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Capture X11/XWayland application windows by title substring:  screenshot.py out_dir RViz Gazebo
 
-Uses xwd on the window id (Qt/PIL screen grabs come back black under XWayland)."""
+Uses xwd on the window id (Qt/PIL screen grabs come back black under XWayland); decoding in
+langrobot_formation.xwd_image."""
 import ctypes
 import re
-import struct
 import subprocess
 import sys
 import time
 
-from PIL import Image
+from langrobot_formation.xwd_image import parse_header, xwd_to_image
 
 
 def set_mapped(wid, mapped):
@@ -25,11 +25,9 @@ def set_mapped(wid, mapped):
 
 def capture(wid, path):
     d = subprocess.run(['xwd', '-silent', '-id', wid], capture_output=True, check=True).stdout
-    h = struct.unpack('>25I', d[:100])
-    header, width, height, bpl, ncolors = h[0], h[4], h[5], h[12], h[19]
-    off = header + ncolors * 12
-    px = d[off:off + bpl * height]
-    Image.frombytes('RGBX', (width, height), px, 'raw', 'BGRX', bpl, 1).convert('RGB').save(path)
+    img = xwd_to_image(d)
+    img.save(path)
+    return {'bits_per_pixel': parse_header(d)['bits_per_pixel'], 'size': img.size}
 
 
 ALL = ('Gazebo', 'RViz')  # windows that overlap on the small screen: the others are hidden during a capture
@@ -56,8 +54,8 @@ for want in sys.argv[2:]:
     try:
         for o in others:
             set_mapped(o, False)
-        capture(best[0], path)
-        print(f'{want}: "{best[3]}" {best[1]}x{best[2]} -> {path}')
+        info = capture(best[0], path)
+        print(f'{want}: "{best[3]}" {best[1]}x{best[2]} {info} -> {path}')
     except Exception as ex:  # noqa: BLE001
         print(f'{want}: capture failed: {ex!r}')
     finally:
