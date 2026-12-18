@@ -11,6 +11,7 @@ Steps (every number from simulation ground truth, label GAZEBO-EXECUTED):
   5. a static formation that did not move: NAV_REFUSED_STATIC + the exact phase text / events (nothing tuned);
   6. separate step 'return-to-column + navigate' (NOT part of the assembly time) for static formations.
 Simulation evidence only (not physical safety)."""
+
 import json
 import math
 import os
@@ -28,34 +29,81 @@ from probe_faults import goal_pub
 from probe_safety import watch_motion
 from probe_universal import UF, plan_dict, run_transition, slot_errors
 
-TOL_POS, TOL_YAW = 0.15, 0.25            # swarm_warehouse.yaml assembly.position_tolerance / yaw_tolerance
+TOL_POS, TOL_YAW = 0.15, 0.25
+_HERE = os.path.dirname(
+    os.path.realpath(__file__)
+)  # swarm_warehouse.yaml assembly.position_tolerance / yaw_tolerance
 
 
 def sh(cmd, timeout=20):
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, shell=isinstance(cmd, str))
         return (p.stdout + p.stderr).strip()
-    except Exception as ex:   # noqa: BLE001
+    except Exception as ex:  # noqa: BLE001
         return f'ERR {ex}'
 
 
 def git_state():
-    here = os.path.dirname(os.path.realpath(__file__))
+    here = _HERE
     top = sh(['git', '-C', here, 'rev-parse', '--show-toplevel'])
-    return {'toplevel': top, 'commit': sh(['git', '-C', top, 'rev-parse', 'HEAD']),
-            'branch': sh(['git', '-C', top, 'rev-parse', '--abbrev-ref', 'HEAD']),
-            'dirty_files': [ln for ln in sh(['git', '-C', top, 'status', '--porcelain']).splitlines() if ln.strip()]}
+    return {
+        'toplevel': top,
+        'commit': sh(['git', '-C', top, 'rev-parse', 'HEAD']),
+        'branch': sh(['git', '-C', top, 'rev-parse', '--abbrev-ref', 'HEAD']),
+        'dirty_files': [
+            ln for ln in sh(['git', '-C', top, 'status', '--porcelain']).splitlines() if ln.strip()
+        ],
+    }
+
+
+def code_hashes():
+    """SHA-256 of the code that runs the trial, taken when the probe starts (module import)."""
+    import langrobot_formation
+
+    pkg = os.path.dirname(os.path.realpath(langrobot_formation.__file__))
+    files = [
+        os.path.join(_HERE, f)
+        for f in (
+            'probe.py',
+            'probe_assembly.py',
+            'probe_universal.py',
+            'probe_demo.py',
+            'probe_safety.py',
+            'probe_faults.py',
+        )
+    ]
+    files += [
+        os.path.join(pkg, f)
+        for f in (
+            'swarm_mission.py',
+            'assembly_experiment.py',
+            'formation_feasibility.py',
+            'multi_robot_assembly.py',
+            'formation_catalog.py',
+            'trajectory.py',
+            'follower_controller.py',
+        )
+    ]
+    return {
+        os.path.relpath(f, os.path.dirname(pkg))
+        if f.startswith(pkg)
+        else os.path.basename(f): ae.sha256_file(f)
+        for f in files
+    }
 
 
 def package_paths():
     import langrobot_formation
     import langrobot_msgs
-    out = {'langrobot_formation': ae.package_origin(langrobot_formation),
-           'langrobot_msgs': ae.package_origin(langrobot_msgs),
-           'ros2 pkg prefix langrobot_formation': sh('ros2 pkg prefix langrobot_formation'),
-           'ros2 pkg prefix langrobot_bringup': sh('ros2 pkg prefix langrobot_bringup'),
-           'swarm_mission process': sh('pgrep -af "lib/langrobot_formation/swarm_mission" | head -1'),
-           'PYTHONPATH_head': os.environ.get('PYTHONPATH', '').split(':')[:3]}
+
+    out = {
+        'langrobot_formation': ae.package_origin(langrobot_formation),
+        'langrobot_msgs': ae.package_origin(langrobot_msgs),
+        'ros2 pkg prefix langrobot_formation': sh('ros2 pkg prefix langrobot_formation'),
+        'ros2 pkg prefix langrobot_bringup': sh('ros2 pkg prefix langrobot_bringup'),
+        'swarm_mission process': sh('pgrep -af "lib/langrobot_formation/swarm_mission" | head -1'),
+        'PYTHONPATH_head': os.environ.get('PYTHONPATH', '').split(':')[:3],
+    }
     out['from_live_tree'] = any('/ackermann_ws/src/ackermann_robot/' in str(v) for v in out.values())
     return out
 
@@ -64,15 +112,20 @@ def bash_out(text):
     return text[-1500:]
 
 
-def evidence(n, tag):
+def evidence(n, tag, shots=False):
     """ros2 node list + topic hz (CLAUDE.md s.1 evidence) and, with a display, Gazebo + RViz screenshots."""
     d = os.path.dirname(os.path.abspath(__file__))
-    out = {'tag': tag, 'ros2_node_list': sh('ros2 node list'),
-           'topic_hz_clock': bash_out(sh('timeout 8 ros2 topic hz --window 20 /clock', 12)),
-           'topic_hz_formation_plan': 'latched, event driven (no hz)'}
-    if os.environ.get('GUI') == '1':
+    out = {
+        'tag': tag,
+        'ros2_node_list': sh('ros2 node list'),
+        'topic_hz_clock': bash_out(sh('timeout 8 ros2 topic hz --window 20 /clock', 12)),
+        'topic_hz_formation_plan': 'latched, event driven (no hz)',
+    }
+    if shots and os.environ.get('GUI') == '1':
         os.makedirs(os.path.join(OUT, 'screens', tag), exist_ok=True)
-        out['screenshots'] = sh(f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {OUT}/screens/{tag} Gazebo RViz', 60)
+        out['screenshots'] = sh(
+            f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {OUT}/screens/{tag} Gazebo RViz', 60
+        )
     return out
 
 
@@ -106,13 +159,21 @@ def drive(n, m, uf, goal, timeout_sim=300.0):
                 break
     n.spin(1.0)
     x, y, _ = n.gt['leader']
-    return {'result': GOAL_STATUS.get(st, 'NO GOAL') if m.nav and m.nav[0] != before else 'NO GOAL',
-            'started': started, 'time_to_goal_sim_s': round(n.now() - t0, 1), 'wall_s': round(time.time() - w0, 1),
-            'goal_world': [gx, gy, gyaw], 'goal_error_m': round(math.hypot(x - gx, y - gy), 3),
-            'leader_start': [round(v, 3) for v in d0], 'leader_end': [round(x, 3), round(y, 3)],
-            'min_footprint_gap_m': round(uf.min_gap['pair'], 3), 'min_gap_pair': uf.min_gap['who'],
-            'min_obstacle_gap_m': round(uf.min_gap['obstacle'], 3), 'collisions': list(n.collisions),
-            'contacts': list(n.contacts)}
+    return {
+        'result': GOAL_STATUS.get(st, 'NO GOAL') if m.nav and m.nav[0] != before else 'NO GOAL',
+        'started': started,
+        'time_to_goal_sim_s': round(n.now() - t0, 1),
+        'wall_s': round(time.time() - w0, 1),
+        'goal_world': [gx, gy, gyaw],
+        'goal_error_m': round(math.hypot(x - gx, y - gy), 3),
+        'leader_start': [round(v, 3) for v in d0],
+        'leader_end': [round(x, 3), round(y, 3)],
+        'min_footprint_gap_m': round(uf.min_gap['pair'], 3),
+        'min_gap_pair': uf.min_gap['who'],
+        'min_obstacle_gap_m': round(uf.min_gap['obstacle'], 3),
+        'collisions': list(n.collisions),
+        'contacts': list(n.contacts),
+    }
 
 
 def launch_log_tail(since_lines):
@@ -125,13 +186,31 @@ def launch_log_tail(since_lines):
     return lines[since_lines:], len(lines)
 
 
+# captured at probe start, BEFORE the simulation is ready: what the run really executes
+PROBE_START = {'git': None, 'code_sha256': None}
+
+
+def probe_start_state():
+    PROBE_START['git'] = git_state()
+    PROBE_START['code_sha256'] = code_hashes()
+    PROBE_START['at'] = datetime.now().astimezone().isoformat()
+
+
 def sc_assemble(n, args):
+    if PROBE_START['git'] is None:
+        probe_start_state()
     a = args.rest[0].split(':') if args.rest else []
-    env, name, seed = (a + ['warehouse', 'column', '1'][len(a):])[:3]
+    env, name, seed = (a + ['warehouse', 'column', '1'][len(a) :])[:3]
     seed = int(seed)
     wall0 = time.time()
-    res = {'trial_type': 'assemble_scattered_then_navigate', 'label': ae.EXECUTED, 'env': env, 'formation': name,
-           'seed': seed, 'pass': False}
+    res = {
+        'trial_type': 'assemble_scattered_then_navigate',
+        'label': ae.EXECUTED,
+        'env': env,
+        'formation': name,
+        'seed': seed,
+        'pass': False,
+    }
     m, uf = Mission(n), UF(n, env)
     res['ready'] = wait_ready(n, m)
     if not res['ready']:
@@ -140,28 +219,52 @@ def sc_assemble(n, args):
     # ---- manifest (written once, exclusive) ---------------------------------------------------------------
     import yaml
     from ament_index_python.packages import get_package_share_directory as share
+
     world = os.path.join(share('ackermann_simulation'), 'worlds/warehouse.sdf')
     b = share('langrobot_bringup')
     cfg = yaml.safe_load(open(os.path.join(b, 'config/swarm_warehouse.yaml')))
     planner = ae.OfflinePlanner(cfg, world, os.path.join(b, 'config/robots.yaml'))
     layout = planner.layout(seed, world)
     observed = {r: n.gt[r] for r in ROBOTS}
-    res['layout'] = {'sha256': layout['sha256'], 'max_position_difference_to_spawn_m':
-                     round(ae.pose_difference(layout, observed), 3)}
+    res['layout'] = {
+        'sha256': layout['sha256'],
+        'max_position_difference_to_spawn_m': round(ae.pose_difference(layout, observed), 3),
+    }
     planned = planned_row(seed, name)
     res['planned_recomputed'] = planned
     res['planned_layout_matches'] = bool(planned) and planned['layout_sha256'] == layout['sha256']
     man = ae.build_manifest(
-        trial_type='assemble_scattered_then_navigate', git_commit=git_state()['commit'],
-        git_dirty=bool(git_state()['dirty_files']), git=git_state(), world_file=world,
-        world_sha256=ae.sha256_file(world), swarm_config_sha256=ae.sha256_file(os.path.join(b, 'config/swarm_warehouse.yaml')),
-        seed=seed, layout_sha256=layout['sha256'], layout=layout, formation=name,
-        order_in_layout=os.environ.get('ASSEMBLY_ORDER', ''), attempt=os.environ.get('ASSEMBLY_ATTEMPT', '1'),
-        ros_distro=os.environ.get('ROS_DISTRO'), ros_core_version=sh('dpkg-query -W -f=\'${Version}\' ros-humble-ros-core'),
-        gazebo_version=sh('ign gazebo --versions'), start_time=datetime.now().astimezone().isoformat(),
-        package_paths=package_paths(), gui=os.environ.get('GUI') == '1',
-        tolerances={'position_m': TOL_POS, 'yaw_rad': TOL_YAW, 'static_yaw_rad': ae.STATIC_YAW_TOL,
-                    'hold_s': ae.HOLD_S, 'source': 'swarm_warehouse.yaml assembly.*; swarm_mission.py static_yaw_tolerance'})
+        trial_type='assemble_scattered_then_navigate',
+        git_commit=PROBE_START['git']['commit'],
+        git_dirty=bool(PROBE_START['git']['dirty_files']),
+        git=PROBE_START['git'],
+        git_at_manifest_time=git_state()['commit'],
+        code_sha256_at_probe_start=PROBE_START['code_sha256'],
+        probe_started_at=PROBE_START['at'],
+        rviz_config=os.environ.get('RVIZ_CONFIG', ''),
+        world_file=world,
+        world_sha256=ae.sha256_file(world),
+        swarm_config_sha256=ae.sha256_file(os.path.join(b, 'config/swarm_warehouse.yaml')),
+        seed=seed,
+        layout_sha256=layout['sha256'],
+        layout=layout,
+        formation=name,
+        order_in_layout=os.environ.get('ASSEMBLY_ORDER', ''),
+        attempt=os.environ.get('ASSEMBLY_ATTEMPT', '1'),
+        ros_distro=os.environ.get('ROS_DISTRO'),
+        ros_core_version=sh('dpkg-query -W -f=\'${Version}\' ros-humble-ros-core'),
+        gazebo_version=sh('ign gazebo --versions'),
+        start_time=datetime.now().astimezone().isoformat(),
+        package_paths=package_paths(),
+        gui=os.environ.get('GUI') == '1',
+        tolerances={
+            'position_m': TOL_POS,
+            'yaw_rad': TOL_YAW,
+            'static_yaw_rad': ae.STATIC_YAW_TOL,
+            'hold_s': ae.HOLD_S,
+            'source': 'swarm_warehouse.yaml assembly.*; swarm_mission.py static_yaw_tolerance',
+        },
+    )
     ae.write_new(os.path.join(OUT, 'manifest.json'), man)
     res['manifest_package_paths'] = man['package_paths']
     if man['package_paths']['from_live_tree']:
@@ -202,17 +305,31 @@ def sc_assemble(n, args):
         if n.now() - t0 > ae.ASSEMBLY_TIMEOUT_SIM_S or time.time() - w0 > 8 * ae.ASSEMBLY_TIMEOUT_SIM_S:
             why = f'TIMEOUT: not assembled within {ae.ASSEMBLY_TIMEOUT_SIM_S:.0f} s sim time'
             break
-    asm = {'status': 'ASSEMBLED' if tracker.assembled_at is not None else 'FAILED', 'reason': why,
-           'assembled_at_s': None if tracker.assembled_at is None else round(tracker.assembled_at, 2),
-           'executed_assembly_time_s': None if tracker.assembled_at is None else round(tracker.assembled_at, 1),
-           'hold_s': ae.HOLD_S, 'hold_window_breaks': tracker.breaks, 'tolerance': [TOL_POS, tol_y],
-           'drivable': drivable, 'plan_state_times_s': state_at, 'wall_s': round(time.time() - w0, 1),
-           'plan': plan_dict(last), 'slot_errors_gt_end': slot_errors(n, last) if last is not None and last.slot_x else {},
-           'min_footprint_gap_m': round(uf.min_gap['pair'], 3), 'min_gap_pair': uf.min_gap['who'],
-           'min_obstacle_gap_m': round(uf.min_gap['obstacle'], 3), 'collisions': list(n.collisions),
-           'contacts': list(n.contacts),
-           'travelled_gt_m': {r: round(n.travelled(r, t0), 3) for r in ROBOTS},
-           'fleet_events': list(n.events[ev0:])}
+    asm = {
+        'status': 'ASSEMBLED' if tracker.assembled_at is not None else 'FAILED',
+        'reason': why,
+        'assembled_at_s': None if tracker.assembled_at is None else round(tracker.assembled_at, 2),
+        'executed_assembly_time_s': None if tracker.assembled_at is None else round(tracker.assembled_at, 1),
+        'planning_latency_s': state_at.get('EXECUTING'),
+        'executing_to_assembled_s': None
+        if tracker.assembled_at is None or 'EXECUTING' not in state_at
+        else round(tracker.assembled_at - state_at['EXECUTING'], 1),
+        'hold_s': ae.HOLD_S,
+        'hold_window_breaks': tracker.breaks,
+        'tolerance': [TOL_POS, tol_y],
+        'drivable': drivable,
+        'plan_state_times_s': state_at,
+        'wall_s': round(time.time() - w0, 1),
+        'plan': plan_dict(last),
+        'slot_errors_gt_end': slot_errors(n, last) if last is not None and last.slot_x else {},
+        'min_footprint_gap_m': round(uf.min_gap['pair'], 3),
+        'min_gap_pair': uf.min_gap['who'],
+        'min_obstacle_gap_m': round(uf.min_gap['obstacle'], 3),
+        'collisions': list(n.collisions),
+        'contacts': list(n.contacts),
+        'travelled_gt_m': {r: round(n.travelled(r, t0), 3) for r in ROBOTS},
+        'fleet_events': list(n.events[ev0:]),
+    }
     asm['total_path_m'] = round(sum(asm['travelled_gt_m'].values()), 3)
     lines, _ = launch_log_tail(log0)
     asm['correction_passes_log'] = sum('FORMATION CORRECTION pass' in ln for ln in lines)
@@ -222,19 +339,21 @@ def sc_assemble(n, args):
     res['status'] = asm['status']
     res['reason'] = why
     if asm['status'] != 'ASSEMBLED':
-        res['evidence_end'] = evidence(n, 'failed')
+        res['evidence_end'] = evidence(n, 'failed', shots=True)
         return res
     # the mission's own terminal state (static: STATIC_HOLD; drivable: READY after the column verification)
     if drivable:
         res['mission_phase_after'] = m.wait_phase(('READY', 'FAILED', 'STUCK'), 600)
     else:
-        n.wait_for(lambda: m.phase in ('STATIC_HOLD', 'TRANSITION_FROZEN', 'FAILED'), 120, 'mission terminal phase')
+        n.wait_for(
+            lambda: m.phase in ('STATIC_HOLD', 'TRANSITION_FROZEN', 'FAILED'), 120, 'mission terminal phase'
+        )
         res['mission_phase_after'] = m.phase
     asm['mission_phase_after'] = res['mission_phase_after']
     asm['mission_terminal_time_s'] = round(n.now() - t0, 1)
-    res['evidence_assembled'] = evidence(n, 'assembled')
+    res['evidence_assembled'] = evidence(n, 'assembled', shots=True)
     res['hold_still'] = watch_motion(n, 3.0)
-    # ---- step 2: ONE navigation goal D-03 straight after the assembly -----------------------------------------
+    # ---- step 2: ONE navigation goal D-03 straight after the assembly ------------------------------------
     lines0 = launch_log_tail(0)[1]
     ev1, ph0 = len(n.events), n.phase
     if drivable:
@@ -246,25 +365,41 @@ def sc_assemble(n, args):
         m.goal_world(ae.ROUTE_D03[2][0], ae.ROUTE_D03[2][1], math.radians(ae.ROUTE_D03[2][2]))
         mot = watch_motion(n, 10.0)
         new_lines, _ = launch_log_tail(lines0)
-        msg = {'phase_text_after_goal': n.phase, 'phase_text_before_goal': ph0,
-               'fleet_events': list(n.events[ev1:]),
-               'launch_log_lines_mentioning_goal_or_static': [ln[-260:] for ln in new_lines
-                                                              if re.search(r'goal|static|refus', ln, re.I)][:12],
-               'nav2_goal_status': GOAL_STATUS.get(m.nav[1]) if m.nav and m.nav[0] != before else 'no new Nav2 goal',
-               'leader_moved_m': mot['moved_m']['leader'], 'motion': mot}
+        msg = {
+            'phase_text_after_goal': n.phase,
+            'phase_text_before_goal': ph0,
+            'fleet_events': list(n.events[ev1:]),
+            'launch_log_lines_mentioning_goal_or_static': [
+                ln[-260:] for ln in new_lines if re.search(r'goal|static|refus', ln, re.I)
+            ][:12],
+            'nav2_goal_status': GOAL_STATUS.get(m.nav[1])
+            if m.nav and m.nav[0] != before
+            else 'no new Nav2 goal',
+            'leader_moved_m': mot['moved_m']['leader'],
+            'motion': mot,
+        }
         refused = mot['moved_m']['leader'] < 0.03
-        res['nav'] = dict(ae.nav_record(False, json.dumps(msg) if refused else None, None if refused else 'MOVED'),
-                          route=ae.ROUTE_D03[0], observed=msg)
-        if not refused:                                   # unexpected: record, then stop the goal; tune nothing
+        res['nav'] = dict(
+            ae.nav_record(False, json.dumps(msg) if refused else None, None if refused else 'MOVED'),
+            route=ae.ROUTE_D03[0],
+            observed=msg,
+        )
+        if not refused:  # unexpected: record, then stop the goal; tune nothing
             res['nav']['outcome'] = 'NAV_MOVED_STATIC_UNEXPECTED'
             n.spin(0.1)
         res['evidence_nav_static'] = evidence(n, 'nav_static')
-        # ---- step 3 (separate; not part of the assembly time): return-to-column + navigate -------------------
+        # ---- step 3 (separate; not part of the assembly time): return-to-column + navigate ---------------
         rc = {'label': 'return-to-column + navigate (separate step, not assembly timing)'}
         rc['transition'], mc = run_transition(n, uf, 'column', {})
-        rc['transition_outcome'] = ('executed' if rc['transition'].get('mission_phase_after') == 'READY'
-                                    else ('refused' if not rc['transition'].get('request', {}).get('accepted')
-                                          else 'planned_not_executed'))
+        rc['transition_outcome'] = (
+            'executed'
+            if rc['transition'].get('mission_phase_after') == 'READY'
+            else (
+                'refused'
+                if not rc['transition'].get('request', {}).get('accepted')
+                else 'planned_not_executed'
+            )
+        )
         if rc['transition_outcome'] == 'executed':
             rc['nav'] = drive(n, m, uf, ae.ROUTE_D03[2])
         res['return_to_column'] = rc

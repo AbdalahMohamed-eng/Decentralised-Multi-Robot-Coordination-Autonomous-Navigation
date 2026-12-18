@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""PLANNED (recomputed, offline) values for the assemble-from-scattered experiment: the mission's own feasibility
-check + planner on the exact poses the simulator spawns for each seed. Run BEFORE any Gazebo session; nothing is
+"""PLANNED (recomputed, offline) values for the assemble-from-scattered experiment: the mission's own
+feasibility
+check + planner on the exact poses the simulator spawns for each seed. Run BEFORE any Gazebo session;
+nothing is
 executed.   assembly_plan_offline.py OUT.json [--seeds 1 2 3 4 5] [--workers 6]
 Refuses to overwrite OUT.json."""
+
 import argparse
 import os
 import sys
@@ -50,7 +53,7 @@ def main():
     layouts = {str(s): lay for s, lay, _ in out}
     doc = {'label': ae.PLANNED, 'layouts': layouts, 'plans': [r for _, _, r in out]}
     ae.write_new(a.out, doc)
-    for _, lay, r in out:
+    for _, _lay, r in out:
         print(r['seed'], f"{r['formation']:14s}", r['level'], r.get('planned_makespan_s'), r['reason'][:70])
 
 

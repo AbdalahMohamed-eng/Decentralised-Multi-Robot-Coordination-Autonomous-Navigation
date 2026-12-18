@@ -1,4 +1,6 @@
-"""ROS-free logic of the assemble-from-scattered experiment (hold window, order, layout hash, manifest, analysis)."""
+"""ROS-free logic of the assemble-from-scattered experiment (hold window, order, layout hash, manifest,
+analysis)."""
+
 import json
 
 import pytest
@@ -15,7 +17,7 @@ def errs(p, y, n=7):
 def test_hold_tracker_needs_ten_continuous_seconds_and_reports_window_start():
     h = ae.HoldTracker(7, 0.15, 0.25, 10.0)
     t = 0.0
-    while t < 5.0:                                    # outside tolerance
+    while t < 5.0:  # outside tolerance
         assert not h.update(t, errs(0.4, 0.1))
         t += 0.1
     start = t
@@ -34,7 +36,7 @@ def test_hold_tracker_resets_when_one_robot_leaves_tolerance():
     bad['r3'] = (0.2, 0.1)
     h.update(9.5, bad)
     assert h.start is None and h.breaks == 1
-    assert not h.update(15.0, errs(0.1, 0.1))         # a new window starts at 15
+    assert not h.update(15.0, errs(0.1, 0.1))  # a new window starts at 15
     assert h.update(25.0, errs(0.1, 0.1)) and h.assembled_at == 15.0
 
 
@@ -68,8 +70,19 @@ def test_pose_difference():
 
 
 def test_manifest_requires_fields_and_is_never_overwritten(tmp_path):
-    kw = dict(git_commit='x', git_dirty=False, world_file='w', world_sha256='h', seed=1, layout_sha256='l',
-              formation='v', ros_distro='humble', gazebo_version='6.18.0', start_time='t', package_paths={})
+    kw = dict(
+        git_commit='x',
+        git_dirty=False,
+        world_file='w',
+        world_sha256='h',
+        seed=1,
+        layout_sha256='l',
+        formation='v',
+        ros_distro='humble',
+        gazebo_version='6.18.0',
+        start_time='t',
+        package_paths={},
+    )
     m = ae.build_manifest(**kw)
     p = tmp_path / 'manifest.json'
     ae.write_new(str(p), m)
