@@ -39,7 +39,7 @@ Visualization Manager:
       Durability Policy: Volatile
   - Class: rviz_default_plugins/Map
     Name: Global costmap
-    Enabled: true
+    Enabled: false
     Topic:
       Value: /leader/global_costmap/costmap
       Depth: 5
@@ -56,7 +56,7 @@ Visualization Manager:
       Durability Policy: Volatile
   - Class: rviz_default_plugins/Map
     Name: Local costmap
-    Enabled: true
+    Enabled: false
     Topic:
       Value: /leader/local_costmap/costmap
       Depth: 5
@@ -73,7 +73,7 @@ Visualization Manager:
       Durability Policy: Volatile
   - Class: rviz_default_plugins/LaserScan
     Name: Leader LiDAR
-    Enabled: true
+    Enabled: false
     Topic:
       Value: /leader/scan
       Depth: 5
@@ -86,7 +86,7 @@ Visualization Manager:
     Color: 255; 40; 40
   - Class: rviz_default_plugins/TF
     Name: TF
-    Enabled: true
+    Enabled: false
     Show Names: false
     Show Axes: true
     Show Arrows: false
@@ -192,7 +192,7 @@ Visualization Manager:
     Collision Enabled: false
   - Class: rviz_default_plugins/Path
     Name: Leader plan (Nav2)
-    Enabled: true
+    Enabled: false
     Topic:
       Value: /leader/plan
       Depth: 5
@@ -204,7 +204,7 @@ Visualization Manager:
     Line Width: 0.04
   - Class: rviz_default_plugins/Path
     Name: Leader driven path
-    Enabled: true
+    Enabled: false
     Topic:
       Value: /langrobot/leader_trajectory_path
       Depth: 5
@@ -215,7 +215,7 @@ Visualization Manager:
     Line Style: Lines
   - Class: rviz_default_plugins/Pose
     Name: Goal (RViz)
-    Enabled: true
+    Enabled: false
     Topic:
       Value: /leader/goal_pose
       Depth: 5
@@ -228,7 +228,7 @@ Visualization Manager:
     Head Length: 0.2
   - Class: rviz_default_plugins/Pose
     Name: Goal (script)
-    Enabled: true
+    Enabled: false
     Topic:
       Value: /langrobot/leader_goal
       Depth: 5
