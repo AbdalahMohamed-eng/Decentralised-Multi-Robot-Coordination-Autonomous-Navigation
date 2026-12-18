@@ -299,6 +299,7 @@ def launch_setup(context, *args, **kwargs):
         actions.append(Node(package='langrobot_formation', executable='sim_positioning', output='screen',
                             parameters=[cfg.get('sim_positioning', {}),
                                         {'use_sim_time': True, 'leader_spawn': [lx, ly, lyaw],
+                                         'seed': int(lc('noise_seed')),
                                          'robots': [r[0] for r in robots if not r[4]]}]))
     actions += [
         Node(package='langrobot_formation', executable='formation_visualizer', output='log',
@@ -360,6 +361,8 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz_config', default_value='', description='RViz config (default formation.rviz)'),
         DeclareLaunchArgument('swarm_config', default_value='',
                               description='swarm mission config (empty = original formation demo)'),
+        DeclareLaunchArgument('noise_seed', default_value='-1',
+                              description='seed of the simulated positioning noise (-1 = random, logged)'),
         DeclareLaunchArgument('seed', default_value='1', description='swarm mode: random deployment seed'),
         DeclareLaunchArgument('explore', default_value='true', description='swarm mode: explore after assembly'),
         DeclareLaunchArgument('robots_config', default_value=os.path.join(pkg, 'config', 'robots.yaml'),

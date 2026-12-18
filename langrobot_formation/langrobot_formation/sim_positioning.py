@@ -18,16 +18,23 @@ with its LiDAR through SLAM Toolbox.
 """
 import math
 import random
+import secrets
 
 import rclpy
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.parameter import Parameter
 from tf2_msgs.msg import TFMessage
 from tf2_ros import TransformBroadcaster
 
 from langrobot_formation.leader_state_publisher import yaw_from_quat
 from langrobot_formation.trajectory import wrap_angle
+
+
+def noise_generators(robots, seed):
+    """One random stream per robot, so the order in which robots are served cannot change the noise."""
+    return {ns: random.Random(f'{seed}|{ns}') for ns in robots}
 
 
 class SimPositioning(Node):
@@ -41,6 +48,12 @@ class SimPositioning(Node):
         self.noise_yaw = self.declare_parameter('noise_yaw', 0.01).value
         self.alpha = self.declare_parameter('filter_alpha', 0.2).value
         rate = self.declare_parameter('rate', 10.0).value
+        # seed < 0: a fresh random seed for this session; the parameter then holds the seed really used.
+        self.seed = int(self.declare_parameter('seed', -1).value)
+        if self.seed < 0:
+            self.seed = secrets.randbelow(2 ** 31)
+            self.set_parameters([Parameter('seed', Parameter.Type.INTEGER, self.seed)])
+        self.rng = noise_generators(self.robots, self.seed)
         self.frame = self.declare_parameter('global_frame', 'map').value
         self.br = TransformBroadcaster(self)
         self.gt = {}
@@ -56,7 +69,7 @@ class SimPositioning(Node):
         self.create_timer(0.05, self._broadcast)
         self.get_logger().info(
             f'Simulated positioning for {self.robots}: noise {self.noise_xy:.3f} m / '
-            f'{self.noise_yaw:.3f} rad, {rate:.0f} Hz, filter alpha {self.alpha}')
+            f'{self.noise_yaw:.3f} rad, {rate:.0f} Hz, filter alpha {self.alpha}, noise seed {self.seed}')
 
     def _on_gt(self, msg):
         for t in msg.transforms:
@@ -79,9 +92,10 @@ class SimPositioning(Node):
             if ns not in self.gt or ns not in self.odom:
                 continue
             gx, gy, gyaw = self.gt[ns]
-            mx, my, myaw = self._world_to_map(gx + random.gauss(0, self.noise_xy),
-                                              gy + random.gauss(0, self.noise_xy),
-                                              gyaw + random.gauss(0, self.noise_yaw))
+            rng = self.rng[ns]
+            mx, my, myaw = self._world_to_map(gx + rng.gauss(0, self.noise_xy),
+                                              gy + rng.gauss(0, self.noise_xy),
+                                              gyaw + rng.gauss(0, self.noise_yaw))
             ox, oy, oyaw = self.odom[ns]
             # map->odom = map->base * inverse(odom->base)
             tyaw = wrap_angle(myaw - oyaw)
@@ -92,7 +106,8 @@ class SimPositioning(Node):
             else:
                 px, py, pyaw = self.map_odom[ns]
                 a = self.alpha
-                self.map_odom[ns] = (px + a * (tx - px), py + a * (ty - py), wrap_angle(pyaw + a * wrap_angle(tyaw - pyaw)))
+                self.map_odom[ns] = (px + a * (tx - px), py + a * (ty - py),
+                                     wrap_angle(pyaw + a * wrap_angle(tyaw - pyaw)))
 
     def _broadcast(self):
         now = self.get_clock().now().to_msg()
