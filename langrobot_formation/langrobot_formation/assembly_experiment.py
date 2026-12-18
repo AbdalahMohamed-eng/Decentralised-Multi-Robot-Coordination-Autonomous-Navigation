@@ -1,0 +1,210 @@
+"""ROS-free logic of the experiment 'assemble from a scattered start, then navigate'
+(docs/EXPERIMENT_FORMATION_ASSEMBLY.md). The Gazebo side is ``probe_assembly.py`` (scenario ``uf_assemble``).
+
+Nothing here talks to ROS or Gazebo. Result labels (never mix them):
+  PLANNED (recomputed)  the mission's own feasibility check + multi-robot planner, run offline on the exact poses
+                        the simulator spawns for a seed (``prior_map.deployment``); NOT the Tier 1 numbers
+  GAZEBO-EXECUTED       measured in a Gazebo run from ground truth
+"""
+import hashlib
+import json
+import math
+import os
+import random
+import statistics
+
+PLANNED = 'PLANNED (recomputed, offline)'
+EXECUTED = 'GAZEBO-EXECUTED'
+
+# Experiment constants (decided 2026-12-18; tolerances are the code's, see docs/EXPERIMENT_FORMATION_ASSEMBLY.md)
+HOLD_S = 10.0                  # assembled = within tolerance for this long, continuously
+ASSEMBLY_TIMEOUT_SIM_S = 600.0
+STATIC_YAW_TOL = 0.6           # swarm_mission.py static_yaw_tolerance default
+ROUTE_D03 = ('D-03', 'W1', (4.0, 0.0, 0.0))   # tier2_matrix.py W['W1'], S06 'column route W1'
+
+# nav outcomes
+NAV_REFUSED_STATIC = 'NAV_REFUSED_STATIC'
+NAV_SUCCEEDED, NAV_FAILED, NAV_NOT_RUN = 'SUCCEEDED', 'FAILED', 'NOT_RUN'
+
+
+# ---------------------------------------------------------------- hashes and layouts
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as fh:
+        for chunk in iter(lambda: fh.read(1 << 16), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def sha256_json(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def layout_from_poses(seed, poses, namespaces):
+    """Canonical, hashable record of a start layout. poses[0] is the leader (prior_map.deployment)."""
+    if len(poses) != len(namespaces):
+        raise ValueError(f'{len(poses)} poses for {len(namespaces)} robots')
+    body = {ns: [round(float(v), 4) for v in p] for ns, p in zip(namespaces, poses)}
+    return {'seed': int(seed), 'source': 'prior_map.deployment (the simulator spawn poses)',
+            'poses': body, 'sha256': sha256_json(body)}
+
+
+def pose_difference(layout, observed):
+    """Largest position difference [m] between the layout and observed ground-truth poses {ns: (x, y, yaw)}."""
+    return max(math.hypot(observed[ns][0] - p[0], observed[ns][1] - p[1]) for ns, p in layout['poses'].items())
+
+
+def trial_order(seed, formations, master_seed):
+    """Randomised formation order within one layout; reproducible from (master_seed, seed) and recorded."""
+    names = sorted(formations)
+    random.Random(f'{master_seed}|{seed}').shuffle(names)
+    return names
+
+
+# ---------------------------------------------------------------- assembled = in tolerance for HOLD_S
+class HoldTracker:
+    """Feeds on (t, {robot: (position error, yaw error)}). ``assembled_at`` is the START of the first window of
+    ``hold_s`` seconds during which every robot was within tolerance at every sample (None until then)."""
+
+    def __init__(self, n_robots, tol_pos, tol_yaw, hold_s=HOLD_S):
+        self.n, self.tol_p, self.tol_y, self.hold = n_robots, tol_pos, tol_yaw, hold_s
+        self.start = None
+        self.assembled_at = None
+        self.breaks = 0
+
+    def ok(self, errors):
+        return len(errors) == self.n and all(e[0] <= self.tol_p and e[1] <= self.tol_y for e in errors.values())
+
+    def update(self, t, errors):
+        if self.assembled_at is not None:
+            return True
+        if self.ok(errors):
+            if self.start is None:
+                self.start = t
+            if t - self.start >= self.hold:
+                self.assembled_at = self.start
+                return True
+        else:
+            if self.start is not None:
+                self.breaks += 1
+            self.start = None
+        return False
+
+
+# ---------------------------------------------------------------- offline planned values
+class OfflinePlanner:
+    """Runs exactly what swarm_mission does for a first assembly from AWAITING_FORMATION (swarm_mission.py:1649):
+    anchor = the rendezvous, a single anchor step (0.0), MultiParams from the config transformed by
+    transition_multi_params, FeasibilityParams(plan_clearance)."""
+
+    def __init__(self, cfg, world_sdf, registry_file):
+        from langrobot_formation import formation_feasibility as ff
+        from langrobot_formation.assembly_planner import AssemblyPlanner, PlannerParams
+        from langrobot_formation.multi_robot_assembly import MultiParams
+        from langrobot_formation.prior_map import load_prior_map
+        from langrobot_formation.robot_registry import load_registry
+        self.ff, self.cfg = ff, cfg
+        a, pm = cfg['assembly'], cfg['prior_map']
+        self.reg = load_registry(registry_file)
+        self.namespaces = [self.reg.leader.namespace] + [r.namespace for r in self.reg.followers]
+        self.grid = load_prior_map(world_sdf, pm['bounds'], pm.get('resolution', 0.05),
+                                   [tuple(b) for b in pm.get('extra_obstacles', [])])
+        self.planner = AssemblyPlanner(self.grid, PlannerParams(
+            margin=float(a['plan_clearance']) - PlannerParams.circle_radius))
+        sim = a.get('simultaneous', {}) or {}
+        mp = MultiParams(**{k: type(getattr(MultiParams, k))(v) for k, v in sim.items()
+                            if k in MultiParams.__dataclass_fields__})
+        self.mp = ff.transition_multi_params(mp)
+        self.fp = ff.FeasibilityParams(slot_clearance=float(a['plan_clearance']))
+        self.rendezvous = tuple(float(v) for v in a['rendezvous'])
+
+    def layout(self, seed, world_sdf):
+        from langrobot_formation.prior_map import deployment
+        poses, _, _ = deployment(self.cfg, world_sdf, seed)
+        return layout_from_poses(seed, poses, self.namespaces)
+
+    def plan(self, formation, layout, scale=1.0):
+        """-> dict with label PLANNED; level / reason are the planner's own."""
+        from langrobot_formation import formation_catalog as fc
+        out = {'label': PLANNED, 'formation': formation, 'seed': layout['seed'], 'layout_sha256': layout['sha256']}
+        try:
+            shape = fc.build(formation, {'scale': scale} if scale != 1.0 else {})
+        except fc.FormationError as ex:
+            return dict(out, level=fc.GEOMETRY_INVALID, assemblable=False, drivable=None, reason=str(ex))
+        starts = {self.reg.id_of(ns): tuple(layout['poses'][ns]) for ns in self.namespaces}
+        rep, tried = self.ff.find_assembly(shape, self.rendezvous, self.grid, self.planner, starts,
+                                           self.reg.leader.id, self.mp, self.fp, (0.0,))
+        keys = ('planned_makespan_s', 'total_path_m', 'max_path_m', 'min_footprint_gap_m', 'min_obstacle_gap_m',
+                'planned_min_disc_distance_m', 'sequential_time_s', 'cusps')
+        return dict(out, level=rep.level, assemblable=rep.level == fc.ASSEMBLABLE, drivable=shape.drivable,
+                    reason=rep.problems[0][1] if rep.problems else '',
+                    n_problems=len(rep.problems), **{k: rep.metrics.get(k) for k in keys})
+
+
+# ---------------------------------------------------------------- manifest
+def build_manifest(**kw):
+    """Plain dict, written once per run, never overwritten (the caller refuses an existing file)."""
+    required = ('git_commit', 'git_dirty', 'world_file', 'world_sha256', 'seed', 'layout_sha256', 'formation',
+                'ros_distro', 'gazebo_version', 'start_time', 'package_paths')
+    missing = [k for k in required if k not in kw]
+    if missing:
+        raise ValueError(f'manifest lacks {missing}')
+    return dict(kw)
+
+
+def write_new(path, obj):
+    """Create ``path`` exclusively: a run record is never overwritten."""
+    with open(path, 'x') as fh:
+        json.dump(obj, fh, indent=1, default=str)
+
+
+def package_origin(module):
+    return os.path.realpath(module.__file__)
+
+
+# ---------------------------------------------------------------- classification of a trial
+def verdict(executed):
+    """executed = dict of the probe's assembly record -> 'ASSEMBLED' | 'FAILED' (never INFEASIBLE: that is decided
+    offline, before any session)."""
+    return 'ASSEMBLED' if executed.get('assembled_at_s') is not None else 'FAILED'
+
+
+def nav_record(drivable, refused_message=None, result=None):
+    """Navigation outcome of the direct goal after assembly."""
+    if refused_message and not drivable:
+        return {'outcome': NAV_REFUSED_STATIC, 'message': refused_message}
+    if result is None:
+        return {'outcome': NAV_NOT_RUN}
+    return {'outcome': NAV_SUCCEEDED if result == 'SUCCEEDED' else NAV_FAILED, 'nav_result': result}
+
+
+# ---------------------------------------------------------------- analysis
+def _ms(vals):
+    vals = [v for v in vals if v is not None]
+    if not vals:
+        return None, None, 0
+    return (statistics.fmean(vals), statistics.stdev(vals) if len(vals) > 1 else 0.0, len(vals))
+
+
+def summarise(rows):
+    """rows: one dict per (layout, formation) with keys seed, formation, status in
+    {ASSEMBLED, FAILED, INFEASIBLE}, executed_s, planned_s. Returns per-formation mean/sd over ASSEMBLED rows
+    (counts of FAILED / INFEASIBLE reported separately) and per-layout ranks of the executed time."""
+    forms = sorted({r['formation'] for r in rows})
+    table = {}
+    for f in forms:
+        mine = [r for r in rows if r['formation'] == f]
+        ok = [r for r in mine if r['status'] == 'ASSEMBLED']
+        em, es, en = _ms([r['executed_s'] for r in ok])
+        pm, ps, pn = _ms([r.get('planned_s') for r in ok])
+        table[f] = {'executed_mean_s': em, 'executed_sd_s': es, 'n_assembled': en, 'planned_mean_s': pm,
+                    'planned_sd_s': ps, 'n_failed': sum(r['status'] == 'FAILED' for r in mine),
+                    'n_infeasible': sum(r['status'] == 'INFEASIBLE' for r in mine)}
+    ranks = {}
+    for seed in sorted({r['seed'] for r in rows}):
+        ok = sorted((r for r in rows if r['seed'] == seed and r['status'] == 'ASSEMBLED'),
+                    key=lambda r: r['executed_s'])
+        ranks[seed] = {r['formation']: i + 1 for i, r in enumerate(ok)}
+    return {'label': EXECUTED, 'per_formation': table, 'ranks_by_layout': ranks,
+            'caveat': 'a handful of layouts gives an indicative ranking, not statistical proof; executed times '
+                      'may differ from planned ones'}
