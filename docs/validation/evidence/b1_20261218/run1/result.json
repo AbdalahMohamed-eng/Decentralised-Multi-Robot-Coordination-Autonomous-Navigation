@@ -1,0 +1,2245 @@
+{
+ "session": "B1W",
+ "env": "warehouse",
+ "seed": 1,
+ "trials": [
+  {
+   "id": "A-01",
+   "group": "A",
+   "kind": "S",
+   "session": "B1W",
+   "env": "warehouse",
+   "seed": 1,
+   "op": "init",
+   "target": "column",
+   "outcome": "PASS",
+   "criteria": {
+    "reached_READY": true,
+    "no_collision": true
+   },
+   "metrics": {
+    "reached": true,
+    "phase": "READY",
+    "sim_s": 117.6,
+    "wall_s": 539.9,
+    "travelled_gt_m": {
+     "leader": 12.199,
+     "follower_1": 4.512,
+     "follower_2": 8.663,
+     "follower_3": 8.52,
+     "follower_4": 11.58,
+     "follower_5": 9.598,
+     "follower_6": 6.568
+    },
+    "new_collisions": [],
+    "min_centre_m": 0.6356745032621306
+   },
+   "note": "existing mission assembly path",
+   "expected": ""
+  },
+  {
+   "id": "B-01",
+   "group": "B",
+   "kind": "S",
+   "session": "B1W",
+   "env": "warehouse",
+   "seed": 1,
+   "op": "hold",
+   "target": null,
+   "outcome": "PASS",
+   "criteria": {
+    "all_still": true,
+    "phase_unchanged": true
+   },
+   "metrics": {
+    "watch": {
+     "max_final_cmd_mps": {
+      "leader": 0.0,
+      "follower_1": 0.0,
+      "follower_2": 0.0,
+      "follower_3": 0.0,
+      "follower_4": 0.0,
+      "follower_5": 0.0,
+      "follower_6": 0.0
+     },
+     "moved_m": {
+      "leader": 0.0,
+      "follower_1": 0.0,
+      "follower_2": 0.0,
+      "follower_3": 0.0,
+      "follower_4": 0.0,
+      "follower_5": 0.0,
+      "follower_6": 0.0
+     },
+     "all_still": true
+    },
+    "drift_gt": {
+     "leader": [
+      0.0,
+      0.0
+     ],
+     "follower_1": [
+      0.0,
+      0.0
+     ],
+     "follower_2": [
+      0.0,
+      0.0
+     ],
+     "follower_3": [
+      0.0,
+      0.0
+     ],
+     "follower_4": [
+      0.0,
+      0.0
+     ],
+     "follower_5": [
+      0.0,
+      0.0
+     ],
+     "follower_6": [
+      0.0,
+      0.0
+     ]
+    },
+    "phase_before": "READY",
+    "phase_after": "READY",
+    "min_footprint_gap_m": 0.421,
+    "min_obstacle_gap_m": 0.756
+   },
+   "note": "",
+   "expected": ""
+  },
+  {
+   "id": "D-03",
+   "group": "D",
+   "kind": "S",
+   "session": "B1W",
+   "env": "warehouse",
+   "seed": 1,
+   "op": "nav",
+   "target": null,
+   "outcome": "PASS",
+   "criteria": {
+    "nav2_succeeded": true,
+    "followers_holding_at_end": true,
+    "no_cross_track_safety_stop": true,
+    "gt_outline_gap_ge_0_10": true,
+    "no_collision_or_contact": true
+   },
+   "metrics": {
+    "result": "SUCCEEDED",
+    "sim_s": 9.4,
+    "wall_s": 43.9,
+    "goal_error_gt_m": 0.169,
+    "followers_holding_end": true,
+    "follower_states_end": {
+     "follower_1": 2,
+     "follower_2": 2,
+     "follower_3": 2,
+     "follower_4": 2,
+     "follower_5": 2,
+     "follower_6": 2
+    },
+    "max_cross_track_m": {
+     "follower_1": 0.032,
+     "follower_2": 0.024,
+     "follower_3": 0.017,
+     "follower_4": 0.031,
+     "follower_5": 0.033,
+     "follower_6": 0.014
+    },
+    "safety_stop_followers": [],
+    "min_follower_gap_ahead_m": 0.706,
+    "min_footprint_gap_m": 0.381,
+    "min_obstacle_gap_m": 0.525,
+    "travelled_gt_m": {
+     "leader": 2.213,
+     "follower_1": 2.233,
+     "follower_2": 2.252,
+     "follower_3": 2.261,
+     "follower_4": 2.225,
+     "follower_5": 2.222,
+     "follower_6": 2.261
+    },
+    "collisions": [],
+    "contacts": []
+   },
+   "note": "column goal [4.0, 0.0, 0.0]",
+   "expected": ""
+  }
+ ],
+ "outcomes": {
+  "A-01": "PASS",
+  "B-01": "PASS",
+  "D-03": "PASS"
+ },
+ "pass": true,
+ "serious": [],
+ "_collisions": [],
+ "_min_pair_centre_m": 0.636,
+ "_min_pair": "follower_4-follower_1",
+ "_safety_transitions": [
+  [
+   0.05,
+   "leader",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_2",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_3",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_4",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_1",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_6",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_5",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.5,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   1.85,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   3.4,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   4.3,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   5.2,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   6.15,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   6.85,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   23.2,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   24.6,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   25.36,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   25.56,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   25.6,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   25.95,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   36.36,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   38.8,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   39.96,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   43.8,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   44.3,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   45.1,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   45.25,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   45.45,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   45.75,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   46.05,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   46.3,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   46.5,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   46.95,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   48.4,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   48.95,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   49.0,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   49.05,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   49.16,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   49.2,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   50.25,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   50.55,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   50.6,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   50.65,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   50.85,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   51.05,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   51.1,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   51.15,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   51.15,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   51.25,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   51.3,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   51.35,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   52.1,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   52.35,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   53.55,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   53.65,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   53.9,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   53.96,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   54.0,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   55.46,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   55.56,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   55.65,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   55.76,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   55.85,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   56.0,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   56.1,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   56.3,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   56.5,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   56.85,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   56.9,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   56.95,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   57.0,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   57.06,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   57.15,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   57.2,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   57.25,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   57.25,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   57.3,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   57.7,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   57.95,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   58.7,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   58.76,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   58.9,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   59.15,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   59.3,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   59.9,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   59.95,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   60.05,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   60.3,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   60.6,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   60.6,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   60.85,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   61.0,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   61.65,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   63.0,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   63.15,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   63.25,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   63.45,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   63.6,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   63.65,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   64.25,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   64.26,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   64.5,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   64.8,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   65.05,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   65.1,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   65.65,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   65.75,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   66.0,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   66.25,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   66.55,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   66.7,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   67.55,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   67.6,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   67.8,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   68.0,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   68.36,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   68.4,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   68.5,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   68.55,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   69.4,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   69.76,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   69.85,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   70.06,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   71.3,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   71.56,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   71.65,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   71.75,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   72.7,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   73.15,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   73.3,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   73.75,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   73.8,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   73.8,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   74.8,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   74.85,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   75.35,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   76.6,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   76.6,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   76.65,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   76.7,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   76.85,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   77.05,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   77.3,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   77.5,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   77.7,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   80.55,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   80.6,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   80.6,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   80.76,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   80.8,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   81.0,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   81.2,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   81.25,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   81.56,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   81.95,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   82.05,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   82.05,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   82.05,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   82.55,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   82.9,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   83.45,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   86.05,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   87.0,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   87.75,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   88.65,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   88.75,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   112.56,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   113.1,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   113.4,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   113.65,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   114.65,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   114.8,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   115.16,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   115.27,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   115.45,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   115.55,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   115.75,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   115.85,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   118.15,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   118.35,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   119.5,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   121.4,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   121.55,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   122.96,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   123.26,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   190.55,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   194.75,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   194.85,
+   "follower_3",
+   1,
+   ""
+  ]
+ ],
+ "_phases": [
+  [
+   6.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   7.5,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.6,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.6,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.7,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.7,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.8,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.8,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.9,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.9,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   8.0,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   8.0,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   8.1,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   8.1,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   8.2,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   8.2,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   8.2,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   11.3,
+   "AWAITING_FORMATION: select a formation: mission_cli assemble <number>"
+  ],
+  [
+   11.6,
+   "GLOBAL_ASSEMBLY_PLANNING: planning 7 robots (Hybrid A* + space-time reservation)"
+  ],
+  [
+   17.9,
+   "AWAITING_CONFIRMATION: column: planned 72 s, confirm with: mission_cli confirm"
+  ],
+  [
+   17.9,
+   "ASSEMBLY_EXECUTION: 0/72 s"
+  ],
+  [
+   89.9,
+   "FORMATION_VERIFICATION: waiting for all robots to stand still"
+  ],
+  [
+   109.9,
+   "FORMATION_VERIFICATION: correcting 1 robot(s) one at a time"
+  ],
+  [
+   110.0,
+   "FORMATION_VERIFICATION: creep correction: formation drives slowly forward"
+  ],
+  [
+   110.1,
+   "FORMATION_VERIFICATION: formation valid; activating leader-follower control"
+  ],
+  [
+   126.1,
+   "READY: column assembled: 2D Goal Pose, or exploration_cli start"
+  ],
+  [
+   189.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   189.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   189.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   189.3,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   189.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   189.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   189.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   189.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   189.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   189.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   189.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.79 m"
+  ],
+  [
+   189.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.78 m"
+  ],
+  [
+   189.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   189.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   189.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   189.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   190.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   190.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   190.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   190.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   190.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   190.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   190.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   190.3,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   190.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   190.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   190.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   190.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   190.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   190.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   190.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   190.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   190.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   190.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   190.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   190.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   191.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   191.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   191.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   191.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   191.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   191.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   191.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   191.3,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   191.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   191.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   191.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   191.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   191.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   191.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   191.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.70 m"
+  ],
+  [
+   191.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   191.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   191.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   191.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.69 m"
+  ],
+  [
+   191.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   192.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   192.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   192.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   192.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.70 m"
+  ],
+  [
+   192.3,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   192.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   192.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.71 m"
+  ],
+  [
+   192.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   192.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   192.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   192.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   192.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   193.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.3,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.72 m"
+  ],
+  [
+   193.3,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   193.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   193.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   193.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   193.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.73 m"
+  ],
+  [
+   193.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   193.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   193.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   193.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   193.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   194.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   194.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   194.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   194.3,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   194.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   194.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   194.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   194.9,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.0,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   195.1,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   195.2,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   195.3,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   195.4,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   195.5,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.77 m"
+  ],
+  [
+   195.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.6,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.76 m"
+  ],
+  [
+   195.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.74 m"
+  ],
+  [
+   195.7,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   195.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   195.8,
+   "NAVIGATING: goal (-6.7, -8.3): leader on Nav2, 6 followers on its path; min gap 0.75 m"
+  ],
+  [
+   195.9,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   195.9,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.0,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.0,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.1,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.1,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.2,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.2,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.2,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.3,
+   "NAVIGATING: goal (-6.7, -8.3) reached by the leader; followers closing up"
+  ],
+  [
+   196.4,
+   "ARRIVED: goal (-6.7, -8.3) reached; all 7 robots stopped. Give another goal."
+  ]
+ ],
+ "_fleet_events": [],
+ "_fleet_final": {
+  "t": 198.4,
+  "swarm": "RUN",
+  "reason": "",
+  "resume_code": "",
+  "counter": 0,
+  "blockers": [],
+  "all_armed": true,
+  "formation": {
+   "state": "INTACT",
+   "reason": "",
+   "detached": []
+  },
+  "preserved_goal": null,
+  "leadership": {
+   "epoch": 1,
+   "leader_id": 1,
+   "state": "ACTIVE"
+  },
+  "robots": {
+   "leader": {
+    "id": 1,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.04,
+    "pose": [
+     -6.635,
+     -8.155,
+     -1.764
+    ],
+    "pose_age_s": 0.0,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_1": {
+    "id": 2,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -6.475,
+     -6.659,
+     -1.711
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_2": {
+    "id": 3,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.0,
+    "pose": [
+     -6.287,
+     -4.281,
+     -1.578
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_3": {
+    "id": 4,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -6.568,
+     -7.447,
+     -1.666
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_4": {
+    "id": 5,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.04,
+    "pose": [
+     -6.389,
+     -5.846,
+     -1.629
+    ],
+    "pose_age_s": 0.03,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_5": {
+    "id": 6,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -6.354,
+     -5.053,
+     -1.652
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_6": {
+    "id": 7,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.0,
+    "pose": [
+     -6.235,
+     -3.495,
+     -1.646
+    ],
+    "pose_age_s": 0.0,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   }
+  }
+ },
+ "_sim_time_s": 198.5,
+ "_wall_time_s": 932.2
+}

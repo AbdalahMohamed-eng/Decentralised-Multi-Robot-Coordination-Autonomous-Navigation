@@ -1,0 +1,7 @@
+name: b1_uf_session_warehouse_B1W_s1
+date: 2026-12-18T20:31:28+02:00
+launch: langrobot_bringup swarm_sim.launch.py environment:=warehouse seed:=1 explore:=false gui:=true rviz:=true assembly_mode:=simultaneous
+probe: timeout 7200 python3 -u probe.py uf_session warehouse:B1W
+ROS_DOMAIN_ID=42 RMW=rmw_fastrtps_cpp ROS_LOCALHOST_ONLY=1 (private net namespace)
+feat/formation-transitions
+probe exit 0

@@ -99,6 +99,50 @@ gap stop, no reversing, steering limit, and closed-loop left/right 180° turns (
 bicycle model: cross-track < 0.12 m, along-track < 0.35 m, settles within 0.1 m. These tests check the
 control law only.
 
+## 4. B1 baseline evidence run, 2026-12-18 (GAZEBO-EXECUTED, GUI + RViz, commit 2c9875e + tooling-only commits)
+
+New evidence tooling, **not** Tier 2 S01 (S01 was factory, headless): session `B1W` on **warehouse**, seed 1 = A-01 column
+assembly -> B-01 60 s hold -> D-03 route W1. Folder: `docs/validation/evidence/b1_20261218/` (manifest.json has commit,
+versions, package paths, world hash, file hashes). Ubuntu 22.04, ROS 2 Humble (ros-humble-desktop 0.10.0-1jammy.20261123),
+Gazebo Fortress (ign gazebo 6.18.0), after the 2026-12-16 apt upgrade. Code: worktree of 2c9875e built as overlay
+(`b1_dev/ws`), robot code unchanged. Command (one fresh session each):
+
+    cd b1_dev/ackermann_robot/langrobot_bringup/scripts/validation && B1_DELAY=90 ./b1_run.sh <prefix>
+    # = GUI=1 OVERLAY=b1_dev/ws/install/setup.bash ./regress.sh <prefix> 'uf_session:B1W@warehouse#1'
+
+| Run | Start | Trial | Result | Evidence |
+|---|---|---|---|---|
+| attempt0 | 20:21 | all | **NOT RUN** (sim lock held by another session, exit 3, nothing started) | `attempt0_lock_busy/` |
+| run1 (`b1`) | 20:31 | A-01 | **PASS** (probe): READY, sim 117.6 s / wall 539.9 s, min centre distance 0.636 m, 0 collisions | `run1/result.json`, `run1/probe.log` |
+| run1 | | B-01 | **PASS** (probe): all 7 robots still, drift 0.000 m, min footprint gap 0.421 m | `run1/result.json` |
+| run1 | | D-03 | **PASS** (probe): SUCCEEDED, goal error 0.169 m, max follower cross-track 0.033 m, min footprint gap 0.381 m, followers HOLDING; leader drove 2.2 m | `run1/result.json` |
+| run2 (`b1r2`) | 20:52 | A-01 | **FAIL**: stuck in FORMATION_VERIFICATION ("waiting for all robots to stand still") from 21:04; probe gave up at sim 367.3 s / wall 2584 s | `run2/result.json`, `run2/launch.log` |
+| run2 | | B-01, D-03 | **BLOCKED** (session start failed), not run | `run2/probe.log` |
+
+Whole run 1: sim 198.5 s in wall 932.2 s (real-time factor ~0.21, with Gazebo GUI, RViz and screen recording running).
+Node list (81 nodes incl. /leader/* Nav2, 6 followers, swarm_mission, slam_toolbox, rviz2): `ros_snapshots/node_list_ready.txt`.
+`ros2 topic hz` (wall-clock Hz, sampled in the READY/hold phase of run 1 with 9 probes in parallel, so low): leader scan ~1.5,
+leader odom ~4.6, follower_1/2 odom ~4.0/4.8, follower_1/2 cmd_vel_stamped ~3.5/3.3, follower_1/2 front ultrasonic ~2.5/2.2;
+`/leader/cmd_vel_stamped` published nothing while holding. Files `ros_snapshots/hz_*.txt`. These rates are NOT sim-time rates.
+
+Screenshots (run 2, Gazebo + RViz visible, RViz shows RobotModel/TF/Map/costmaps/Leader LiDAR display list): `screenshots/b1_20261218_assembly_early.png`
+(scattered robots), `..._assembly_mid.png` (EXECUTION), `..._column_verification.png` and `..._verification_wait.png` (7 robots
+in a column, RViz FORMATION_VERIFICATION). Video: not in git (`.gitignore` excludes `*.mp4`); 22 run-2 segments of 120 s (1280x720, 15 fps, H.264, 12-18 MB each) are in
+`~/ackermann_ws/validation_logs/20261218/b1_baseline/video/` with SHA-256 in manifest.json. Segments 001-012 show Gazebo + RViz
+(best: `b1r2_full_003.mp4`, assembly execution); later ones also show the Claude app window and are private.
+
+**Limits of this evidence (read before quoting):**
+* RViz confirmation: the screenshots and clip show RViz and Gazebo running; the owner has **not** yet checked the B1 route in
+  RViz. Run 1's PASS rests on the probe's ground-truth metrics. There is **no screenshot or video of the hold or of the route**:
+  run 1's recording was unusable (another window was in front) and run 2 never reached READY. Hold and route are therefore
+  probe-only (GAZEBO-EXECUTED, no visual proof).
+* 2c9875e still has the OLD stand-still check (replaced 2026-12-16 10:52, only in the live tree). Run 1 passed it (sim 36 s); run 2 never
+  did. The random wait is the cause of the run 2 failure. Assembly times are not comparable with runs after the fix.
+* One passing run does not show reliability: 1 PASS + 1 FAIL of 2 attempts at the same configuration. The start-up race B-27 did not occur.
+* D-03 goal is (4, 0, 0) in the world frame (about (-6.7, -8.3) in the map frame); the leader drove 2.2 m, not 4 m. D-01/D-02 (factory)
+  were not run; Tier 2 numbers remain as recorded on 2026-12-04.
+* `topic hz` values were sampled with parallel probes and a loaded machine. Simulation, not real-robot, evidence.
+
 ## Not tested / limitations
 
 * Moving obstacles, or obstacles appearing after the leader passed: followers have no sensors and would

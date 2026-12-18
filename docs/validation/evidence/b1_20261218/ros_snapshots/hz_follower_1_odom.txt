@@ -1,0 +1,10 @@
+2026-12-18T20:41:29+02:00
+WARNING: topic [/follower_1/odom] does not appear to be published yet
+average rate: 2.473
+	min: 0.099s max: 0.807s std dev: 0.30274s window: 4
+average rate: 2.931
+	min: 0.099s max: 0.807s std dev: 0.25078s window: 9
+average rate: 3.416
+	min: 0.033s max: 0.807s std dev: 0.23326s window: 14
+average rate: 3.982
+	min: 0.033s max: 0.807s std dev: 0.20917s window: 21

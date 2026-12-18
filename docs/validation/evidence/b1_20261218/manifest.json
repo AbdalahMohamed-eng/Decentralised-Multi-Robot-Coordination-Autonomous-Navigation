@@ -1,0 +1,252 @@
+{
+ "task": "B1 baseline evidence (leader + 6 followers column), GUI + RViz, warehouse, seed 1",
+ "label": "GAZEBO-EXECUTED (run 1 probe only; NOT checked in RViz by the owner) / run 2 FAILED to reach READY",
+ "new_evidence_tooling": "session B1W (A-01 -> 60 s hold B-01 -> D-03 route W1); NOT Tier 2 S01 (that was factory, headless)",
+ "base_commit": "2c9875e8ff3312abffcde0da8cf2dd6834dcc20d",
+ "run_commit_head": "117b7d66a42038823d9ecea81a11395ea22eea90",
+ "branch": "claude/b1-baseline-evidence",
+ "worktree_dirty_at_manifest_time": false,
+ "worktree": "/home/abdalah/ackermann_ws/b1_dev/ackermann_robot",
+ "code_state_note": "runs used the overlay built from commit 2c9875e plus tooling-only commits (regress.sh GUI switch, B1W session in tier2_matrix.py); no robot code changed. meta.txt written by sim_run.sh names the LIVE tree branch (feat/formation-transitions), not this worktree: ignore that line. 2c9875e still has the OLD stand-still check (see run 2).",
+ "ros_distro": "humble",
+ "ros2_humble_desktop_pkg": "0.10.0-1jammy.20261123.221435",
+ "gazebo": "ign gazebo 6.18.0 (Fortress; launch uses --force-version 6)",
+ "os": "Ubuntu 22.04.5 LTS",
+ "package_paths_overlay": {
+  "langrobot_bringup": "/home/abdalah/ackermann_ws/b1_dev/ws/install/langrobot_bringup",
+  "langrobot_formation": "/home/abdalah/ackermann_ws/b1_dev/ws/install/langrobot_formation",
+  "langrobot_msgs": "/home/abdalah/ackermann_ws/b1_dev/ws/install/langrobot_msgs"
+ },
+ "package_paths_base_install_not_overlaid": {
+  "ackermann_simulation": "/home/abdalah/ackermann_ws/install/ackermann_simulation",
+  "ackermann_description": "/home/abdalah/ackermann_ws/install/ackermann_description"
+ },
+ "base_install_note": "ackermann_* packages come from ~/ackermann_ws/install, a symlink install of the LIVE tree (dirty for langrobot_formation only; ackermann_simulation unchanged: see world hash)",
+ "world": {
+  "file": "/home/abdalah/ackermann_ws/install/ackermann_simulation/share/ackermann_simulation/worlds/warehouse.sdf",
+  "sha256": "1717f64b800e7eb446ac3f36af16135570daef2d7c831c0cdbd9fad7cc231005"
+ },
+ "seed": 1,
+ "environment": "warehouse",
+ "formation": "column",
+ "assembly_mode": "simultaneous",
+ "layout_hash": "not recorded by the tooling",
+ "sensor_settings": "defaults of swarm_sim.launch.py (LiDAR leader, ultrasonic safety); not changed",
+ "command": "cd b1_dev/ackermann_robot/langrobot_bringup/scripts/validation && B1_DELAY=90 ./b1_run.sh <prefix>  # = GUI=1 OVERLAY=b1_dev/ws/install/setup.bash regress.sh <prefix> uf_session:B1W@warehouse#1",
+ "runs": {
+  "attempt0": {
+   "start": "2026-12-18T20:21:04+02:00",
+   "outcome": "NOT RUN: sim lock held by another session (exit 3), no simulation started"
+  },
+  "run1": {
+   "prefix": "b1",
+   "start": "2026-12-18T20:31:23+02:00",
+   "dir": "run1",
+   "outcome": "probe A-01 PASS, B-01 PASS, D-03 PASS",
+   "sim_s": 198.5,
+   "wall_s": 932.2,
+   "video": "unusable (Claude app window in front); not published"
+  },
+  "run2": {
+   "prefix": "b1r2",
+   "start": "2026-12-18T20:50:57+02:00",
+   "dir": "run2",
+   "outcome": "A-01 FAIL (stuck in FORMATION_VERIFICATION, probe gave up), B-01/D-03 BLOCKED",
+   "sim_s": 367.3,
+   "wall_s": 2584.4
+  }
+ },
+ "files": {
+  "attempt0_lock_busy/b1_attempt0_START_TIME.txt": "06a36870e276f1b075c0a1096bf1a537806f614a2c28e4bc4f70a9fa4b2255ea",
+  "attempt0_lock_busy/b1_attempt0_lockbusy.out": "722ae0a8ca2aae28e3aae5029772e253edd7408367b69e2f02a2bafe81c2bc81",
+  "ros_snapshots/hz_follower_1_cmd_vel_stamped.txt": "bac00e3b5979a9e4929b631c3be9643f77affc8fb02cfa334ea27a879c281224",
+  "ros_snapshots/hz_follower_1_odom.txt": "ba65107c1081116596ce8aa49cf7b0535b7c7d4288bfcd1fd3b6fc5628e1b8c8",
+  "ros_snapshots/hz_follower_1_ultrasonic_front_array_scan.txt": "1c5f0bcb56969f6ef1bf461fbb56f09a5de43dcb9dd5b28ba83f2320b6a475b9",
+  "ros_snapshots/hz_follower_2_cmd_vel_stamped.txt": "b1d4d5a2d1f371b7630075919241ad889b80c3d57788b8eb67a8ba82fe5560e7",
+  "ros_snapshots/hz_follower_2_odom.txt": "dd1ea003a6efce957e37a3fd18390b95f1efddbf26a96e9339d054c78d2ce924",
+  "ros_snapshots/hz_follower_2_ultrasonic_front_array_scan.txt": "a2615d5338f6f887a741244a26d99ce76838ef15c42cebae669ca2218a264c85",
+  "ros_snapshots/hz_leader_cmd_vel_stamped.txt": "69729b6e89c7dc7f84a1bf94f5d5c27c258a84787ccadc38a411a1e308d2461f",
+  "ros_snapshots/hz_leader_odom.txt": "aa7b1048c2b74008878346df59bbb4468bf70910ee35faf458cb2506f03290d0",
+  "ros_snapshots/hz_leader_scan.txt": "44aa656dffd7cbdecd6ad8e5020376f1c153a1ac6eeaaa53d54002b23089f463",
+  "ros_snapshots/node_list_ready.txt": "e2f04bbb2a3371719aa8f000904e1e0400f3bf5c517297aefe80d7f79de76c93",
+  "ros_snapshots/node_list_t1.txt": "c89c53fc86f9747b7c28d966755c70ff09259b8a57881f77d0417cef3ae9755a",
+  "ros_snapshots/ns_ros.sh": "d6bcded47e103530a4072833616ed197aad4b823797620e926295175f1867f84",
+  "ros_snapshots/topics_matching.txt": "27b275577c1a8a935906a39c9dc5e73d85e1a49a43c23da3e302e7a26df7918a",
+  "run1/START_TIME.txt": "ff44b83d1d09923aee9ca54c63569dddd0e2b5a9a61baf991620478dd079b8b2",
+  "run1/b1_run.out": "5bd63c764a9d63443f0a3e5d1833f67739ae0d3f615b659541739d7cbe8fce3a",
+  "run1/launch.log": "8a0209b361942c33c35246226a75769521321efe6e024a68dde812c72ac4a58b",
+  "run1/meta.txt": "88ece4beed6c5827887ab75dd85878071158ae8421d4621b14abdbc3b2567915",
+  "run1/probe.log": "fbdfd774243c21a020c525ad9e23309aa0bca09744993c5932bdac10411f9b54",
+  "run1/result.json": "8b8510dbad12bfddf7e5964add08d88fb44d3f92f2cd929a7be6836a351cf11f",
+  "run2/START_TIME.txt": "4d5c2dcceff6cf6932b9320b53bff0fbb589d789a554465a7941aa3111363053",
+  "run2/b1_run.out": "e0256140dee712807c8a62a07c95f0d5941b567aa7c5a67297bf5af882645897",
+  "run2/launch.log": "762e455ef6554b7ce231d022be55ad896fe910560f36538a107ec0b211e067ec",
+  "run2/meta.txt": "d37a637fb8b87af54ff077732d405a0edd716355ff081ec0e5b30ec76a0e38c6",
+  "run2/probe.log": "cb60d9d29c40a2d3459cf67e9adfbbc3047e6e73a77aec1d395731e15dfe0062",
+  "run2/result.json": "8a80055a715d7f86111ea3bb72377c2e39d1ed79d160e2d39b135de4539ec93f",
+  "screenshots/b1_20261218_assembly_early.png": "dda09e772985902e1d79588a16b0004f4a1c20245fb8d2f72791708551da4534",
+  "screenshots/b1_20261218_assembly_mid.png": "c894c72d2152cb3c170f632fd1196ac0f94a026566a8644d386ff5aa191014f4",
+  "screenshots/b1_20261218_column_verification.png": "47ec0ef9d098dba8822e462d571406617d41e4afeae9f93d956f8448e4641323",
+  "screenshots/b1_20261218_verification_wait.png": "af31b8221dbeb1929133937402748047cf2c84e148f75b646169a21a91a06305",
+  "video/b1r2_tile.log": "166f6b215f60389972948a55924398f3da613b5ff8105e70cf7ab102397a657b"
+ },
+ "outside_git": {
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_000.mp4": {
+   "sha256": "c1722e22c3fb044fa07dc4636d37cd66a686b62161f70802c7d97fb86c5036f3",
+   "bytes": 16657456,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_001.mp4": {
+   "sha256": "f5fe0dec31e291aa2444943e775e36caad22e2e0f70aac170e48e1d93c7a9e4f",
+   "bytes": 17715363,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_002.mp4": {
+   "sha256": "ebe59507bbfb87382d1affd99e900159bdb0ae4cd69ed873b6cfb0611e41a689",
+   "bytes": 17744595,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_003.mp4": {
+   "sha256": "ab3d5e4901267199a63eab038c50896e10bb6f7e0d3eed32ce086b4ae9d9f577",
+   "bytes": 17746726,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_004.mp4": {
+   "sha256": "208e72245fd395b742bbacd3c50dba5cf2a5374a1c32ede6c89f8e68a84f4d7b",
+   "bytes": 17698808,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_005.mp4": {
+   "sha256": "2146db1312d5c61f77b43044b9a8d5f1fd130adcdecefffaceff5b51545a1c42",
+   "bytes": 17716315,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_006.mp4": {
+   "sha256": "66170d8c2dcb485dce9a629fdcd7266d6acac27b9384c2f757d3a6fb44a95f3a",
+   "bytes": 17716617,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_007.mp4": {
+   "sha256": "29174b12ab5f43d0d00a66b4eac2d0ce300b7efda35d0ed30b9b46cac4c12de2",
+   "bytes": 17733652,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_008.mp4": {
+   "sha256": "8eb7b9885e0eb25ccce8d0f92e978f021568aaab39113b4ca3b738fba2e7a16c",
+   "bytes": 17787107,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_009.mp4": {
+   "sha256": "edee4a15e2fe0754a81c718bf2637cedb6f29b5d529816b350eef8ac08ab602b",
+   "bytes": 17738471,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_010.mp4": {
+   "sha256": "d4bccbf6a06724bb7f0f2f7bf609d39159bf8db68d3d5199cae49c17ffaebcee",
+   "bytes": 17701596,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_011.mp4": {
+   "sha256": "40c8c66fad1b38693e573f0af6bf34973b94521323ea062569110fe45f537bc7",
+   "bytes": 17726547,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_012.mp4": {
+   "sha256": "2cbbab0bf5fdef7dfabca02a647349d1846fee961146d78125b155cb884eb67b",
+   "bytes": 16896515,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_013.mp4": {
+   "sha256": "64aa8316e987a14c3f28a1cd26f55dd9fa27cbc8bf4d89ce47f41cfb069c4d08",
+   "bytes": 16448765,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_014.mp4": {
+   "sha256": "df0af171fe145884258c73342e90dcedfdca9de0f35435048ffdf24e962543e9",
+   "bytes": 16773319,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_015.mp4": {
+   "sha256": "b97d88ab6e4d2496b9fa942e6e547e6b2deb4ae93ee36ad8ae93b328ae060564",
+   "bytes": 16513546,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_016.mp4": {
+   "sha256": "bf35a67479a28259f520d91c7d57304d34b5c0c8748a8c2bf91b2773828fdc23",
+   "bytes": 15453635,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_017.mp4": {
+   "sha256": "dd9db1ffa987226aaa7d6c02ea542e91e30f19906e910528921f3ed334f57d87",
+   "bytes": 15028012,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_018.mp4": {
+   "sha256": "d05997e511aefa36d071be118b0e825b14cee4ae5605bc3e40f62d2eae066460",
+   "bytes": 15957884,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_019.mp4": {
+   "sha256": "eae03abf8ebb0b4ac56ecf230ead881f884cc4d0e41f6973d33b9e11d2031467",
+   "bytes": 16837056,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_020.mp4": {
+   "sha256": "7913182d4b2dc4547cb9683795b3475a7f7bff37df81d58d7d74e9f64b7a8246",
+   "bytes": 16771400,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/video/b1r2_full_021.mp4": {
+   "sha256": "f27fccb5921f83f9ab89adfbea38c3e4bd7988cacfeff3a2a1d056498d4fd54e",
+   "bytes": 11705528,
+   "note": "run 2 desktop recording segment (120 s each); segments 001-012 show Gazebo+RViz, later ones also show the Claude app window (private): do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_000.mp4": {
+   "sha256": "4890b413e593d65e6014d5726d48d3332916520720b7caf7519dba679d4734bc",
+   "bytes": 16207711,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_001.mp4": {
+   "sha256": "b1be0c5a5b3ee0faeafe629c254dab0007c96cbb8e557d6b80705af6ed6787c9",
+   "bytes": 16727858,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_002.mp4": {
+   "sha256": "e93549f75d3167fe8332d5fcaf0d5efaa4c5de4a8804a33a3610b22486c26096",
+   "bytes": 16618332,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_003.mp4": {
+   "sha256": "76242d70f3e48ff0dfc2336592aad2e5b70856a6fe80e282587c930b8d4763b6",
+   "bytes": 14418699,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_004.mp4": {
+   "sha256": "4f7f6752b881fa38174492639834873e5e2ffa51d9c43928671f47ccb72a0385",
+   "bytes": 14052270,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_005.mp4": {
+   "sha256": "d6c6f0a1a479424c432575cae89bce024fbd551c2c3c55ad5d44cd059c06482c",
+   "bytes": 14012183,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_006.mp4": {
+   "sha256": "8accfc12ec649ccaab9184880985abd0d27a2a5ddc949c3d82f515dd14990477",
+   "bytes": 14261020,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_007.mp4": {
+   "sha256": "4dd0981364a11d89d945278c036353a0777429033ab4c1c5b3a074e18490f884",
+   "bytes": 14583615,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  },
+  "/home/abdalah/ackermann_ws/validation_logs/20261218/b1_private_unusable_video_run1/b1_full_008.mp4": {
+   "sha256": "e9c5147a7b9133fe81441bae2800f26992ce7de1d5792227957a1a894073d637",
+   "bytes": 424668,
+   "note": "run 1 recording, shows the Claude app and private sidebar: private, do not publish"
+  }
+ },
+ "tooling_state_at_run": "run 1: worktree = 2c9875e + commits 47b8975, 33540ca + uncommitted b1_run.sh (first version). run 2: same + b1_run.sh/tile_windows.py (committed afterwards as 117b7d6). Robot code identical to 2c9875e.",
+ "video_note": "*.mp4 is in the repo .gitignore, so no video is committed. Best clip: validation_logs/20261218/b1_baseline/video/b1r2_full_003.mp4 (run 2, assembly execution, 21:02-21:04 clock approx., 1280x720, 15 fps, H.264). Others listed in outside_git with SHA-256."
+}

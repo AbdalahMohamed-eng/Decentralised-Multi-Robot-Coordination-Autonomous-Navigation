@@ -1,0 +1,10 @@
+2026-12-18T20:41:29+02:00
+WARNING: topic [/follower_1/ultrasonic/front_array/scan] does not appear to be published yet
+average rate: 1.793
+	min: 0.364s max: 0.721s std dev: 0.14748s window: 3
+average rate: 2.048
+	min: 0.316s max: 0.721s std dev: 0.14693s window: 6
+average rate: 2.233
+	min: 0.316s max: 0.721s std dev: 0.13304s window: 9
+average rate: 2.501
+	min: 0.243s max: 0.721s std dev: 0.13325s window: 13

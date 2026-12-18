@@ -1,0 +1,7 @@
+2026-12-18T20:41:29+02:00
+average rate: 3.422
+	min: 0.119s max: 0.551s std dev: 0.18144s window: 5
+average rate: 4.016
+	min: 0.040s max: 0.551s std dev: 0.17716s window: 10
+average rate: 4.635
+	min: 0.040s max: 0.551s std dev: 0.15807s window: 17

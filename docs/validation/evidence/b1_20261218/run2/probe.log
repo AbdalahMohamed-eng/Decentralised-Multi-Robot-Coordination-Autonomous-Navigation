@@ -1,0 +1,4 @@
+TRIAL A-01 FAIL existing mission assembly path
+TRIAL B-01 BLOCKED session start failed (FORMATION_VERIFICATION)
+TRIAL D-03 BLOCKED session start failed (FORMATION_VERIFICATION)
+RESULT written /home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/b1r2_uf_session_warehouse_B1W_s1/result.json

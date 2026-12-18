@@ -1,0 +1,10 @@
+2026-12-18T20:41:29+02:00
+WARNING: topic [/follower_2/cmd_vel_stamped] does not appear to be published yet
+average rate: 2.171
+	min: 0.215s max: 0.702s std dev: 0.20717s window: 4
+average rate: 2.600
+	min: 0.164s max: 0.702s std dev: 0.18763s window: 8
+average rate: 2.872
+	min: 0.129s max: 0.702s std dev: 0.17033s window: 12
+average rate: 3.335
+	min: 0.082s max: 0.702s std dev: 0.16140s window: 18

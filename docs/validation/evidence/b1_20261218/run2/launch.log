@@ -1,0 +1,1287 @@
+[INFO] [launch]: All log files can be found below /home/abdalah/ackermann_ws/validation_logs/20261218/b1_baseline/b1r2_uf_session_warehouse_B1W_s1/ros_log/2026-12-18-20-52-28-250148-abdalah-32
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [launch.user]: LangRobot: 7 robots ID 1=leader, ID 2=follower_1, ID 3=follower_2, ID 4=follower_3, ID 5=follower_4, ID 6=follower_5, ID 7=follower_6; generated params in /tmp/langrobot_0p9bf0bf
+[INFO] [launch.user]: LangRobot swarm deployment (seed 1): leader (-4.88, 5.92, +1.66), follower_1 (-2.53, 0.88, -0.32), follower_2 (-5.67, -5.79, +2.11), follower_3 (0.94, 4.70, -3.13), follower_4 (-3.04, 7.32, +2.52), follower_5 (-6.90, -5.84, +0.26), follower_6 (-6.93, -3.03, -0.39)
+[INFO] [ign gazebo-1]: process started with pid [47]
+[INFO] [parameter_bridge-2]: process started with pid [49]
+[INFO] [robot_state_publisher-3]: process started with pid [51]
+[INFO] [robot_state_publisher-4]: process started with pid [54]
+[INFO] [robot_state_publisher-5]: process started with pid [56]
+[INFO] [robot_state_publisher-6]: process started with pid [58]
+[INFO] [robot_state_publisher-7]: process started with pid [60]
+[INFO] [robot_state_publisher-8]: process started with pid [62]
+[INFO] [robot_state_publisher-9]: process started with pid [64]
+[INFO] [ultrasonic_sim_adapter-10]: process started with pid [68]
+[INFO] [ultrasonic_safety-11]: process started with pid [76]
+[INFO] [ultrasonic_safety-12]: process started with pid [90]
+[INFO] [ultrasonic_safety-13]: process started with pid [116]
+[INFO] [ultrasonic_safety-14]: process started with pid [128]
+[INFO] [ultrasonic_safety-15]: process started with pid [131]
+[INFO] [ultrasonic_safety-16]: process started with pid [133]
+[INFO] [ultrasonic_safety-17]: process started with pid [146]
+[INFO] [fleet_monitor-18]: process started with pid [151]
+[INFO] [formation_manager-19]: process started with pid [155]
+[INFO] [sim_positioning-20]: process started with pid [159]
+[INFO] [formation_visualizer-21]: process started with pid [168]
+[INFO] [metrics_logger-22]: process started with pid [170]
+[INFO] [rviz2-23]: process started with pid [174]
+[INFO] [swarm_mission-24]: process started with pid [176]
+[robot_state_publisher-3] [INFO] [1797619949.637083140] [leader.robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-3] [INFO] [1797619949.640549373] [leader.robot_state_publisher]: got segment base_link
+[robot_state_publisher-3] [INFO] [1797619949.640602277] [leader.robot_state_publisher]: got segment camera_link
+[robot_state_publisher-3] [INFO] [1797619949.640614649] [leader.robot_state_publisher]: got segment camera_optical_frame
+[robot_state_publisher-3] [INFO] [1797619949.640625968] [leader.robot_state_publisher]: got segment front_left_steering_link
+[robot_state_publisher-3] [INFO] [1797619949.640636441] [leader.robot_state_publisher]: got segment front_left_wheel_link
+[robot_state_publisher-3] [INFO] [1797619949.640646607] [leader.robot_state_publisher]: got segment front_right_steering_link
+[robot_state_publisher-3] [INFO] [1797619949.640656819] [leader.robot_state_publisher]: got segment front_right_wheel_link
+[robot_state_publisher-3] [INFO] [1797619949.640667268] [leader.robot_state_publisher]: got segment id_marker
+[robot_state_publisher-3] [INFO] [1797619949.640677523] [leader.robot_state_publisher]: got segment imu_link
+[robot_state_publisher-3] [INFO] [1797619949.640687510] [leader.robot_state_publisher]: got segment lidar_link
+[robot_state_publisher-3] [INFO] [1797619949.640697630] [leader.robot_state_publisher]: got segment rear_left_wheel_link
+[robot_state_publisher-3] [INFO] [1797619949.640707886] [leader.robot_state_publisher]: got segment rear_right_wheel_link
+[robot_state_publisher-3] [INFO] [1797619949.640717857] [leader.robot_state_publisher]: got segment ultrasonic_front_array_link
+[robot_state_publisher-3] [INFO] [1797619949.640727783] [leader.robot_state_publisher]: got segment ultrasonic_front_left_link
+[robot_state_publisher-3] [INFO] [1797619949.640737611] [leader.robot_state_publisher]: got segment ultrasonic_front_link
+[robot_state_publisher-3] [INFO] [1797619949.640747614] [leader.robot_state_publisher]: got segment ultrasonic_front_right_link
+[robot_state_publisher-3] [INFO] [1797619949.640757342] [leader.robot_state_publisher]: got segment ultrasonic_rear_array_link
+[robot_state_publisher-3] [INFO] [1797619949.640767280] [leader.robot_state_publisher]: got segment ultrasonic_rear_left_link
+[robot_state_publisher-3] [INFO] [1797619949.640777142] [leader.robot_state_publisher]: got segment ultrasonic_rear_link
+[robot_state_publisher-3] [INFO] [1797619949.640787626] [leader.robot_state_publisher]: got segment ultrasonic_rear_outer_left_link
+[robot_state_publisher-3] [INFO] [1797619949.640797522] [leader.robot_state_publisher]: got segment ultrasonic_rear_outer_right_link
+[robot_state_publisher-3] [INFO] [1797619949.640807975] [leader.robot_state_publisher]: got segment ultrasonic_rear_right_link
+[rviz2-23] Warning: Ignoring XDG_SESSION_TYPE=wayland on Gnome. Use QT_QPA_PLATFORM=wayland to run on Wayland anyway.
+[robot_state_publisher-4] [INFO] [1797619949.673018101] [follower_1.robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-4] [INFO] [1797619949.673234268] [follower_1.robot_state_publisher]: got segment base_link
+[robot_state_publisher-4] [INFO] [1797619949.673250717] [follower_1.robot_state_publisher]: got segment camera_link
+[robot_state_publisher-4] [INFO] [1797619949.673260738] [follower_1.robot_state_publisher]: got segment camera_optical_frame
+[robot_state_publisher-4] [INFO] [1797619949.673270827] [follower_1.robot_state_publisher]: got segment front_left_steering_link
+[robot_state_publisher-4] [INFO] [1797619949.673280726] [follower_1.robot_state_publisher]: got segment front_left_wheel_link
+[robot_state_publisher-4] [INFO] [1797619949.673289835] [follower_1.robot_state_publisher]: got segment front_right_steering_link
+[robot_state_publisher-4] [INFO] [1797619949.673299358] [follower_1.robot_state_publisher]: got segment front_right_wheel_link
+[robot_state_publisher-4] [INFO] [1797619949.673308688] [follower_1.robot_state_publisher]: got segment id_marker
+[robot_state_publisher-4] [INFO] [1797619949.673317933] [follower_1.robot_state_publisher]: got segment imu_link
+[robot_state_publisher-4] [INFO] [1797619949.673326728] [follower_1.robot_state_publisher]: got segment lidar_link
+[robot_state_publisher-4] [INFO] [1797619949.673335769] [follower_1.robot_state_publisher]: got segment rear_left_wheel_link
+[robot_state_publisher-4] [INFO] [1797619949.673345342] [follower_1.robot_state_publisher]: got segment rear_right_wheel_link
+[robot_state_publisher-4] [INFO] [1797619949.673354382] [follower_1.robot_state_publisher]: got segment ultrasonic_front_array_link
+[robot_state_publisher-4] [INFO] [1797619949.673363427] [follower_1.robot_state_publisher]: got segment ultrasonic_front_left_link
+[robot_state_publisher-4] [INFO] [1797619949.673381228] [follower_1.robot_state_publisher]: got segment ultrasonic_front_link
+[robot_state_publisher-4] [INFO] [1797619949.673388940] [follower_1.robot_state_publisher]: got segment ultrasonic_front_right_link
+[robot_state_publisher-4] [INFO] [1797619949.673396450] [follower_1.robot_state_publisher]: got segment ultrasonic_rear_array_link
+[robot_state_publisher-4] [INFO] [1797619949.673404077] [follower_1.robot_state_publisher]: got segment ultrasonic_rear_left_link
+[robot_state_publisher-4] [INFO] [1797619949.673412792] [follower_1.robot_state_publisher]: got segment ultrasonic_rear_link
+[robot_state_publisher-4] [INFO] [1797619949.673421299] [follower_1.robot_state_publisher]: got segment ultrasonic_rear_outer_left_link
+[robot_state_publisher-4] [INFO] [1797619949.673429562] [follower_1.robot_state_publisher]: got segment ultrasonic_rear_outer_right_link
+[robot_state_publisher-4] [INFO] [1797619949.673436941] [follower_1.robot_state_publisher]: got segment ultrasonic_rear_right_link
+[robot_state_publisher-8] [INFO] [1797619949.692882330] [follower_5.robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-6] [INFO] [1797619949.695291627] [follower_3.robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-6] [INFO] [1797619949.695479262] [follower_3.robot_state_publisher]: got segment base_link
+[robot_state_publisher-6] [INFO] [1797619949.695493533] [follower_3.robot_state_publisher]: got segment camera_link
+[robot_state_publisher-6] [INFO] [1797619949.695502733] [follower_3.robot_state_publisher]: got segment camera_optical_frame
+[robot_state_publisher-6] [INFO] [1797619949.695511724] [follower_3.robot_state_publisher]: got segment front_left_steering_link
+[robot_state_publisher-6] [INFO] [1797619949.695520397] [follower_3.robot_state_publisher]: got segment front_left_wheel_link
+[robot_state_publisher-6] [INFO] [1797619949.695528466] [follower_3.robot_state_publisher]: got segment front_right_steering_link
+[robot_state_publisher-6] [INFO] [1797619949.695536491] [follower_3.robot_state_publisher]: got segment front_right_wheel_link
+[robot_state_publisher-6] [INFO] [1797619949.695544826] [follower_3.robot_state_publisher]: got segment id_marker
+[robot_state_publisher-6] [INFO] [1797619949.695552629] [follower_3.robot_state_publisher]: got segment imu_link
+[robot_state_publisher-6] [INFO] [1797619949.695560626] [follower_3.robot_state_publisher]: got segment lidar_link
+[robot_state_publisher-6] [INFO] [1797619949.695568358] [follower_3.robot_state_publisher]: got segment rear_left_wheel_link
+[robot_state_publisher-6] [INFO] [1797619949.695576691] [follower_3.robot_state_publisher]: got segment rear_right_wheel_link
+[robot_state_publisher-6] [INFO] [1797619949.695584956] [follower_3.robot_state_publisher]: got segment ultrasonic_front_array_link
+[robot_state_publisher-6] [INFO] [1797619949.695593201] [follower_3.robot_state_publisher]: got segment ultrasonic_front_left_link
+[robot_state_publisher-6] [INFO] [1797619949.695601405] [follower_3.robot_state_publisher]: got segment ultrasonic_front_link
+[robot_state_publisher-6] [INFO] [1797619949.695609096] [follower_3.robot_state_publisher]: got segment ultrasonic_front_right_link
+[robot_state_publisher-6] [INFO] [1797619949.695617559] [follower_3.robot_state_publisher]: got segment ultrasonic_rear_array_link
+[robot_state_publisher-6] [INFO] [1797619949.695626896] [follower_3.robot_state_publisher]: got segment ultrasonic_rear_left_link
+[robot_state_publisher-6] [INFO] [1797619949.695635040] [follower_3.robot_state_publisher]: got segment ultrasonic_rear_link
+[robot_state_publisher-6] [INFO] [1797619949.695643317] [follower_3.robot_state_publisher]: got segment ultrasonic_rear_outer_left_link
+[robot_state_publisher-6] [INFO] [1797619949.695652103] [follower_3.robot_state_publisher]: got segment ultrasonic_rear_outer_right_link
+[robot_state_publisher-6] [INFO] [1797619949.695661212] [follower_3.robot_state_publisher]: got segment ultrasonic_rear_right_link
+[robot_state_publisher-8] [INFO] [1797619949.697752684] [follower_5.robot_state_publisher]: got segment base_link
+[robot_state_publisher-8] [INFO] [1797619949.697776099] [follower_5.robot_state_publisher]: got segment camera_link
+[robot_state_publisher-8] [INFO] [1797619949.697785577] [follower_5.robot_state_publisher]: got segment camera_optical_frame
+[robot_state_publisher-8] [INFO] [1797619949.697794652] [follower_5.robot_state_publisher]: got segment front_left_steering_link
+[robot_state_publisher-8] [INFO] [1797619949.697803466] [follower_5.robot_state_publisher]: got segment front_left_wheel_link
+[robot_state_publisher-8] [INFO] [1797619949.697812136] [follower_5.robot_state_publisher]: got segment front_right_steering_link
+[robot_state_publisher-8] [INFO] [1797619949.697821006] [follower_5.robot_state_publisher]: got segment front_right_wheel_link
+[robot_state_publisher-8] [INFO] [1797619949.697830145] [follower_5.robot_state_publisher]: got segment id_marker
+[robot_state_publisher-8] [INFO] [1797619949.697838388] [follower_5.robot_state_publisher]: got segment imu_link
+[robot_state_publisher-8] [INFO] [1797619949.697846957] [follower_5.robot_state_publisher]: got segment lidar_link
+[robot_state_publisher-8] [INFO] [1797619949.697855481] [follower_5.robot_state_publisher]: got segment rear_left_wheel_link
+[robot_state_publisher-8] [INFO] [1797619949.697864033] [follower_5.robot_state_publisher]: got segment rear_right_wheel_link
+[robot_state_publisher-8] [INFO] [1797619949.697872260] [follower_5.robot_state_publisher]: got segment ultrasonic_front_array_link
+[robot_state_publisher-8] [INFO] [1797619949.697881204] [follower_5.robot_state_publisher]: got segment ultrasonic_front_left_link
+[robot_state_publisher-8] [INFO] [1797619949.697889127] [follower_5.robot_state_publisher]: got segment ultrasonic_front_link
+[robot_state_publisher-8] [INFO] [1797619949.697897423] [follower_5.robot_state_publisher]: got segment ultrasonic_front_right_link
+[robot_state_publisher-8] [INFO] [1797619949.697905648] [follower_5.robot_state_publisher]: got segment ultrasonic_rear_array_link
+[robot_state_publisher-8] [INFO] [1797619949.697916966] [follower_5.robot_state_publisher]: got segment ultrasonic_rear_left_link
+[robot_state_publisher-8] [INFO] [1797619949.697924517] [follower_5.robot_state_publisher]: got segment ultrasonic_rear_link
+[robot_state_publisher-8] [INFO] [1797619949.697932742] [follower_5.robot_state_publisher]: got segment ultrasonic_rear_outer_left_link
+[robot_state_publisher-8] [INFO] [1797619949.697940333] [follower_5.robot_state_publisher]: got segment ultrasonic_rear_outer_right_link
+[robot_state_publisher-8] [INFO] [1797619949.697948595] [follower_5.robot_state_publisher]: got segment ultrasonic_rear_right_link
+[robot_state_publisher-7] [INFO] [1797619949.742583360] [follower_4.robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-7] [INFO] [1797619949.742792427] [follower_4.robot_state_publisher]: got segment base_link
+[robot_state_publisher-7] [INFO] [1797619949.742811018] [follower_4.robot_state_publisher]: got segment camera_link
+[robot_state_publisher-7] [INFO] [1797619949.742820685] [follower_4.robot_state_publisher]: got segment camera_optical_frame
+[robot_state_publisher-7] [INFO] [1797619949.742829503] [follower_4.robot_state_publisher]: got segment front_left_steering_link
+[robot_state_publisher-7] [INFO] [1797619949.742838023] [follower_4.robot_state_publisher]: got segment front_left_wheel_link
+[robot_state_publisher-7] [INFO] [1797619949.742846535] [follower_4.robot_state_publisher]: got segment front_right_steering_link
+[robot_state_publisher-7] [INFO] [1797619949.742854958] [follower_4.robot_state_publisher]: got segment front_right_wheel_link
+[robot_state_publisher-7] [INFO] [1797619949.742863125] [follower_4.robot_state_publisher]: got segment id_marker
+[robot_state_publisher-7] [INFO] [1797619949.742871637] [follower_4.robot_state_publisher]: got segment imu_link
+[robot_state_publisher-7] [INFO] [1797619949.742880008] [follower_4.robot_state_publisher]: got segment lidar_link
+[robot_state_publisher-7] [INFO] [1797619949.742888617] [follower_4.robot_state_publisher]: got segment rear_left_wheel_link
+[robot_state_publisher-7] [INFO] [1797619949.742897049] [follower_4.robot_state_publisher]: got segment rear_right_wheel_link
+[robot_state_publisher-7] [INFO] [1797619949.742905385] [follower_4.robot_state_publisher]: got segment ultrasonic_front_array_link
+[robot_state_publisher-7] [INFO] [1797619949.742913417] [follower_4.robot_state_publisher]: got segment ultrasonic_front_left_link
+[robot_state_publisher-7] [INFO] [1797619949.742922109] [follower_4.robot_state_publisher]: got segment ultrasonic_front_link
+[robot_state_publisher-7] [INFO] [1797619949.742930854] [follower_4.robot_state_publisher]: got segment ultrasonic_front_right_link
+[robot_state_publisher-7] [INFO] [1797619949.742939285] [follower_4.robot_state_publisher]: got segment ultrasonic_rear_array_link
+[robot_state_publisher-7] [INFO] [1797619949.742947568] [follower_4.robot_state_publisher]: got segment ultrasonic_rear_left_link
+[robot_state_publisher-7] [INFO] [1797619949.742955884] [follower_4.robot_state_publisher]: got segment ultrasonic_rear_link
+[robot_state_publisher-7] [INFO] [1797619949.742964186] [follower_4.robot_state_publisher]: got segment ultrasonic_rear_outer_left_link
+[robot_state_publisher-7] [INFO] [1797619949.742972886] [follower_4.robot_state_publisher]: got segment ultrasonic_rear_outer_right_link
+[robot_state_publisher-7] [INFO] [1797619949.742981089] [follower_4.robot_state_publisher]: got segment ultrasonic_rear_right_link
+[robot_state_publisher-5] [INFO] [1797619949.767487881] [follower_2.robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-5] [INFO] [1797619949.767669176] [follower_2.robot_state_publisher]: got segment base_link
+[robot_state_publisher-5] [INFO] [1797619949.767682368] [follower_2.robot_state_publisher]: got segment camera_link
+[robot_state_publisher-5] [INFO] [1797619949.767691191] [follower_2.robot_state_publisher]: got segment camera_optical_frame
+[robot_state_publisher-5] [INFO] [1797619949.767699684] [follower_2.robot_state_publisher]: got segment front_left_steering_link
+[robot_state_publisher-5] [INFO] [1797619949.767707809] [follower_2.robot_state_publisher]: got segment front_left_wheel_link
+[robot_state_publisher-5] [INFO] [1797619949.767715781] [follower_2.robot_state_publisher]: got segment front_right_steering_link
+[robot_state_publisher-5] [INFO] [1797619949.767724002] [follower_2.robot_state_publisher]: got segment front_right_wheel_link
+[robot_state_publisher-5] [INFO] [1797619949.767732916] [follower_2.robot_state_publisher]: got segment id_marker
+[robot_state_publisher-5] [INFO] [1797619949.767741452] [follower_2.robot_state_publisher]: got segment imu_link
+[robot_state_publisher-5] [INFO] [1797619949.767749114] [follower_2.robot_state_publisher]: got segment lidar_link
+[robot_state_publisher-5] [INFO] [1797619949.767756706] [follower_2.robot_state_publisher]: got segment rear_left_wheel_link
+[robot_state_publisher-5] [INFO] [1797619949.767764971] [follower_2.robot_state_publisher]: got segment rear_right_wheel_link
+[robot_state_publisher-5] [INFO] [1797619949.767772985] [follower_2.robot_state_publisher]: got segment ultrasonic_front_array_link
+[robot_state_publisher-5] [INFO] [1797619949.767780803] [follower_2.robot_state_publisher]: got segment ultrasonic_front_left_link
+[robot_state_publisher-5] [INFO] [1797619949.767788548] [follower_2.robot_state_publisher]: got segment ultrasonic_front_link
+[robot_state_publisher-5] [INFO] [1797619949.767796365] [follower_2.robot_state_publisher]: got segment ultrasonic_front_right_link
+[robot_state_publisher-5] [INFO] [1797619949.767803918] [follower_2.robot_state_publisher]: got segment ultrasonic_rear_array_link
+[robot_state_publisher-5] [INFO] [1797619949.767810588] [follower_2.robot_state_publisher]: got segment ultrasonic_rear_left_link
+[robot_state_publisher-5] [INFO] [1797619949.767817491] [follower_2.robot_state_publisher]: got segment ultrasonic_rear_link
+[robot_state_publisher-5] [INFO] [1797619949.767824618] [follower_2.robot_state_publisher]: got segment ultrasonic_rear_outer_left_link
+[robot_state_publisher-5] [INFO] [1797619949.767832369] [follower_2.robot_state_publisher]: got segment ultrasonic_rear_outer_right_link
+[robot_state_publisher-5] [INFO] [1797619949.767840114] [follower_2.robot_state_publisher]: got segment ultrasonic_rear_right_link
+[robot_state_publisher-9] [INFO] [1797619950.133599971] [follower_6.robot_state_publisher]: got segment base_footprint
+[robot_state_publisher-9] [INFO] [1797619950.133762329] [follower_6.robot_state_publisher]: got segment base_link
+[robot_state_publisher-9] [INFO] [1797619950.133777186] [follower_6.robot_state_publisher]: got segment camera_link
+[robot_state_publisher-9] [INFO] [1797619950.133786404] [follower_6.robot_state_publisher]: got segment camera_optical_frame
+[robot_state_publisher-9] [INFO] [1797619950.133796124] [follower_6.robot_state_publisher]: got segment front_left_steering_link
+[robot_state_publisher-9] [INFO] [1797619950.133805239] [follower_6.robot_state_publisher]: got segment front_left_wheel_link
+[robot_state_publisher-9] [INFO] [1797619950.133814677] [follower_6.robot_state_publisher]: got segment front_right_steering_link
+[robot_state_publisher-9] [INFO] [1797619950.133823660] [follower_6.robot_state_publisher]: got segment front_right_wheel_link
+[robot_state_publisher-9] [INFO] [1797619950.133832524] [follower_6.robot_state_publisher]: got segment id_marker
+[robot_state_publisher-9] [INFO] [1797619950.133841683] [follower_6.robot_state_publisher]: got segment imu_link
+[robot_state_publisher-9] [INFO] [1797619950.133850573] [follower_6.robot_state_publisher]: got segment lidar_link
+[robot_state_publisher-9] [INFO] [1797619950.133859423] [follower_6.robot_state_publisher]: got segment rear_left_wheel_link
+[robot_state_publisher-9] [INFO] [1797619950.133868392] [follower_6.robot_state_publisher]: got segment rear_right_wheel_link
+[robot_state_publisher-9] [INFO] [1797619950.133876947] [follower_6.robot_state_publisher]: got segment ultrasonic_front_array_link
+[robot_state_publisher-9] [INFO] [1797619950.133886199] [follower_6.robot_state_publisher]: got segment ultrasonic_front_left_link
+[robot_state_publisher-9] [INFO] [1797619950.133894922] [follower_6.robot_state_publisher]: got segment ultrasonic_front_link
+[robot_state_publisher-9] [INFO] [1797619950.133904385] [follower_6.robot_state_publisher]: got segment ultrasonic_front_right_link
+[robot_state_publisher-9] [INFO] [1797619950.133913132] [follower_6.robot_state_publisher]: got segment ultrasonic_rear_array_link
+[robot_state_publisher-9] [INFO] [1797619950.133921365] [follower_6.robot_state_publisher]: got segment ultrasonic_rear_left_link
+[robot_state_publisher-9] [INFO] [1797619950.133929736] [follower_6.robot_state_publisher]: got segment ultrasonic_rear_link
+[robot_state_publisher-9] [INFO] [1797619950.133937911] [follower_6.robot_state_publisher]: got segment ultrasonic_rear_outer_left_link
+[robot_state_publisher-9] [INFO] [1797619950.133946486] [follower_6.robot_state_publisher]: got segment ultrasonic_rear_outer_right_link
+[robot_state_publisher-9] [INFO] [1797619950.133955441] [follower_6.robot_state_publisher]: got segment ultrasonic_rear_right_link
+[ultrasonic_safety-14] [INFO] [1797619950.324097882] [follower_3.ultrasonic_safety]: Ultrasonic safety for robot 4 (follower_3): ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left', 'rear_outer_right'], brake 1.0 m/s^2, latency 0.15 s
+[ign gazebo-1] Warning: Ignoring XDG_SESSION_TYPE=wayland on Gnome. Use QT_QPA_PLATFORM=wayland to run on Wayland anyway.
+[ultrasonic_safety-17] [INFO] [1797619950.506953764] [follower_6.ultrasonic_safety]: Ultrasonic safety for robot 7 (follower_6): ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left', 'rear_outer_right'], brake 1.0 m/s^2, latency 0.15 s
+[parameter_bridge-2] [INFO] [1797619950.890596101] [langrobot_bridge]: Creating GZ->ROS Bridge: [/clock (gz.msgs.Clock) -> /clock (rosgraph_msgs/msg/Clock)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.902123586] [langrobot_bridge]: Creating GZ->ROS Bridge: [/leader/scan (gz.msgs.LaserScan) -> /leader/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.912947254] [langrobot_bridge]: Creating GZ->ROS Bridge: [/model/leader/ground_truth/pose (gz.msgs.Pose_V) -> /langrobot/ground_truth (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.921201835] [langrobot_bridge]: Creating GZ->ROS Bridge: [/leader/ultrasonic/front_array/scan (gz.msgs.LaserScan) -> /leader/ultrasonic/front_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.927303307] [langrobot_bridge]: Creating GZ->ROS Bridge: [/leader/ultrasonic/rear_array/scan (gz.msgs.LaserScan) -> /leader/ultrasonic/rear_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.934420267] [langrobot_bridge]: Creating GZ->ROS Bridge: [/model/follower_1/ground_truth/pose (gz.msgs.Pose_V) -> /langrobot/ground_truth (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.939710822] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_1/ultrasonic/front_array/scan (gz.msgs.LaserScan) -> /follower_1/ultrasonic/front_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.944997847] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_1/ultrasonic/rear_array/scan (gz.msgs.LaserScan) -> /follower_1/ultrasonic/rear_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.945794374] [langrobot_bridge]: Creating GZ->ROS Bridge: [/model/follower_2/ground_truth/pose (gz.msgs.Pose_V) -> /langrobot/ground_truth (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.946400232] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_2/ultrasonic/front_array/scan (gz.msgs.LaserScan) -> /follower_2/ultrasonic/front_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.947028717] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_2/ultrasonic/rear_array/scan (gz.msgs.LaserScan) -> /follower_2/ultrasonic/rear_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.947566732] [langrobot_bridge]: Creating GZ->ROS Bridge: [/model/follower_3/ground_truth/pose (gz.msgs.Pose_V) -> /langrobot/ground_truth (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.948038629] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_3/ultrasonic/front_array/scan (gz.msgs.LaserScan) -> /follower_3/ultrasonic/front_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.959304258] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_3/ultrasonic/rear_array/scan (gz.msgs.LaserScan) -> /follower_3/ultrasonic/rear_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.963242925] [langrobot_bridge]: Creating GZ->ROS Bridge: [/model/follower_4/ground_truth/pose (gz.msgs.Pose_V) -> /langrobot/ground_truth (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.966083884] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_4/ultrasonic/front_array/scan (gz.msgs.LaserScan) -> /follower_4/ultrasonic/front_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.972784963] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_4/ultrasonic/rear_array/scan (gz.msgs.LaserScan) -> /follower_4/ultrasonic/rear_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.978211233] [langrobot_bridge]: Creating GZ->ROS Bridge: [/model/follower_5/ground_truth/pose (gz.msgs.Pose_V) -> /langrobot/ground_truth (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.980746471] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_5/ultrasonic/front_array/scan (gz.msgs.LaserScan) -> /follower_5/ultrasonic/front_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619950.985196653] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_5/ultrasonic/rear_array/scan (gz.msgs.LaserScan) -> /follower_5/ultrasonic/rear_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[formation_manager-19] [INFO] [1797619951.001038332] [formation_manager]: Formation manager ready: /langrobot/set_formation, /langrobot/configure_formation
+[parameter_bridge-2] [INFO] [1797619951.004655117] [langrobot_bridge]: Creating GZ->ROS Bridge: [/model/follower_6/ground_truth/pose (gz.msgs.Pose_V) -> /langrobot/ground_truth (tf2_msgs/msg/TFMessage)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619951.008099217] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_6/ultrasonic/front_array/scan (gz.msgs.LaserScan) -> /follower_6/ultrasonic/front_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[parameter_bridge-2] [INFO] [1797619951.021299391] [langrobot_bridge]: Creating GZ->ROS Bridge: [/follower_6/ultrasonic/rear_array/scan (gz.msgs.LaserScan) -> /follower_6/ultrasonic/rear_array/scan (sensor_msgs/msg/LaserScan)] (Lazy 0)
+[ultrasonic_safety-15] [INFO] [1797619951.236249212] [follower_4.ultrasonic_safety]: Ultrasonic safety for robot 5 (follower_4): ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left', 'rear_outer_right'], brake 1.0 m/s^2, latency 0.15 s
+[sim_positioning-20] [INFO] [1797619951.361275880] [sim_positioning]: Simulated positioning for ['follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']: noise 0.020 m / 0.010 rad, 10 Hz, filter alpha 0.2
+[ultrasonic_safety-13] [INFO] [1797619951.443814893] [follower_2.ultrasonic_safety]: Ultrasonic safety for robot 3 (follower_2): ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left', 'rear_outer_right'], brake 1.0 m/s^2, latency 0.15 s
+[metrics_logger-22] [INFO] [1797619951.488748181] [metrics_logger]: Writing metrics to /home/abdalah/.ros/langrobot_metrics/20261218_205231
+[ultrasonic_safety-11] [INFO] [1797619951.548336432] [leader.ultrasonic_safety]: Ultrasonic safety for robot 1 (leader): ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left', 'rear_outer_right'], brake 0.8 m/s^2, latency 0.15 s
+[rviz2-23] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[rviz2-23] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[ultrasonic_safety-12] [INFO] [1797619951.811534815] [follower_1.ultrasonic_safety]: Ultrasonic safety for robot 2 (follower_1): ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left', 'rear_outer_right'], brake 1.0 m/s^2, latency 0.15 s
+[ultrasonic_safety-16] [INFO] [1797619951.845137272] [follower_5.ultrasonic_safety]: Ultrasonic safety for robot 6 (follower_5): ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left', 'rear_outer_right'], brake 1.0 m/s^2, latency 0.15 s
+[ultrasonic_sim_adapter-10] [INFO] [1797619951.851891330] [ultrasonic_sim_adapter]: 56 ultrasonic sensors (7 robots x 8)
+[rviz2-23] [INFO] [1797619951.857452192] [rviz2]: Stereo is NOT SUPPORTED
+[rviz2-23] [INFO] [1797619951.857662951] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[fleet_monitor-18] [INFO] [1797619951.860178145] [fleet_monitor]: Fleet monitor: 7 robots
+[rviz2-23] [INFO] [1797619951.881139039] [rviz2]: Stereo is NOT SUPPORTED
+[ign gazebo-1] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.258: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.258: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.311: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.311: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.378: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.378: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.416: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.416: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.451: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.451: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.505: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.505: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.535: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.535: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[swarm_mission-24] [INFO] [1797619952.550187032] [swarm_mission]: ===== PHASE DEPLOYMENT ===== waiting for robots, SLAM and Nav2
+[swarm_mission-24] [INFO] [1797619952.551057067] [swarm_mission]: Swarm mission (seed 1); reports in /home/abdalah/.ros/langrobot_missions/20261218_205232
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.560: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.560: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.583: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.583: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.622: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.622: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.653: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.653: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.688: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.688: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.715: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.715: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.763: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.763: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.818: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.818: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.845: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.845: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.909: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:32.909: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:33.021: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] 
+[ign gazebo-1] (ign gazebo gui:225): dconf-WARNING **: 20:52:33.021: failed to commit changes to dconf: Exhausted all available authentication mechanisms (tried: EXTERNAL) (available: EXTERNAL)
+[ign gazebo-1] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[ign gazebo-1] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[ign gazebo-1] Failed to create /root/.cache for shader cache (Permission denied)---disabling.
+[INFO] [create-25]: process started with pid [532]
+[create-25] [INFO] [1797619955.794484781] [ros_gz_sim]: Requesting list of world names.
+[create-25] [INFO] [1797619956.000007217] [ros_gz_sim]: Waiting messages on topic [/leader/robot_description].
+[create-25] [INFO] [1797619957.000195170] [ros_gz_sim]: Waiting messages on topic [/leader/robot_description].
+[create-25] [INFO] [1797619957.086425493] [ros_gz_sim]: Requested creation of entity.
+[create-25] [INFO] [1797619957.086596574] [ros_gz_sim]: OK creation of entity.
+[INFO] [create-25]: process has finished cleanly [pid 532]
+[INFO] [spawner-26]: process started with pid [551]
+[spawner-26] [INFO] [1797619958.345312355] [spawner_joint_state_broadcaster]: waiting for service /leader/controller_manager/list_controllers to become available...
+[ign gazebo-1] [INFO] [1797619965.193253650] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_state_publisher
+[ign gazebo-1] [INFO] [1797619965.193287224] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_description
+[ign gazebo-1] [ERROR] [1797619966.420085260] [leader.gz_ros2_control]: /leader/robot_state_publisher service not available, waiting again...
+[ign gazebo-1] [ERROR] [1797619966.920432031] [leader.gz_ros2_control]: /leader/robot_state_publisher service not available, waiting again...
+[ign gazebo-1] [ERROR] [1797619967.420672876] [leader.gz_ros2_control]: /leader/robot_state_publisher service not available, waiting again...
+[ign gazebo-1] [ERROR] [1797619967.920918809] [leader.gz_ros2_control]: /leader/robot_state_publisher service not available, waiting again...
+[ign gazebo-1] [INFO] [1797619968.108490437] [leader.gz_ros2_control]: connected to service!! /leader/robot_state_publisher asking for robot_description
+[ign gazebo-1] [INFO] [1797619968.110059896] [leader.gz_ros2_control]: Received URDF from param server
+[ign gazebo-1] [INFO] [1797619968.122278708] [leader.gz_ros2_control]: The position_proportional_gain has been set to: 0.1
+[ign gazebo-1] [INFO] [1797619968.122428596] [leader.gz_ros2_control]: Loading joint: front_left_steering_joint
+[ign gazebo-1] [INFO] [1797619968.122449254] [leader.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619968.122458845] [leader.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619968.122467987] [leader.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619968.122475318] [leader.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619968.122515908] [leader.gz_ros2_control]: Loading joint: front_right_steering_joint
+[ign gazebo-1] [INFO] [1797619968.122526388] [leader.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619968.122534531] [leader.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619968.122542616] [leader.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619968.122550240] [leader.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619968.122583448] [leader.gz_ros2_control]: Loading joint: rear_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619968.122592981] [leader.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619968.122600169] [leader.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619968.122609208] [leader.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619968.122616749] [leader.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619968.122624797] [leader.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619968.122631348] [leader.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619968.122675794] [leader.gz_ros2_control]: Loading joint: rear_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619968.122695291] [leader.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619968.122701971] [leader.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619968.122709603] [leader.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619968.122717066] [leader.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619968.122724927] [leader.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619968.122733390] [leader.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619968.122768058] [leader.gz_ros2_control]: Loading joint: front_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619968.122776968] [leader.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619968.122783189] [leader.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619968.122790623] [leader.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619968.122796995] [leader.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619968.122817930] [leader.gz_ros2_control]: Loading joint: front_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619968.122825794] [leader.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619968.122832008] [leader.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619968.122838410] [leader.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619968.122845018] [leader.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619968.123016366] [leader.gz_ros2_control]: Loading sensor: imu
+[ign gazebo-1] [INFO] [1797619968.123032622] [leader.gz_ros2_control]: Topic name: world/world_demo/model/tugbot/link/imu_link/sensor/imu/imu
+[ign gazebo-1] [INFO] [1797619968.123040890] [leader.gz_ros2_control]: 	State:
+[ign gazebo-1] [WARN] [1797619968.123049287] [leader.gz_ros2_control]: IMU sensor 'imu' not found in hardware_info, skipping.
+[ign gazebo-1] [INFO] [1797619968.123134592] [resource_manager]: Initialize hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619968.123229559] [resource_manager]: Successful initialization of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619968.123287438] [resource_manager]: 'configure' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619968.123295400] [leader.gz_ros2_control]: System Successfully configured!
+[ign gazebo-1] [INFO] [1797619968.123310978] [resource_manager]: Successful 'configure' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619968.123320346] [resource_manager]: 'activate' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619968.123332261] [resource_manager]: Successful 'activate' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619968.123340562] [leader.gz_ros2_control]: Loading controller_manager
+[ign gazebo-1] [WARN] [1797619968.234942389] [leader.gz_ros2_control]:  Desired controller update period (0.0333333 s) is slower than the gazebo simulation period (0.01 s).
+[ultrasonic_safety-17] [WARN] [1797619968.235982603] [follower_6.ultrasonic_safety]: robot 7 (follower_6): SENSOR_FAILURE waiting for the safety authority
+[ultrasonic_safety-11] [WARN] [1797619968.236146987] [leader.ultrasonic_safety]: robot 1 (leader): SENSOR_FAILURE waiting for the safety authority
+[ultrasonic_safety-14] [WARN] [1797619968.236173093] [follower_3.ultrasonic_safety]: robot 4 (follower_3): SENSOR_FAILURE waiting for the safety authority
+[ultrasonic_safety-15] [WARN] [1797619968.236308856] [follower_4.ultrasonic_safety]: robot 5 (follower_4): SENSOR_FAILURE waiting for the safety authority
+[ultrasonic_safety-16] [WARN] [1797619968.237043040] [follower_5.ultrasonic_safety]: robot 6 (follower_5): SENSOR_FAILURE waiting for the safety authority
+[ultrasonic_safety-13] [WARN] [1797619968.239326740] [follower_2.ultrasonic_safety]: robot 3 (follower_2): SENSOR_FAILURE waiting for the safety authority
+[ultrasonic_safety-12] [WARN] [1797619968.244126812] [follower_1.ultrasonic_safety]: robot 2 (follower_1): SENSOR_FAILURE waiting for the safety authority
+[ign gazebo-1] [INFO] [1797619968.367140561] [leader.controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-26] [INFO] [1797619968.462218998] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619968.464348170] [leader.controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ign gazebo-1] [INFO] [1797619968.464610233] [leader.joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[spawner-26] [INFO] [1797619968.588658371] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619968.594126196] [leader.controller_manager]: Loading controller 'ackermann_controller'
+[spawner-26] [INFO] [1797619968.741877079] [spawner_joint_state_broadcaster]: [94mLoaded [1mackermann_controller[0m
+[ign gazebo-1] [INFO] [1797619968.742559415] [leader.controller_manager]: Configuring controller 'ackermann_controller'
+[ign gazebo-1] [INFO] [1797619968.742734531] [leader.ackermann_controller]: Ackermann odom configure successful
+[ign gazebo-1] [INFO] [1797619968.772668649] [leader.ackermann_controller]: configure successful
+[spawner-26] [INFO] [1797619968.864382093] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mackermann_controller[0m
+[ultrasonic_safety-11] [INFO] [1797619968.872528240] [leader.ultrasonic_safety]: robot 1 (leader): CLEAR 
+[INFO] [spawner-26]: process has finished cleanly [pid 551]
+[INFO] [create-27]: process started with pid [601]
+[create-27] [INFO] [1797619969.352763991] [ros_gz_sim]: Requesting list of world names.
+[create-27] [INFO] [1797619969.566872318] [ros_gz_sim]: Waiting messages on topic [/follower_1/robot_description].
+[create-27] [INFO] [1797619970.571220166] [ros_gz_sim]: Waiting messages on topic [/follower_1/robot_description].
+[create-27] [INFO] [1797619971.113457705] [ros_gz_sim]: Requested creation of entity.
+[create-27] [INFO] [1797619971.113524314] [ros_gz_sim]: OK creation of entity.
+[ign gazebo-1] [INFO] [1797619971.237361085] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_state_publisher
+[ign gazebo-1] [INFO] [1797619971.238425174] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_description
+[INFO] [create-27]: process has finished cleanly [pid 601]
+[INFO] [spawner-28]: process started with pid [628]
+[ign gazebo-1] [INFO] [1797619971.315925351] [follower_1.gz_ros2_control]: connected to service!! /follower_1/robot_state_publisher asking for robot_description
+[ign gazebo-1] [INFO] [1797619971.317050511] [follower_1.gz_ros2_control]: Received URDF from param server
+[ign gazebo-1] [INFO] [1797619971.329034438] [follower_1.gz_ros2_control]: The position_proportional_gain has been set to: 0.1
+[ign gazebo-1] [INFO] [1797619971.331005850] [follower_1.gz_ros2_control]: Loading joint: front_left_steering_joint
+[ign gazebo-1] [INFO] [1797619971.331091210] [follower_1.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619971.331107802] [follower_1.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619971.331124992] [follower_1.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619971.331140039] [follower_1.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619971.331222451] [follower_1.gz_ros2_control]: Loading joint: front_right_steering_joint
+[ign gazebo-1] [INFO] [1797619971.331241245] [follower_1.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619971.331253782] [follower_1.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619971.331266496] [follower_1.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619971.331282714] [follower_1.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619971.331347289] [follower_1.gz_ros2_control]: Loading joint: rear_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619971.331377547] [follower_1.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619971.331393479] [follower_1.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619971.331409613] [follower_1.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619971.331425446] [follower_1.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619971.331439120] [follower_1.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619971.331454976] [follower_1.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619971.331531151] [follower_1.gz_ros2_control]: Loading joint: rear_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619971.331545501] [follower_1.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619971.331558880] [follower_1.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619971.331571673] [follower_1.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619971.331582659] [follower_1.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619971.331595611] [follower_1.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619971.331611190] [follower_1.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619971.331672581] [follower_1.gz_ros2_control]: Loading joint: front_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619971.331692168] [follower_1.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619971.331704570] [follower_1.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619971.331718162] [follower_1.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619971.331729151] [follower_1.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619971.331761217] [follower_1.gz_ros2_control]: Loading joint: front_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619971.331773310] [follower_1.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619971.331786831] [follower_1.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619971.331798965] [follower_1.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619971.331811001] [follower_1.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619971.331891137] [follower_1.gz_ros2_control]: Loading sensor: imu
+[ign gazebo-1] [INFO] [1797619971.331920657] [follower_1.gz_ros2_control]: Topic name: world/world_demo/model/tugbot/link/imu_link/sensor/imu/imu
+[ign gazebo-1] [INFO] [1797619971.331936056] [follower_1.gz_ros2_control]: 	State:
+[ign gazebo-1] [WARN] [1797619971.331949248] [follower_1.gz_ros2_control]: IMU sensor 'imu' not found in hardware_info, skipping.
+[ign gazebo-1] [INFO] [1797619971.331985993] [resource_manager]: Initialize hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619971.332035342] [resource_manager]: Successful initialization of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619971.332098321] [resource_manager]: 'configure' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619971.332111433] [follower_1.gz_ros2_control]: System Successfully configured!
+[ign gazebo-1] [INFO] [1797619971.332132816] [resource_manager]: Successful 'configure' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619971.332147666] [resource_manager]: 'activate' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619971.332160106] [resource_manager]: Successful 'activate' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619971.332334095] [follower_1.gz_ros2_control]: Loading controller_manager
+[ign gazebo-1] [WARN] [1797619971.526883330] [follower_1.gz_ros2_control]:  Desired controller update period (0.0333333 s) is slower than the gazebo simulation period (0.01 s).
+[ultrasonic_safety-12] [INFO] [1797619972.148769768] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ign gazebo-1] [INFO] [1797619972.192284413] [follower_1.controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-28] [INFO] [1797619972.428168988] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619972.433121939] [follower_1.controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ign gazebo-1] [INFO] [1797619972.433313296] [follower_1.joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[spawner-28] [INFO] [1797619973.289303263] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619973.295715331] [follower_1.controller_manager]: Loading controller 'ackermann_controller'
+[rviz2-23] [INFO] [1797619973.356272627] [rviz2]: Message Filter dropping message: frame 'leader/lidar_link' at time 1.500 for reason 'discarding message because the queue is full'
+[spawner-28] [INFO] [1797619973.654506178] [spawner_joint_state_broadcaster]: [94mLoaded [1mackermann_controller[0m
+[ign gazebo-1] [INFO] [1797619973.659647811] [follower_1.controller_manager]: Configuring controller 'ackermann_controller'
+[ign gazebo-1] [INFO] [1797619973.659828530] [follower_1.ackermann_controller]: Ackermann odom configure successful
+[ign gazebo-1] [INFO] [1797619973.688873670] [follower_1.ackermann_controller]: configure successful
+[spawner-28] [INFO] [1797619974.557605901] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mackermann_controller[0m
+[INFO] [spawner-28]: process has finished cleanly [pid 628]
+[INFO] [follower_controller-29]: process started with pid [660]
+[INFO] [create-30]: process started with pid [662]
+[create-30] [INFO] [1797619975.251102087] [ros_gz_sim]: Requesting list of world names.
+[create-30] [INFO] [1797619975.463470364] [ros_gz_sim]: Waiting messages on topic [/follower_2/robot_description].
+[create-30] [INFO] [1797619976.464930722] [ros_gz_sim]: Requested creation of entity.
+[create-30] [INFO] [1797619976.465002163] [ros_gz_sim]: OK creation of entity.
+[ign gazebo-1] [INFO] [1797619976.658232362] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_state_publisher
+[ign gazebo-1] [INFO] [1797619976.658279929] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_description
+[INFO] [create-30]: process has finished cleanly [pid 662]
+[INFO] [spawner-31]: process started with pid [692]
+[follower_controller-29] [INFO] [1797619976.713408295] [follower_1_controller]: robot 2 (follower_1): slot 1, path_offset 0.80 m, lateral +0.00 m, stale timeout 0.50 s
+[follower_controller-29] [WARN] [1797619976.715952434] [follower_1_controller]: Not localized (no odometry or map->odom correction): STOP
+[ign gazebo-1] [INFO] [1797619976.770477739] [follower_2.gz_ros2_control]: connected to service!! /follower_2/robot_state_publisher asking for robot_description
+[ign gazebo-1] [INFO] [1797619976.770930474] [follower_2.gz_ros2_control]: Received URDF from param server
+[ign gazebo-1] [INFO] [1797619976.779095175] [follower_2.gz_ros2_control]: The position_proportional_gain has been set to: 0.1
+[ign gazebo-1] [INFO] [1797619976.779339859] [follower_2.gz_ros2_control]: Loading joint: front_left_steering_joint
+[ign gazebo-1] [INFO] [1797619976.779383420] [follower_2.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619976.779400060] [follower_2.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619976.779413371] [follower_2.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619976.779426000] [follower_2.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619976.779485768] [follower_2.gz_ros2_control]: Loading joint: front_right_steering_joint
+[ign gazebo-1] [INFO] [1797619976.779499293] [follower_2.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619976.779509753] [follower_2.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619976.779520923] [follower_2.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619976.779531724] [follower_2.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619976.779586111] [follower_2.gz_ros2_control]: Loading joint: rear_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619976.779600750] [follower_2.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619976.779611086] [follower_2.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619976.779621088] [follower_2.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619976.779630997] [follower_2.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619976.779641868] [follower_2.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619976.779653910] [follower_2.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619976.779718585] [follower_2.gz_ros2_control]: Loading joint: rear_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619976.779732703] [follower_2.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619976.779742952] [follower_2.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619976.779754672] [follower_2.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619976.779765525] [follower_2.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619976.779775603] [follower_2.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619976.779785144] [follower_2.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619976.779838206] [follower_2.gz_ros2_control]: Loading joint: front_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619976.779853688] [follower_2.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619976.779864780] [follower_2.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619976.779878890] [follower_2.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619976.779891846] [follower_2.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619976.779928151] [follower_2.gz_ros2_control]: Loading joint: front_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619976.779942599] [follower_2.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619976.779955238] [follower_2.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619976.779968687] [follower_2.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619976.779980603] [follower_2.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619976.779998685] [follower_2.gz_ros2_control]: Loading sensor: imu
+[ign gazebo-1] [INFO] [1797619976.780015655] [follower_2.gz_ros2_control]: Topic name: world/world_demo/model/tugbot/link/imu_link/sensor/imu/imu
+[ign gazebo-1] [INFO] [1797619976.780028778] [follower_2.gz_ros2_control]: 	State:
+[ign gazebo-1] [WARN] [1797619976.780041122] [follower_2.gz_ros2_control]: IMU sensor 'imu' not found in hardware_info, skipping.
+[ign gazebo-1] [INFO] [1797619976.780061955] [resource_manager]: Initialize hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619976.780102143] [resource_manager]: Successful initialization of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619976.780143851] [resource_manager]: 'configure' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619976.780160500] [follower_2.gz_ros2_control]: System Successfully configured!
+[ign gazebo-1] [INFO] [1797619976.780180000] [resource_manager]: Successful 'configure' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619976.780194433] [resource_manager]: 'activate' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619976.780207171] [resource_manager]: Successful 'activate' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619976.780278771] [follower_2.gz_ros2_control]: Loading controller_manager
+[ign gazebo-1] [WARN] [1797619977.034818047] [follower_2.gz_ros2_control]:  Desired controller update period (0.0333333 s) is slower than the gazebo simulation period (0.01 s).
+[ultrasonic_safety-13] [INFO] [1797619977.822314797] [follower_2.ultrasonic_safety]: robot 3 (follower_2): CLEAR 
+[ign gazebo-1] [INFO] [1797619978.400607403] [follower_2.controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-31] [INFO] [1797619978.763066930] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619978.767861504] [follower_2.controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ign gazebo-1] [INFO] [1797619978.768092440] [follower_2.joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[spawner-31] [INFO] [1797619979.664932740] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619979.667529278] [follower_2.controller_manager]: Loading controller 'ackermann_controller'
+[spawner-31] [INFO] [1797619980.101596615] [spawner_joint_state_broadcaster]: [94mLoaded [1mackermann_controller[0m
+[ign gazebo-1] [INFO] [1797619980.112092589] [follower_2.controller_manager]: Configuring controller 'ackermann_controller'
+[ign gazebo-1] [INFO] [1797619980.112319489] [follower_2.ackermann_controller]: Ackermann odom configure successful
+[ign gazebo-1] [INFO] [1797619980.140405063] [follower_2.ackermann_controller]: configure successful
+[spawner-31] [INFO] [1797619981.154084875] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mackermann_controller[0m
+[INFO] [spawner-31]: process has finished cleanly [pid 692]
+[INFO] [follower_controller-32]: process started with pid [734]
+[INFO] [create-33]: process started with pid [736]
+[create-33] [INFO] [1797619981.723955766] [ros_gz_sim]: Requesting list of world names.
+[create-33] [INFO] [1797619981.947786572] [ros_gz_sim]: Waiting messages on topic [/follower_3/robot_description].
+[create-33] [INFO] [1797619982.834711177] [ros_gz_sim]: Requested creation of entity.
+[create-33] [INFO] [1797619982.834980734] [ros_gz_sim]: OK creation of entity.
+[ign gazebo-1] [INFO] [1797619982.999453756] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_state_publisher
+[ign gazebo-1] [INFO] [1797619982.999553089] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_description
+[INFO] [create-33]: process has finished cleanly [pid 736]
+[INFO] [spawner-34]: process started with pid [766]
+[follower_controller-32] [INFO] [1797619983.121432023] [follower_2_controller]: robot 3 (follower_2): slot 2, path_offset 1.60 m, lateral +0.00 m, stale timeout 0.50 s
+[ign gazebo-1] [INFO] [1797619983.155630186] [follower_3.gz_ros2_control]: connected to service!! /follower_3/robot_state_publisher asking for robot_description
+[ign gazebo-1] [INFO] [1797619983.161416877] [follower_3.gz_ros2_control]: Received URDF from param server
+[ign gazebo-1] [INFO] [1797619983.179094037] [follower_3.gz_ros2_control]: The position_proportional_gain has been set to: 0.1
+[ign gazebo-1] [INFO] [1797619983.179412025] [follower_3.gz_ros2_control]: Loading joint: front_left_steering_joint
+[ign gazebo-1] [INFO] [1797619983.179448625] [follower_3.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619983.179467576] [follower_3.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619983.179487489] [follower_3.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619983.179505013] [follower_3.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619983.180732082] [follower_3.gz_ros2_control]: Loading joint: front_right_steering_joint
+[ign gazebo-1] [INFO] [1797619983.180854722] [follower_3.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619983.180873299] [follower_3.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619983.180897058] [follower_3.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619983.180915669] [follower_3.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619983.181030808] [follower_3.gz_ros2_control]: Loading joint: rear_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619983.181053959] [follower_3.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619983.181069917] [follower_3.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619983.181087872] [follower_3.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619983.181104269] [follower_3.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619983.181120487] [follower_3.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619983.181138976] [follower_3.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619983.181233557] [follower_3.gz_ros2_control]: Loading joint: rear_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619983.181254625] [follower_3.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619983.181271700] [follower_3.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619983.181286834] [follower_3.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619983.181302216] [follower_3.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619983.181680053] [follower_3.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619983.181721461] [follower_3.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619983.181850439] [follower_3.gz_ros2_control]: Loading joint: front_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619983.181873511] [follower_3.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619983.181886240] [follower_3.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619983.181928216] [follower_3.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619983.181945698] [follower_3.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619983.181993594] [follower_3.gz_ros2_control]: Loading joint: front_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619983.182011081] [follower_3.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619983.182024255] [follower_3.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619983.182043550] [follower_3.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619983.182060983] [follower_3.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619983.182082128] [follower_3.gz_ros2_control]: Loading sensor: imu
+[ign gazebo-1] [INFO] [1797619983.182101652] [follower_3.gz_ros2_control]: Topic name: world/world_demo/model/tugbot/link/imu_link/sensor/imu/imu
+[ign gazebo-1] [INFO] [1797619983.182115000] [follower_3.gz_ros2_control]: 	State:
+[ign gazebo-1] [WARN] [1797619983.182128994] [follower_3.gz_ros2_control]: IMU sensor 'imu' not found in hardware_info, skipping.
+[ign gazebo-1] [INFO] [1797619983.182174030] [resource_manager]: Initialize hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619983.182231284] [resource_manager]: Successful initialization of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619983.182277826] [resource_manager]: 'configure' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619983.182291239] [follower_3.gz_ros2_control]: System Successfully configured!
+[ign gazebo-1] [INFO] [1797619983.182316244] [resource_manager]: Successful 'configure' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619983.182333449] [resource_manager]: 'activate' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619983.182348237] [resource_manager]: Successful 'activate' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619983.182451524] [follower_3.gz_ros2_control]: Loading controller_manager
+[ign gazebo-1] [WARN] [1797619983.400355002] [follower_3.gz_ros2_control]:  Desired controller update period (0.0333333 s) is slower than the gazebo simulation period (0.01 s).
+[follower_controller-32] [WARN] [1797619983.483272000] [follower_2_controller]: Not localized (no odometry or map->odom correction): STOP
+[spawner-34] [INFO] [1797619984.144116505] [spawner_joint_state_broadcaster]: waiting for service /follower_3/controller_manager/list_controllers to become available...
+[ultrasonic_safety-14] [INFO] [1797619984.286192266] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ign gazebo-1] [INFO] [1797619984.676550046] [follower_3.controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-34] [INFO] [1797619984.970279556] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619985.054652334] [follower_3.controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ign gazebo-1] [INFO] [1797619985.055052825] [follower_3.joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[spawner-34] [INFO] [1797619986.021189360] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619986.026616042] [follower_3.controller_manager]: Loading controller 'ackermann_controller'
+[spawner-34] [INFO] [1797619986.230896998] [spawner_joint_state_broadcaster]: [94mLoaded [1mackermann_controller[0m
+[ign gazebo-1] [INFO] [1797619986.232171196] [follower_3.controller_manager]: Configuring controller 'ackermann_controller'
+[ign gazebo-1] [INFO] [1797619986.232354674] [follower_3.ackermann_controller]: Ackermann odom configure successful
+[ign gazebo-1] [INFO] [1797619986.249586751] [follower_3.ackermann_controller]: configure successful
+[spawner-34] [INFO] [1797619987.260651620] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mackermann_controller[0m
+[INFO] [spawner-34]: process has finished cleanly [pid 766]
+[INFO] [follower_controller-35]: process started with pid [810]
+[INFO] [create-36]: process started with pid [812]
+[create-36] [INFO] [1797619987.841160256] [ros_gz_sim]: Requesting list of world names.
+[create-36] [INFO] [1797619988.077361406] [ros_gz_sim]: Waiting messages on topic [/follower_4/robot_description].
+[create-36] [INFO] [1797619988.960551594] [ros_gz_sim]: Requested creation of entity.
+[create-36] [INFO] [1797619988.960632747] [ros_gz_sim]: OK creation of entity.
+[ign gazebo-1] [INFO] [1797619989.261116540] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_state_publisher
+[ign gazebo-1] [INFO] [1797619989.261162328] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_description
+[INFO] [create-36]: process has finished cleanly [pid 812]
+[INFO] [spawner-37]: process started with pid [842]
+[ign gazebo-1] [INFO] [1797619989.424161168] [follower_4.gz_ros2_control]: connected to service!! /follower_4/robot_state_publisher asking for robot_description
+[ign gazebo-1] [INFO] [1797619989.432793078] [follower_4.gz_ros2_control]: Received URDF from param server
+[ign gazebo-1] [INFO] [1797619989.446155138] [follower_4.gz_ros2_control]: The position_proportional_gain has been set to: 0.1
+[ign gazebo-1] [INFO] [1797619989.446425709] [follower_4.gz_ros2_control]: Loading joint: front_left_steering_joint
+[ign gazebo-1] [INFO] [1797619989.446453245] [follower_4.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619989.446467622] [follower_4.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619989.446484385] [follower_4.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619989.446497909] [follower_4.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619989.446557266] [follower_4.gz_ros2_control]: Loading joint: front_right_steering_joint
+[ign gazebo-1] [INFO] [1797619989.446572674] [follower_4.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619989.446584223] [follower_4.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619989.446596444] [follower_4.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619989.446608173] [follower_4.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619989.446658957] [follower_4.gz_ros2_control]: Loading joint: rear_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619989.446674841] [follower_4.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619989.446686237] [follower_4.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619989.446699277] [follower_4.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619989.446711701] [follower_4.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619989.446725657] [follower_4.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619989.446738034] [follower_4.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619989.446821371] [follower_4.gz_ros2_control]: Loading joint: rear_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619989.446841864] [follower_4.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619989.446853115] [follower_4.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619989.446864454] [follower_4.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619989.446876705] [follower_4.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619989.446888263] [follower_4.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619989.446902255] [follower_4.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619989.448707119] [follower_4.gz_ros2_control]: Loading joint: front_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619989.448901990] [follower_4.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619989.448920860] [follower_4.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619989.448947030] [follower_4.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619989.448962594] [follower_4.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619989.449018045] [follower_4.gz_ros2_control]: Loading joint: front_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619989.449033052] [follower_4.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619989.449046384] [follower_4.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619989.449058602] [follower_4.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619989.449071166] [follower_4.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619989.449094158] [follower_4.gz_ros2_control]: Loading sensor: imu
+[ign gazebo-1] [INFO] [1797619989.449113091] [follower_4.gz_ros2_control]: Topic name: world/world_demo/model/tugbot/link/imu_link/sensor/imu/imu
+[ign gazebo-1] [INFO] [1797619989.449125533] [follower_4.gz_ros2_control]: 	State:
+[ign gazebo-1] [WARN] [1797619989.449139756] [follower_4.gz_ros2_control]: IMU sensor 'imu' not found in hardware_info, skipping.
+[ign gazebo-1] [INFO] [1797619989.449166084] [resource_manager]: Initialize hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619989.449217686] [resource_manager]: Successful initialization of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619989.449391471] [resource_manager]: 'configure' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619989.449408647] [follower_4.gz_ros2_control]: System Successfully configured!
+[ign gazebo-1] [INFO] [1797619989.449438195] [resource_manager]: Successful 'configure' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619989.449453800] [resource_manager]: 'activate' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619989.449466435] [resource_manager]: Successful 'activate' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619989.449477774] [follower_4.gz_ros2_control]: Loading controller_manager
+[follower_controller-35] [INFO] [1797619989.495911387] [follower_3_controller]: robot 4 (follower_3): slot 3, path_offset 2.40 m, lateral +0.00 m, stale timeout 0.50 s
+[ign gazebo-1] [WARN] [1797619989.800806739] [follower_4.gz_ros2_control]:  Desired controller update period (0.0333333 s) is slower than the gazebo simulation period (0.01 s).
+[follower_controller-35] [WARN] [1797619989.809863620] [follower_3_controller]: Not localized (no odometry or map->odom correction): STOP
+[rviz2-23] [INFO] [1797619990.129060912] [rviz2]: Message Filter dropping message: frame 'leader/lidar_link' at time 4.000 for reason 'discarding message because the queue is full'
+[spawner-37] [INFO] [1797619990.401777706] [spawner_joint_state_broadcaster]: waiting for service /follower_4/controller_manager/list_controllers to become available...
+[ign gazebo-1] [INFO] [1797619990.751525733] [follower_4.controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-37] [INFO] [1797619990.934951783] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619991.025766914] [follower_4.controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ign gazebo-1] [INFO] [1797619991.025971652] [follower_4.joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[ultrasonic_safety-15] [INFO] [1797619991.438850245] [follower_4.ultrasonic_safety]: robot 5 (follower_4): OBSTACLE_DETECTED 
+[spawner-37] [INFO] [1797619992.649948602] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619992.656837280] [follower_4.controller_manager]: Loading controller 'ackermann_controller'
+[spawner-37] [INFO] [1797619992.997569762] [spawner_joint_state_broadcaster]: [94mLoaded [1mackermann_controller[0m
+[ign gazebo-1] [INFO] [1797619992.999864386] [follower_4.controller_manager]: Configuring controller 'ackermann_controller'
+[ign gazebo-1] [INFO] [1797619993.000193434] [follower_4.ackermann_controller]: Ackermann odom configure successful
+[ign gazebo-1] [INFO] [1797619993.030307577] [follower_4.ackermann_controller]: configure successful
+[spawner-37] [INFO] [1797619994.295878825] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mackermann_controller[0m
+[INFO] [spawner-37]: process has finished cleanly [pid 842]
+[INFO] [follower_controller-38]: process started with pid [888]
+[INFO] [create-39]: process started with pid [890]
+[create-39] [INFO] [1797619995.006839882] [ros_gz_sim]: Requesting list of world names.
+[create-39] [INFO] [1797619995.231132595] [ros_gz_sim]: Waiting messages on topic [/follower_5/robot_description].
+[follower_controller-38] [INFO] [1797619995.933316525] [follower_4_controller]: robot 5 (follower_4): slot 4, path_offset 3.20 m, lateral +0.00 m, stale timeout 0.50 s
+[create-39] [INFO] [1797619995.971285774] [ros_gz_sim]: Requested creation of entity.
+[create-39] [INFO] [1797619995.971473378] [ros_gz_sim]: OK creation of entity.
+[ign gazebo-1] [INFO] [1797619996.110949988] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_state_publisher
+[ign gazebo-1] [INFO] [1797619996.110986177] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_description
+[INFO] [create-39]: process has finished cleanly [pid 890]
+[INFO] [spawner-40]: process started with pid [920]
+[ign gazebo-1] [INFO] [1797619996.264254306] [follower_5.gz_ros2_control]: connected to service!! /follower_5/robot_state_publisher asking for robot_description
+[ign gazebo-1] [INFO] [1797619996.266316129] [follower_5.gz_ros2_control]: Received URDF from param server
+[ign gazebo-1] [INFO] [1797619996.276056367] [follower_5.gz_ros2_control]: The position_proportional_gain has been set to: 0.1
+[ign gazebo-1] [INFO] [1797619996.276283607] [follower_5.gz_ros2_control]: Loading joint: front_left_steering_joint
+[ign gazebo-1] [INFO] [1797619996.276306966] [follower_5.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619996.276318383] [follower_5.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619996.276330188] [follower_5.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619996.276339980] [follower_5.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619996.276416312] [follower_5.gz_ros2_control]: Loading joint: front_right_steering_joint
+[ign gazebo-1] [INFO] [1797619996.276429022] [follower_5.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619996.276438017] [follower_5.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619996.276447598] [follower_5.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619996.276457197] [follower_5.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619996.276519020] [follower_5.gz_ros2_control]: Loading joint: rear_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619996.276528743] [follower_5.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619996.276537896] [follower_5.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619996.276546538] [follower_5.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619996.276554868] [follower_5.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619996.276564538] [follower_5.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619996.276572790] [follower_5.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619996.276633614] [follower_5.gz_ros2_control]: Loading joint: rear_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619996.276647057] [follower_5.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619996.276655589] [follower_5.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619996.276663974] [follower_5.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619996.276674595] [follower_5.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797619996.276684787] [follower_5.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619996.276694836] [follower_5.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619996.276744602] [follower_5.gz_ros2_control]: Loading joint: front_left_wheel_joint
+[ign gazebo-1] [INFO] [1797619996.276756182] [follower_5.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619996.276764201] [follower_5.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619996.276774853] [follower_5.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619996.276783862] [follower_5.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619996.276809101] [follower_5.gz_ros2_control]: Loading joint: front_right_wheel_joint
+[ign gazebo-1] [INFO] [1797619996.276819445] [follower_5.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797619996.276827205] [follower_5.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797619996.276835314] [follower_5.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797619996.276842976] [follower_5.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797619996.276855384] [follower_5.gz_ros2_control]: Loading sensor: imu
+[ign gazebo-1] [INFO] [1797619996.276867135] [follower_5.gz_ros2_control]: Topic name: world/world_demo/model/tugbot/link/imu_link/sensor/imu/imu
+[ign gazebo-1] [INFO] [1797619996.276876092] [follower_5.gz_ros2_control]: 	State:
+[ign gazebo-1] [WARN] [1797619996.276884715] [follower_5.gz_ros2_control]: IMU sensor 'imu' not found in hardware_info, skipping.
+[ign gazebo-1] [INFO] [1797619996.276898614] [resource_manager]: Initialize hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619996.276927770] [resource_manager]: Successful initialization of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619996.276956623] [resource_manager]: 'configure' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619996.276967806] [follower_5.gz_ros2_control]: System Successfully configured!
+[ign gazebo-1] [INFO] [1797619996.276981489] [resource_manager]: Successful 'configure' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619996.276990418] [resource_manager]: 'activate' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797619996.276998239] [resource_manager]: Successful 'activate' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797619996.277056004] [follower_5.gz_ros2_control]: Loading controller_manager
+[ign gazebo-1] [WARN] [1797619996.934219470] [follower_5.gz_ros2_control]:  Desired controller update period (0.0333333 s) is slower than the gazebo simulation period (0.01 s).
+[follower_controller-38] [WARN] [1797619997.363057716] [follower_4_controller]: Not localized (no odometry or map->odom correction): STOP
+[spawner-40] [INFO] [1797619997.506606954] [spawner_joint_state_broadcaster]: waiting for service /follower_5/controller_manager/list_controllers to become available...
+[ign gazebo-1] [INFO] [1797619998.274705458] [follower_5.controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-40] [INFO] [1797619998.570789294] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797619998.587909119] [follower_5.controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ign gazebo-1] [INFO] [1797619998.588148898] [follower_5.joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[ultrasonic_safety-16] [INFO] [1797619998.989983773] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[spawner-40] [INFO] [1797620000.397787686] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797620000.407151191] [follower_5.controller_manager]: Loading controller 'ackermann_controller'
+[spawner-40] [INFO] [1797620001.030919441] [spawner_joint_state_broadcaster]: [94mLoaded [1mackermann_controller[0m
+[ign gazebo-1] [INFO] [1797620001.031843336] [follower_5.controller_manager]: Configuring controller 'ackermann_controller'
+[ign gazebo-1] [INFO] [1797620001.031953245] [follower_5.ackermann_controller]: Ackermann odom configure successful
+[ign gazebo-1] [INFO] [1797620001.061424207] [follower_5.ackermann_controller]: configure successful
+[spawner-40] [INFO] [1797620002.959997226] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mackermann_controller[0m
+[INFO] [spawner-40]: process has finished cleanly [pid 920]
+[INFO] [follower_controller-41]: process started with pid [968]
+[INFO] [create-42]: process started with pid [970]
+[create-42] [INFO] [1797620003.494714761] [ros_gz_sim]: Requesting list of world names.
+[create-42] [INFO] [1797620003.831452283] [ros_gz_sim]: Waiting messages on topic [/follower_6/robot_description].
+[create-42] [INFO] [1797620003.942480218] [ros_gz_sim]: Requested creation of entity.
+[create-42] [INFO] [1797620003.942606114] [ros_gz_sim]: OK creation of entity.
+[ign gazebo-1] [INFO] [1797620004.196509259] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_state_publisher
+[ign gazebo-1] [INFO] [1797620004.196627755] [GazeboSimROS2ControlPlugin]: robot_param_node is robot_description
+[ign gazebo-1] [INFO] [1797620004.370590884] [follower_6.gz_ros2_control]: connected to service!! /follower_6/robot_state_publisher asking for robot_description
+[ign gazebo-1] [INFO] [1797620004.372024796] [follower_6.gz_ros2_control]: Received URDF from param server
+[ign gazebo-1] [INFO] [1797620004.386940945] [follower_6.gz_ros2_control]: The position_proportional_gain has been set to: 0.1
+[ign gazebo-1] [INFO] [1797620004.387209038] [follower_6.gz_ros2_control]: Loading joint: front_left_steering_joint
+[ign gazebo-1] [INFO] [1797620004.387231718] [follower_6.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797620004.387247703] [follower_6.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797620004.387265548] [follower_6.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797620004.387279324] [follower_6.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797620004.387347614] [follower_6.gz_ros2_control]: Loading joint: front_right_steering_joint
+[ign gazebo-1] [INFO] [1797620004.387363844] [follower_6.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797620004.387392262] [follower_6.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797620004.387407014] [follower_6.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797620004.387418487] [follower_6.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797620004.387490758] [follower_6.gz_ros2_control]: Loading joint: rear_left_wheel_joint
+[ign gazebo-1] [INFO] [1797620004.387510753] [follower_6.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797620004.387525573] [follower_6.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797620004.387541286] [follower_6.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797620004.387556341] [follower_6.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797620004.387570588] [follower_6.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797620004.387585995] [follower_6.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797620004.387675503] [follower_6.gz_ros2_control]: Loading joint: rear_right_wheel_joint
+[ign gazebo-1] [INFO] [1797620004.387698510] [follower_6.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797620004.387712613] [follower_6.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797620004.387728129] [follower_6.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797620004.387742307] [follower_6.gz_ros2_control]: 		 effort
+[ign gazebo-1] [INFO] [1797620004.387755808] [follower_6.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797620004.387769453] [follower_6.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797620004.387843022] [follower_6.gz_ros2_control]: Loading joint: front_left_wheel_joint
+[ign gazebo-1] [INFO] [1797620004.387868238] [follower_6.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797620004.387884132] [follower_6.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797620004.387900445] [follower_6.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797620004.387913947] [follower_6.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797620004.387964245] [follower_6.gz_ros2_control]: Loading joint: front_right_wheel_joint
+[ign gazebo-1] [INFO] [1797620004.387984440] [follower_6.gz_ros2_control]: 	State:
+[ign gazebo-1] [INFO] [1797620004.388000849] [follower_6.gz_ros2_control]: 		 position
+[ign gazebo-1] [INFO] [1797620004.388017345] [follower_6.gz_ros2_control]: 		 velocity
+[ign gazebo-1] [INFO] [1797620004.388034002] [follower_6.gz_ros2_control]: 	Command:
+[ign gazebo-1] [INFO] [1797620004.388058426] [follower_6.gz_ros2_control]: Loading sensor: imu
+[ign gazebo-1] [INFO] [1797620004.388083870] [follower_6.gz_ros2_control]: Topic name: world/world_demo/model/tugbot/link/imu_link/sensor/imu/imu
+[ign gazebo-1] [INFO] [1797620004.388101934] [follower_6.gz_ros2_control]: 	State:
+[ign gazebo-1] [WARN] [1797620004.388120457] [follower_6.gz_ros2_control]: IMU sensor 'imu' not found in hardware_info, skipping.
+[ign gazebo-1] [INFO] [1797620004.388153621] [resource_manager]: Initialize hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797620004.388222148] [resource_manager]: Successful initialization of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797620004.390180129] [resource_manager]: 'configure' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797620004.390232279] [follower_6.gz_ros2_control]: System Successfully configured!
+[ign gazebo-1] [INFO] [1797620004.390303066] [resource_manager]: Successful 'configure' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797620004.390319187] [resource_manager]: 'activate' hardware 'GazeboSimSystem' 
+[ign gazebo-1] [INFO] [1797620004.390332076] [resource_manager]: Successful 'activate' of hardware 'GazeboSimSystem'
+[ign gazebo-1] [INFO] [1797620004.390344785] [follower_6.gz_ros2_control]: Loading controller_manager
+[INFO] [create-42]: process has finished cleanly [pid 970]
+[INFO] [spawner-43]: process started with pid [1009]
+[ign gazebo-1] [WARN] [1797620004.745697640] [follower_6.gz_ros2_control]:  Desired controller update period (0.0333333 s) is slower than the gazebo simulation period (0.01 s).
+[follower_controller-41] [INFO] [1797620004.746995185] [follower_5_controller]: robot 6 (follower_5): slot 5, path_offset 4.00 m, lateral +0.00 m, stale timeout 0.50 s
+[spawner-43] [INFO] [1797620005.761729192] [spawner_joint_state_broadcaster]: waiting for service /follower_6/controller_manager/list_controllers to become available...
+[ultrasonic_safety-17] [INFO] [1797620005.849697191] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[follower_controller-41] [WARN] [1797620006.725518371] [follower_5_controller]: Not localized (no odometry or map->odom correction): STOP
+[ign gazebo-1] [INFO] [1797620006.849259565] [follower_6.controller_manager]: Loading controller 'joint_state_broadcaster'
+[spawner-43] [INFO] [1797620007.538024916] [spawner_joint_state_broadcaster]: [94mLoaded [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797620007.560383184] [follower_6.controller_manager]: Configuring controller 'joint_state_broadcaster'
+[ign gazebo-1] [INFO] [1797620007.560886104] [follower_6.joint_state_broadcaster]: 'joints' or 'interfaces' parameter is empty. All available state interfaces will be published
+[spawner-43] [INFO] [1797620009.601735632] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mjoint_state_broadcaster[0m
+[ign gazebo-1] [INFO] [1797620009.606743775] [follower_6.controller_manager]: Loading controller 'ackermann_controller'
+[spawner-43] [INFO] [1797620010.360621449] [spawner_joint_state_broadcaster]: [94mLoaded [1mackermann_controller[0m
+[ign gazebo-1] [INFO] [1797620010.365264148] [follower_6.controller_manager]: Configuring controller 'ackermann_controller'
+[ign gazebo-1] [INFO] [1797620010.365536515] [follower_6.ackermann_controller]: Ackermann odom configure successful
+[ign gazebo-1] [INFO] [1797620010.408157287] [follower_6.ackermann_controller]: configure successful
+[spawner-43] [INFO] [1797620012.521054731] [spawner_joint_state_broadcaster]: [92mConfigured and activated [1mackermann_controller[0m
+[INFO] [spawner-43]: process has finished cleanly [pid 1009]
+[INFO] [launch.user]: LangRobot: all robots up
+[INFO] [follower_controller-44]: process started with pid [1050]
+[follower_controller-44] [INFO] [1797620014.185042582] [follower_6_controller]: robot 7 (follower_6): slot 6, path_offset 4.80 m, lateral +0.00 m, stale timeout 0.50 s
+[INFO] [twist_stamper.py-45]: process started with pid [1063]
+[INFO] [teammate_scan_filter-46]: process started with pid [1065]
+[INFO] [async_slam_toolbox_node-47]: process started with pid [1067]
+[INFO] [leader_state_publisher-48]: process started with pid [1069]
+[async_slam_toolbox_node-47] [INFO] [1797620015.515950305] [slam_toolbox]: Node using stack size 40000000
+[follower_controller-44] [WARN] [1797620015.650994936] [follower_6_controller]: Not localized (no odometry or map->odom correction): STOP
+[async_slam_toolbox_node-47] [INFO] [1797620016.353077824] [slam_toolbox]: Using solver plugin solver_plugins::CeresSolver
+[async_slam_toolbox_node-47] [INFO] [1797620016.366309704] [slam_toolbox]: CeresSolver: Using SCHUR_JACOBI preconditioner.
+[twist_stamper.py-45] [INFO] [1797620016.805362514] [leader.twist_stamper]: Twist Stamper initialized. Frame ID: leader/base_footprint
+[teammate_scan_filter-46] [INFO] [1797620017.409550817] [teammate_scan_filter]: /leader/scan -> /leader/scan_filtered, mask radius 0.35 m
+[leader_state_publisher-48] [INFO] [1797620017.621354857] [leader_state_publisher]: Leader state publisher: leader/base_footprint in map, 20 Hz
+[leader_state_publisher-48] [WARN] [1797620018.221689676] [leader_state_publisher]: No TF map->leader/base_footprint: Could not find a connection between 'map' and 'leader/base_footprint' because they are not part of the same tree.Tf has two or more unconnected trees.
+[INFO] [controller_server-49]: process started with pid [1129]
+[INFO] [smoother_server-50]: process started with pid [1131]
+[INFO] [planner_server-51]: process started with pid [1133]
+[INFO] [behavior_server-52]: process started with pid [1135]
+[INFO] [bt_navigator-53]: process started with pid [1137]
+[INFO] [waypoint_follower-54]: process started with pid [1139]
+[INFO] [velocity_smoother-55]: process started with pid [1141]
+[INFO] [lifecycle_manager-56]: process started with pid [1143]
+[controller_server-49] [INFO] [1797620020.542394839] [leader.controller_server]: 
+[controller_server-49] 	controller_server lifecycle node launched. 
+[controller_server-49] 	Waiting on external lifecycle transitions to activate
+[controller_server-49] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-49] [INFO] [1797620020.682758290] [leader.controller_server]: Creating controller server
+[waypoint_follower-54] [INFO] [1797620020.837921920] [leader.waypoint_follower]: 
+[waypoint_follower-54] 	waypoint_follower lifecycle node launched. 
+[waypoint_follower-54] 	Waiting on external lifecycle transitions to activate
+[waypoint_follower-54] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-51] [INFO] [1797620020.862473786] [leader.planner_server]: 
+[planner_server-51] 	planner_server lifecycle node launched. 
+[planner_server-51] 	Waiting on external lifecycle transitions to activate
+[planner_server-51] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[waypoint_follower-54] [INFO] [1797620020.884193619] [leader.waypoint_follower]: Creating
+[planner_server-51] [INFO] [1797620020.894396818] [leader.planner_server]: Creating
+[lifecycle_manager-56] [INFO] [1797620021.071279334] [leader.lifecycle_manager_navigation]: Creating
+[controller_server-49] [INFO] [1797620021.083134603] [leader.local_costmap.local_costmap]: 
+[controller_server-49] 	local_costmap lifecycle node launched. 
+[controller_server-49] 	Waiting on external lifecycle transitions to activate
+[controller_server-49] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-49] [INFO] [1797620021.090200669] [leader.local_costmap.local_costmap]: Creating Costmap
+[bt_navigator-53] [INFO] [1797620021.141852300] [leader.bt_navigator]: 
+[bt_navigator-53] 	bt_navigator lifecycle node launched. 
+[bt_navigator-53] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-53] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-53] [INFO] [1797620021.142047767] [leader.bt_navigator]: Creating
+[lifecycle_manager-56] [INFO] [1797620021.149100562] [leader.lifecycle_manager_navigation]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[smoother_server-50] [INFO] [1797620021.195234340] [leader.smoother_server]: 
+[smoother_server-50] 	smoother_server lifecycle node launched. 
+[smoother_server-50] 	Waiting on external lifecycle transitions to activate
+[smoother_server-50] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[velocity_smoother-55] [INFO] [1797620021.200167665] [leader.velocity_smoother]: 
+[velocity_smoother-55] 	velocity_smoother lifecycle node launched. 
+[velocity_smoother-55] 	Waiting on external lifecycle transitions to activate
+[velocity_smoother-55] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[smoother_server-50] [INFO] [1797620021.222507074] [leader.smoother_server]: Creating smoother server
+[behavior_server-52] [INFO] [1797620021.324700876] [leader.behavior_server]: 
+[behavior_server-52] 	behavior_server lifecycle node launched. 
+[behavior_server-52] 	Waiting on external lifecycle transitions to activate
+[behavior_server-52] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[rviz2-23] [INFO] [1797620022.272095328] [rviz2]: Trying to create a map of size 240 x 274 using 1 swatches
+[rviz2-23] [ERROR] [1797620022.618200717] [rviz2]: Vertex Program:rviz/glsl120/indexed_8bit_image.vert Fragment Program:rviz/glsl120/indexed_8bit_image.frag GLSL link result : 
+[rviz2-23] active samplers with a different type refer to the same texture image unit
+[planner_server-51] [INFO] [1797620022.943723154] [leader.global_costmap.global_costmap]: 
+[planner_server-51] 	global_costmap lifecycle node launched. 
+[planner_server-51] 	Waiting on external lifecycle transitions to activate
+[planner_server-51] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-51] [INFO] [1797620022.947328932] [leader.global_costmap.global_costmap]: Creating Costmap
+[lifecycle_manager-56] [INFO] [1797620023.283050921] [leader.lifecycle_manager_navigation]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-56] [INFO] [1797620023.283119559] [leader.lifecycle_manager_navigation]: [34m[1mConfiguring controller_server[0m[0m
+[controller_server-49] [INFO] [1797620023.300373144] [leader.controller_server]: Configuring controller interface
+[controller_server-49] [INFO] [1797620023.307661170] [leader.controller_server]: getting goal checker plugins..
+[controller_server-49] [INFO] [1797620023.308238964] [leader.controller_server]: Controller frequency set to 10.0000Hz
+[controller_server-49] [INFO] [1797620023.308394354] [leader.local_costmap.local_costmap]: Configuring
+[controller_server-49] [INFO] [1797620023.487783791] [leader.local_costmap.local_costmap]: Using plugin "obstacle_layer"
+[controller_server-49] [INFO] [1797620023.596589474] [leader.local_costmap.local_costmap]: Subscribed to Topics: scan teammates
+[controller_server-49] [INFO] [1797620023.842953126] [leader.local_costmap.local_costmap]: Initialized plugin "obstacle_layer"
+[controller_server-49] [INFO] [1797620023.843037357] [leader.local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-49] [INFO] [1797620023.921508897] [leader.local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[leader_state_publisher-48] [WARN] [1797620024.104190411] [leader_state_publisher]: No TF map->leader/base_footprint: Lookup would require extrapolation into the past.  Requested time 6.930000 but the earliest data is at time 7.100000, when looking up transform from frame [leader/base_footprint] to frame [map]
+[controller_server-49] [INFO] [1797620024.141171534] [leader.controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[controller_server-49] [INFO] [1797620024.142127323] [leader.controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-49] [INFO] [1797620024.142461080] [leader.controller_server]: Controller Server has general_goal_checker  goal checkers available.
+[controller_server-49] [INFO] [1797620024.160501573] [leader.controller_server]: Created controller : FollowPath of type nav2_mppi_controller::MPPIController
+[controller_server-49] [INFO] [1797620024.184630355] [leader.controller_server]: Controller period is equal to model dt. Control sequence shifting is ON
+[controller_server-49] [INFO] [1797620024.217559759] [leader.controller_server]: ConstraintCritic instantiated with 1 power and 5.000000 weight.
+[controller_server-49] [INFO] [1797620024.218339365] [leader.controller_server]: Critic loaded : mppi::critics::ConstraintCritic
+[controller_server-49] [INFO] [1797620024.224765890] [leader.controller_server]: ObstaclesCritic instantiated with 1 power and 20.000000 / 5.000000 weights. Critic will collision check based on circular cost.
+[controller_server-49] [INFO] [1797620024.224833884] [leader.controller_server]: Critic loaded : mppi::critics::ObstaclesCritic
+[controller_server-49] [INFO] [1797620024.225107511] [leader.controller_server]: GoalCritic instantiated with 1 power and 5.000000 weight.
+[controller_server-49] [INFO] [1797620024.225128981] [leader.controller_server]: Critic loaded : mppi::critics::GoalCritic
+[controller_server-49] [INFO] [1797620024.225433543] [leader.controller_server]: GoalAngleCritic instantiated with 1 power, 3.000000 weight, 0.800000 angular threshold and symmetric_yaw_tolerance disabled
+[controller_server-49] [INFO] [1797620024.225459831] [leader.controller_server]: Critic loaded : mppi::critics::GoalAngleCritic
+[controller_server-49] [INFO] [1797620024.230256509] [leader.controller_server]: ReferenceTrajectoryCritic instantiated with 1 power and 10.000000 weight
+[controller_server-49] [INFO] [1797620024.230321385] [leader.controller_server]: Critic loaded : mppi::critics::PathAlignCritic
+[controller_server-49] [INFO] [1797620024.238898787] [leader.controller_server]: Critic loaded : mppi::critics::PathFollowCritic
+[controller_server-49] [INFO] [1797620024.258357220] [leader.controller_server]: PathAngleCritic instantiated with 1 power and 2.000000 weight. Reversing not allowed.
+[controller_server-49] [INFO] [1797620024.258481289] [leader.controller_server]: Critic loaded : mppi::critics::PathAngleCritic
+[controller_server-49] [INFO] [1797620024.263154318] [leader.controller_server]: PreferForwardCritic instantiated with 1 power and 5.000000 weight.
+[controller_server-49] [INFO] [1797620024.263223207] [leader.controller_server]: Critic loaded : mppi::critics::PreferForwardCritic
+[controller_server-49] [INFO] [1797620024.263759603] [leader.controller_server]: VelocityDeadbandCritic instantiated with 1 power, 10 weight, deadband_velocity [0.03,0,0]
+[controller_server-49] [INFO] [1797620024.263839664] [leader.controller_server]: Critic loaded : mppi::critics::VelocityDeadbandCritic
+[controller_server-49] [INFO] [1797620024.284873984] [leader.controller_server]: Optimizer reset
+[controller_server-49] [INFO] [1797620024.330174478] [MPPIController]: Configured MPPI Controller: FollowPath
+[controller_server-49] [INFO] [1797620024.330220728] [leader.controller_server]: Controller Server has FollowPath  controllers available.
+[lifecycle_manager-56] [INFO] [1797620024.537156003] [leader.lifecycle_manager_navigation]: [34m[1mConfiguring smoother_server[0m[0m
+[smoother_server-50] [INFO] [1797620024.540513739] [leader.smoother_server]: Configuring smoother server
+[smoother_server-50] [INFO] [1797620024.696411597] [leader.smoother_server]: Created smoother : simple_smoother of type nav2_smoother::SavitzkyGolaySmoother
+[smoother_server-50] [INFO] [1797620024.696798970] [leader.smoother_server]: Smoother Server has simple_smoother  smoothers available.
+[lifecycle_manager-56] [INFO] [1797620024.758489515] [leader.lifecycle_manager_navigation]: [34m[1mConfiguring planner_server[0m[0m
+[planner_server-51] [INFO] [1797620024.762525729] [leader.planner_server]: Configuring
+[planner_server-51] [INFO] [1797620024.762597365] [leader.global_costmap.global_costmap]: Configuring
+[planner_server-51] [INFO] [1797620024.892416887] [leader.global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-51] [INFO] [1797620024.941238523] [leader.global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[planner_server-51] [INFO] [1797620024.966084998] [leader.global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-51] [INFO] [1797620024.966155303] [leader.global_costmap.global_costmap]: Using plugin "obstacle_layer"
+[planner_server-51] [INFO] [1797620025.012388684] [leader.global_costmap.global_costmap]: Subscribed to Topics: scan teammates
+[planner_server-51] [INFO] [1797620025.092654149] [leader.global_costmap.global_costmap]: Initialized plugin "obstacle_layer"
+[planner_server-51] [INFO] [1797620025.092749412] [leader.global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-51] [INFO] [1797620025.097844793] [leader.global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-51] [INFO] [1797620025.271156195] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 240 X 274 at 0.050000 m/pix
+[planner_server-51] [INFO] [1797620025.285833163] [leader.planner_server]: Created global planner plugin GridBased of type nav2_smac_planner/SmacPlannerHybrid
+[planner_server-51] [INFO] [1797620025.285953825] [leader.planner_server]: Configuring GridBased of type SmacPlannerHybrid
+[planner_server-51] [INFO] [1797620025.299713749] [leader.planner_server]: maximum iteration selected as <= 0, disabling maximum iterations.
+[planner_server-51] [INFO] [1797620025.299813842] [leader.planner_server]: Even sized heuristic lookup table size set 200.000000, increasing size by 1 to make odd
+[leader_state_publisher-48] [INFO] [1797620025.738559483] [leader_state_publisher]: Trajectory seeded at (0.00, 0.00, yaw -0.00)
+[planner_server-51] [INFO] [1797620026.483328603] [leader.planner_server]: Configured plugin GridBased of type SmacPlannerHybrid with maximum iterations 2147483647, max on approach iterations 1000, and allowing unknown traversal. Tolerance 0.25.Using motion model: Dubin.
+[planner_server-51] [INFO] [1797620026.483576263] [leader.planner_server]: Planner Server has GridBased  planners available.
+[lifecycle_manager-56] [INFO] [1797620026.551371896] [leader.lifecycle_manager_navigation]: [34m[1mConfiguring behavior_server[0m[0m
+[behavior_server-52] [INFO] [1797620026.553333720] [leader.behavior_server]: Configuring
+[behavior_server-52] [INFO] [1797620026.612084217] [leader.behavior_server]: Creating behavior plugin drive_on_heading of type nav2_behaviors/DriveOnHeading
+[behavior_server-52] [INFO] [1797620026.617214069] [leader.behavior_server]: Configuring drive_on_heading
+[behavior_server-52] [INFO] [1797620026.677402185] [leader.behavior_server]: Creating behavior plugin wait of type nav2_behaviors/Wait
+[behavior_server-52] [INFO] [1797620026.679620341] [leader.behavior_server]: Configuring wait
+[lifecycle_manager-56] [INFO] [1797620026.712813193] [leader.lifecycle_manager_navigation]: [34m[1mConfiguring bt_navigator[0m[0m
+[bt_navigator-53] [INFO] [1797620026.713446894] [leader.bt_navigator]: Configuring
+[lifecycle_manager-56] [INFO] [1797620027.409116664] [leader.lifecycle_manager_navigation]: [34m[1mConfiguring waypoint_follower[0m[0m
+[waypoint_follower-54] [INFO] [1797620027.412844577] [leader.waypoint_follower]: Configuring
+[waypoint_follower-54] [INFO] [1797620027.561169692] [leader.waypoint_follower]: Created waypoint_task_executor : wait_at_waypoint of type nav2_waypoint_follower::WaitAtWaypoint
+[lifecycle_manager-56] [INFO] [1797620027.571168506] [leader.lifecycle_manager_navigation]: [34m[1mConfiguring velocity_smoother[0m[0m
+[velocity_smoother-55] [INFO] [1797620027.572864598] [leader.velocity_smoother]: Configuring velocity smoother
+[lifecycle_manager-56] [INFO] [1797620027.618255459] [leader.lifecycle_manager_navigation]: [34m[1mActivating controller_server[0m[0m
+[controller_server-49] [INFO] [1797620027.622914135] [leader.controller_server]: Activating
+[controller_server-49] [INFO] [1797620027.623055015] [leader.local_costmap.local_costmap]: Activating
+[controller_server-49] [INFO] [1797620027.623084372] [leader.local_costmap.local_costmap]: Checking transform
+[controller_server-49] [INFO] [1797620027.623433372] [leader.local_costmap.local_costmap]: start
+[controller_server-49] [WARN] [1797620027.859317797] [leader.controller_server]: Parameter controller_server.verbose not found
+[controller_server-49] [INFO] [1797620027.862544722] [leader.controller_server]: Optimizer reset
+[controller_server-49] [INFO] [1797620027.870991793] [MPPIController]: Activated MPPI Controller: FollowPath
+[controller_server-49] [INFO] [1797620027.871207271] [leader.controller_server]: Creating bond (controller_server) to lifecycle manager.
+[rviz2-23] [INFO] [1797620027.894392395] [rviz2]: Trying to create a map of size 40 x 40 using 1 swatches
+[lifecycle_manager-56] [INFO] [1797620028.028286410] [leader.lifecycle_manager_navigation]: Server controller_server connected with bond.
+[lifecycle_manager-56] [INFO] [1797620028.028441853] [leader.lifecycle_manager_navigation]: [34m[1mActivating smoother_server[0m[0m
+[smoother_server-50] [INFO] [1797620028.029237123] [leader.smoother_server]: Activating
+[smoother_server-50] [INFO] [1797620028.029299034] [leader.smoother_server]: Creating bond (smoother_server) to lifecycle manager.
+[lifecycle_manager-56] [INFO] [1797620028.169722740] [leader.lifecycle_manager_navigation]: Server smoother_server connected with bond.
+[lifecycle_manager-56] [INFO] [1797620028.170144863] [leader.lifecycle_manager_navigation]: [34m[1mActivating planner_server[0m[0m
+[planner_server-51] [INFO] [1797620028.172109238] [leader.planner_server]: Activating
+[planner_server-51] [INFO] [1797620028.172350417] [leader.global_costmap.global_costmap]: Activating
+[planner_server-51] [INFO] [1797620028.172396151] [leader.global_costmap.global_costmap]: Checking transform
+[planner_server-51] [INFO] [1797620028.172713056] [leader.global_costmap.global_costmap]: start
+[planner_server-51] [INFO] [1797620029.201648244] [leader.planner_server]: Activating plugin GridBased of type SmacPlannerHybrid
+[planner_server-51] [INFO] [1797620029.227675498] [leader.planner_server]: Creating bond (planner_server) to lifecycle manager.
+[rviz2-23] [INFO] [1797620029.265158830] [rviz2]: Trying to create a map of size 240 x 274 using 1 swatches
+[lifecycle_manager-56] [INFO] [1797620029.352665553] [leader.lifecycle_manager_navigation]: Server planner_server connected with bond.
+[lifecycle_manager-56] [INFO] [1797620029.353136151] [leader.lifecycle_manager_navigation]: [34m[1mActivating behavior_server[0m[0m
+[behavior_server-52] [INFO] [1797620029.355663062] [leader.behavior_server]: Activating
+[behavior_server-52] [INFO] [1797620029.355715981] [leader.behavior_server]: Activating drive_on_heading
+[behavior_server-52] [INFO] [1797620029.355762508] [leader.behavior_server]: Activating wait
+[behavior_server-52] [INFO] [1797620029.355825075] [leader.behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-56] [INFO] [1797620029.497455382] [leader.lifecycle_manager_navigation]: Server behavior_server connected with bond.
+[lifecycle_manager-56] [INFO] [1797620029.497822938] [leader.lifecycle_manager_navigation]: [34m[1mActivating bt_navigator[0m[0m
+[bt_navigator-53] [INFO] [1797620029.502223184] [leader.bt_navigator]: Activating
+[bt_navigator-53] [INFO] [1797620030.015415677] [leader.bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[lifecycle_manager-56] [INFO] [1797620030.145731697] [leader.lifecycle_manager_navigation]: Server bt_navigator connected with bond.
+[lifecycle_manager-56] [INFO] [1797620030.145829089] [leader.lifecycle_manager_navigation]: [34m[1mActivating waypoint_follower[0m[0m
+[waypoint_follower-54] [INFO] [1797620030.150684583] [leader.waypoint_follower]: Activating
+[waypoint_follower-54] [INFO] [1797620030.150757692] [leader.waypoint_follower]: Creating bond (waypoint_follower) to lifecycle manager.
+[lifecycle_manager-56] [INFO] [1797620030.285102196] [leader.lifecycle_manager_navigation]: Server waypoint_follower connected with bond.
+[lifecycle_manager-56] [INFO] [1797620030.285254305] [leader.lifecycle_manager_navigation]: [34m[1mActivating velocity_smoother[0m[0m
+[velocity_smoother-55] [INFO] [1797620030.287601069] [leader.velocity_smoother]: Activating
+[velocity_smoother-55] [INFO] [1797620030.287855621] [leader.velocity_smoother]: Creating bond (velocity_smoother) to lifecycle manager.
+[lifecycle_manager-56] [INFO] [1797620030.410476813] [leader.lifecycle_manager_navigation]: Server velocity_smoother connected with bond.
+[lifecycle_manager-56] [INFO] [1797620030.410735123] [leader.lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-56] [INFO] [1797620030.410827520] [leader.lifecycle_manager_navigation]: [34m[1mCreating bond timer...[0m[0m
+[metrics_logger-22] [INFO] [1797620047.969656328] [metrics_logger]: t=9.5s leader 0.0 m | min pair dist 1.234 m (follower_2-follower_5) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[swarm_mission-24] [INFO] [1797620049.483927949] [swarm_mission]: Deployment: leader (-4.88, 5.92, +1.66), follower_1 (-2.52, 0.89, -0.32), follower_2 (-5.67, -5.79, +2.11), follower_3 (0.94, 4.70, -3.13), follower_4 (-3.04, 7.32, +2.53), follower_5 (-6.90, -5.85, +0.26), follower_6 (-6.92, -3.04, -0.40)
+[swarm_mission-24] [INFO] [1797620049.485222674] [swarm_mission]: ===== PHASE AWAITING_FORMATION ===== select a formation: mission_cli assemble <number>
+[swarm_mission-24] [INFO] [1797620050.458575363] [swarm_mission]: operator: formation 0 column {'spacing': 0.8} valid; planning the assembly
+[swarm_mission-24] [INFO] [1797620050.482009042] [swarm_mission]: ===== PHASE GLOBAL_ASSEMBLY_PLANNING ===== planning 7 robots (Hybrid A* + space-time reservation)
+[swarm_mission-24] [INFO] [1797620094.583868563] [swarm_mission]: ASSEMBLY PREVIEW {'formation_id': 0, 'formation': 'column', 'parameters': {'spacing': 0.8}, 'mode': 'simultaneous', 'slots_behind_leader_m': [0.0, 0.8, 1.6, 2.4, 3.2, 4.0, 4.8], 'planning_cpu_s': 43.9, 'planned_makespan_s': 72.1, 'one_by_one_s': 235.7, 'max_moving_together': 6, 'planned_min_disc_distance_m': 0.54, 'assignment': {'ID 1 leader': 0, 'ID 4 follower_3': 1, 'ID 2 follower_1': 2, 'ID 5 follower_4': 3, 'ID 3 follower_2': 4, 'ID 7 follower_6': 5, 'ID 6 follower_5': 6}}
+[swarm_mission-24] [INFO] [1797620094.588581776] [swarm_mission]: ===== PHASE AWAITING_CONFIRMATION ===== column: planned 72 s, confirm with: mission_cli confirm
+[rviz2-23] [INFO] [1797620094.900013069] [rviz2]: Message Filter dropping message: frame 'leader/lidar_link' at time 6.200 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[swarm_mission-24] [INFO] [1797620095.509071262] [swarm_mission]: operator: assembly confirmed by the operator
+[swarm_mission-24] [INFO] [1797620095.523785922] [swarm_mission]: GLOBAL PLAN (43.9 s CPU): makespan 72.1 s (one-by-one 235.7 s), max 6 robots moving together, planned min disc distance 0.54 m; ID 1->slot 0 delay 0.0s; ID 4->slot 1 delay 21.5s; ID 2->slot 2 delay 50.5s; ID 5->slot 3 delay 23.0s; ID 3->slot 4 delay 34.5s; ID 7->slot 5 delay 43.5s; ID 6->slot 6 delay 38.0s
+[swarm_mission-24] [INFO] [1797620095.538046678] [swarm_mission]: ===== PHASE ASSEMBLY_EXECUTION ===== 0/72 s
+[rviz2-23] [INFO] [1797620122.096804860] [rviz2]: Trying to create a map of size 240 x 275 using 1 swatches
+[planner_server-51] [INFO] [1797620122.174546774] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 240 X 275 at 0.050000 m/pix
+[metrics_logger-22] [INFO] [1797620124.054245493] [metrics_logger]: t=19.5s leader 0.66 m | min pair dist 1.234 m (follower_2-follower_5) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[rviz2-23] [INFO] [1797620128.280688563] [rviz2]: Trying to create a map of size 240 x 275 using 1 swatches
+[ultrasonic_safety-11] [INFO] [1797620138.969342291] [leader.ultrasonic_safety]: robot 1 (leader): OBSTACLE_DETECTED 
+[rviz2-23] [INFO] [1797620142.071944847] [rviz2]: Trying to create a map of size 240 x 284 using 1 swatches
+[planner_server-51] [INFO] [1797620142.173587384] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 240 X 284 at 0.050000 m/pix
+[ultrasonic_safety-11] [INFO] [1797620147.227531273] [leader.ultrasonic_safety]: robot 1 (leader): CLEAR 
+[rviz2-23] [INFO] [1797620147.252472848] [rviz2]: Trying to create a map of size 240 x 284 using 1 swatches
+[ultrasonic_safety-11] [INFO] [1797620155.093097000] [leader.ultrasonic_safety]: robot 1 (leader): OBSTACLE_DETECTED 
+[ultrasonic_safety-11] [INFO] [1797620159.146848074] [leader.ultrasonic_safety]: robot 1 (leader): CLEAR 
+[ultrasonic_safety-11] [INFO] [1797620160.060035447] [leader.ultrasonic_safety]: robot 1 (leader): OBSTACLE_DETECTED 
+[ultrasonic_safety-11] [INFO] [1797620161.309179591] [leader.ultrasonic_safety]: robot 1 (leader): CLEAR 
+[rviz2-23] [INFO] [1797620197.100319435] [rviz2]: Trying to create a map of size 240 x 310 using 1 swatches
+[planner_server-51] [INFO] [1797620197.173716789] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 240 X 310 at 0.050000 m/pix
+[rviz2-23] [INFO] [1797620198.241306535] [rviz2]: Trying to create a map of size 240 x 310 using 1 swatches
+[metrics_logger-22] [INFO] [1797620205.358386468] [metrics_logger]: t=29.5s leader 2.79 m | min pair dist 0.987 m (leader-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[rviz2-23] [INFO] [1797620232.102897488] [rviz2]: Trying to create a map of size 240 x 317 using 1 swatches
+[planner_server-51] [INFO] [1797620232.173676629] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 240 X 317 at 0.050000 m/pix
+[rviz2-23] [INFO] [1797620240.287274946] [rviz2]: Trying to create a map of size 240 x 317 using 1 swatches
+[ultrasonic_safety-11] [INFO] [1797620242.507227398] [leader.ultrasonic_safety]: robot 1 (leader): OBSTACLE_DETECTED 
+[rviz2-23] [INFO] [1797620257.098142197] [rviz2]: Trying to create a map of size 241 x 320 using 1 swatches
+[planner_server-51] [INFO] [1797620257.176458918] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 241 X 320 at 0.050000 m/pix
+[rviz2-23] [INFO] [1797620257.307816923] [rviz2]: Trying to create a map of size 241 x 320 using 1 swatches
+[ultrasonic_safety-11] [INFO] [1797620260.213979976] [leader.ultrasonic_safety]: robot 1 (leader): CLEAR 
+[metrics_logger-22] [INFO] [1797620281.991660285] [metrics_logger]: t=39.5s leader 5.22 m | min pair dist 0.987 m (leader-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[ultrasonic_safety-14] [INFO] [1797620293.444399148] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-15] [INFO] [1797620298.795996901] [follower_4.ultrasonic_safety]: robot 5 (follower_4): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620305.152034724] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620307.026384231] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620308.103163315] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620311.049989962] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620312.381724909] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620315.321930720] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620321.340866907] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[rviz2-23] [INFO] [1797620322.090933634] [rviz2]: Trying to create a map of size 313 x 323 using 1 swatches
+[planner_server-51] [INFO] [1797620322.175109723] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 313 X 323 at 0.050000 m/pix
+[rviz2-23] [INFO] [1797620324.258487789] [rviz2]: Trying to create a map of size 313 x 323 using 1 swatches
+[ultrasonic_safety-14] [INFO] [1797620325.164754078] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620326.192731335] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620328.271640482] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[rviz2-23] [INFO] [1797620352.083730633] [rviz2]: Trying to create a map of size 318 x 325 using 1 swatches
+[planner_server-51] [INFO] [1797620352.173653664] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 318 X 325 at 0.050000 m/pix
+[rviz2-23] [INFO] [1797620357.235835013] [rviz2]: Trying to create a map of size 318 x 325 using 1 swatches
+[metrics_logger-22] [INFO] [1797620357.378815537] [metrics_logger]: t=49.5s leader 7.59 m | min pair dist 0.746 m (leader-follower_3) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[ultrasonic_safety-16] [INFO] [1797620372.030180746] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-11] [INFO] [1797620374.592534713] [leader.ultrasonic_safety]: robot 1 (leader): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620375.228259683] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620376.043920442] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620379.433811152] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[planner_server-51] [INFO] [1797620382.173706372] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 320 X 325 at 0.050000 m/pix
+[rviz2-23] [INFO] [1797620382.196115454] [rviz2]: Trying to create a map of size 320 x 325 using 1 swatches
+[rviz2-23] [INFO] [1797620382.260272060] [rviz2]: Trying to create a map of size 320 x 325 using 1 swatches
+[ultrasonic_safety-16] [INFO] [1797620383.558553796] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620384.938624072] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620386.684565851] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620387.529639678] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620387.534000393] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-11] [INFO] [1797620388.448663723] [leader.ultrasonic_safety]: robot 1 (leader): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620389.947608335] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620391.222484267] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620392.130992217] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620392.734799237] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620394.699386609] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620394.699769869] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620395.889459199] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620396.263679985] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620397.976831305] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620398.437935851] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620400.201472951] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620401.871824207] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620404.692861584] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620404.884120918] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620406.163204732] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620408.284469003] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620408.767582852] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620409.791671606] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620412.776014481] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620413.249091806] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620414.066688328] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620414.067435014] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620414.625809756] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620414.635930287] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620415.274171368] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620415.710857592] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620416.279182197] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620416.280222238] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[rviz2-23] [INFO] [1797620417.171583142] [rviz2]: Trying to create a map of size 321 x 325 using 1 swatches
+[planner_server-51] [INFO] [1797620417.173646500] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 321 X 325 at 0.050000 m/pix
+[ultrasonic_safety-12] [INFO] [1797620420.456083990] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620421.158858856] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620423.196721960] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[rviz2-23] [INFO] [1797620423.289025825] [rviz2]: Trying to create a map of size 321 x 325 using 1 swatches
+[ultrasonic_safety-12] [INFO] [1797620424.297120558] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620425.184960326] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620426.791847229] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620427.284403458] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620428.289065099] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620428.810243637] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620428.820317170] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620430.843342613] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620430.844257563] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620432.338329205] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620433.865361676] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620434.305084332] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620434.789956810] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[metrics_logger-22] [INFO] [1797620434.967294954] [metrics_logger]: t=59.5s leader 9.68 m | min pair dist 0.744 m (follower_1-follower_3) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[ultrasonic_safety-14] [INFO] [1797620435.435993618] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620436.986753634] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620436.997138307] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[rviz2-23] [INFO] [1797620437.099169127] [rviz2]: Trying to create a map of size 323 x 341 using 1 swatches
+[planner_server-51] [INFO] [1797620437.173702445] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 323 X 341 at 0.050000 m/pix
+[rviz2-23] [INFO] [1797620439.226513192] [rviz2]: Trying to create a map of size 323 x 341 using 1 swatches
+[ultrasonic_safety-14] [INFO] [1797620439.358844455] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620442.635129992] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620443.130500921] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620445.289694046] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620447.093035384] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620447.546295238] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620448.056171861] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620453.721395212] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620458.891074076] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620459.900990471] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620461.386483528] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[rviz2-23] [INFO] [1797620462.104163335] [rviz2]: Trying to create a map of size 324 x 341 using 1 swatches
+[planner_server-51] [INFO] [1797620462.173730681] [leader.global_costmap.global_costmap]: StaticLayer: Resizing costmap to 324 X 341 at 0.050000 m/pix
+[rviz2-23] [INFO] [1797620464.222949897] [rviz2]: Trying to create a map of size 324 x 341 using 1 swatches
+[ultrasonic_safety-17] [INFO] [1797620469.143601637] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620470.238210189] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620471.400469866] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620473.038052798] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620473.985184358] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620474.749296222] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620476.707528441] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620477.264842938] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620483.076805428] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620487.163218528] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620488.341184700] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620494.106082611] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620494.795972626] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620495.274165354] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620499.021001686] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620502.944929805] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620503.905961827] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620505.310169155] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620506.990010661] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620507.166059638] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620508.001132881] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620509.615916968] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620510.122157356] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620513.947478474] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[metrics_logger-22] [INFO] [1797620514.416678800] [metrics_logger]: t=69.5s leader 11.18 m | min pair dist 0.643 m (follower_1-follower_3) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[ultrasonic_safety-17] [INFO] [1797620514.808987416] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620518.233917418] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620518.855150675] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620519.544975273] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620520.022262960] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620521.821027649] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620524.685056932] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620525.674334305] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620525.680466030] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620525.685126746] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620526.913944796] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620530.677850094] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620532.420567228] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620533.484959228] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620535.237725429] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620536.364429020] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620536.809226762] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-14] [INFO] [1797620537.352053880] [follower_3.ultrasonic_safety]: robot 4 (follower_3): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620537.362141137] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-14] [INFO] [1797620539.077045176] [follower_3.ultrasonic_safety]: robot 4 (follower_3): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620539.080081958] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-15] [INFO] [1797620543.011719956] [follower_4.ultrasonic_safety]: robot 5 (follower_4): OBSTACLE_DETECTED 
+[ultrasonic_safety-13] [INFO] [1797620543.554774664] [follower_2.ultrasonic_safety]: robot 3 (follower_2): OBSTACLE_DETECTED 
+[ultrasonic_safety-15] [INFO] [1797620545.807946348] [follower_4.ultrasonic_safety]: robot 5 (follower_4): CLEAR 
+[ultrasonic_safety-13] [INFO] [1797620548.728371722] [follower_2.ultrasonic_safety]: robot 3 (follower_2): CLEAR 
+[ultrasonic_safety-13] [INFO] [1797620549.951903242] [follower_2.ultrasonic_safety]: robot 3 (follower_2): OBSTACLE_DETECTED 
+[ultrasonic_safety-13] [INFO] [1797620551.760841678] [follower_2.ultrasonic_safety]: robot 3 (follower_2): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620554.394493735] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620557.768730934] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620558.388320300] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620566.339940976] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620567.891714297] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620569.007335679] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620571.876625267] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620573.008301384] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-13] [INFO] [1797620592.776102399] [follower_2.ultrasonic_safety]: robot 3 (follower_2): OBSTACLE_DETECTED 
+[metrics_logger-22] [INFO] [1797620599.198953923] [metrics_logger]: t=79.5s leader 11.18 m | min pair dist 0.643 m (follower_1-follower_3) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[ultrasonic_safety-15] [INFO] [1797620602.705854006] [follower_4.ultrasonic_safety]: robot 5 (follower_4): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620603.919364072] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620607.795603211] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620614.844113792] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620615.014886986] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620615.581746091] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-12] [INFO] [1797620619.677509508] [follower_1.ultrasonic_safety]: robot 2 (follower_1): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620621.198962993] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-12] [INFO] [1797620625.480200460] [follower_1.ultrasonic_safety]: robot 2 (follower_1): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620631.390309166] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620640.368696731] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-17] [INFO] [1797620642.670514261] [follower_6.ultrasonic_safety]: robot 7 (follower_6): CLEAR 
+[ultrasonic_safety-17] [INFO] [1797620643.575439997] [follower_6.ultrasonic_safety]: robot 7 (follower_6): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620649.806189209] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620656.411066473] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[ultrasonic_safety-16] [INFO] [1797620663.034596392] [follower_5.ultrasonic_safety]: robot 6 (follower_5): CLEAR 
+[ultrasonic_safety-16] [INFO] [1797620663.542458586] [follower_5.ultrasonic_safety]: robot 6 (follower_5): OBSTACLE_DETECTED 
+[swarm_mission-24] [INFO] [1797620672.850223549] [swarm_mission]: ===== PHASE FORMATION_VERIFICATION ===== waiting for all robots to stand still
+[metrics_logger-22] [INFO] [1797620680.645158273] [metrics_logger]: t=89.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797620762.809918910] [metrics_logger]: t=99.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797620845.542902029] [metrics_logger]: t=109.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797620927.376161623] [metrics_logger]: t=119.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621009.622143292] [metrics_logger]: t=129.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621091.045005531] [metrics_logger]: t=139.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621171.240490980] [metrics_logger]: t=149.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621252.543739102] [metrics_logger]: t=159.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621333.733795119] [metrics_logger]: t=169.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621415.516104665] [metrics_logger]: t=179.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621464.345111470] [metrics_logger]: t=189.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621540.909649786] [metrics_logger]: t=199.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621601.641878969] [metrics_logger]: t=209.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621647.292754875] [metrics_logger]: t=219.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621692.381845773] [metrics_logger]: t=229.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621736.010752115] [metrics_logger]: t=239.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621779.817613493] [metrics_logger]: t=249.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621823.449255814] [metrics_logger]: t=259.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621870.345990304] [metrics_logger]: t=269.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621916.006870876] [metrics_logger]: t=279.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797621963.557049405] [metrics_logger]: t=289.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797622016.050870779] [metrics_logger]: t=299.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797622094.974385142] [metrics_logger]: t=309.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797622175.116153955] [metrics_logger]: t=319.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797622249.311830955] [metrics_logger]: t=329.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797622319.055652077] [metrics_logger]: t=339.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797622395.389232723] [metrics_logger]: t=349.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797622473.191406558] [metrics_logger]: t=359.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m
+[metrics_logger-22] [INFO] [1797622552.740242385] [metrics_logger]: t=369.5s leader 11.18 m | min pair dist 0.635 m (follower_1-follower_4) | collisions 0 | static contacts 0 | worst cross-track 0.0 m

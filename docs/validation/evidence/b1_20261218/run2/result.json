@@ -1,0 +1,1891 @@
+{
+ "session": "B1W",
+ "env": "warehouse",
+ "seed": 1,
+ "trials": [
+  {
+   "id": "A-01",
+   "group": "A",
+   "kind": "S",
+   "session": "B1W",
+   "env": "warehouse",
+   "seed": 1,
+   "op": "init",
+   "target": "column",
+   "outcome": "FAIL",
+   "criteria": {
+    "reached_READY": false,
+    "no_collision": true
+   },
+   "metrics": {
+    "reached": false,
+    "phase": "FORMATION_VERIFICATION",
+    "sim_s": 357.0,
+    "wall_s": 2482.3,
+    "travelled_gt_m": {
+     "leader": 0.0,
+     "follower_1": 0.0,
+     "follower_2": 0.0,
+     "follower_3": 0.0,
+     "follower_4": 0.0,
+     "follower_5": 0.0,
+     "follower_6": 0.0
+    },
+    "new_collisions": [],
+    "min_centre_m": 0.6339388060581101
+   },
+   "note": "existing mission assembly path",
+   "expected": ""
+  },
+  {
+   "id": "B-01",
+   "group": "B",
+   "kind": "S",
+   "session": "B1W",
+   "env": "warehouse",
+   "seed": 1,
+   "op": "hold",
+   "target": null,
+   "outcome": "BLOCKED",
+   "criteria": {},
+   "metrics": {},
+   "note": "session start failed (FORMATION_VERIFICATION)",
+   "expected": ""
+  },
+  {
+   "id": "D-03",
+   "group": "D",
+   "kind": "S",
+   "session": "B1W",
+   "env": "warehouse",
+   "seed": 1,
+   "op": "nav",
+   "target": null,
+   "outcome": "BLOCKED",
+   "criteria": {},
+   "metrics": {},
+   "note": "session start failed (FORMATION_VERIFICATION)",
+   "expected": ""
+  }
+ ],
+ "outcomes": {
+  "A-01": "FAIL",
+  "B-01": "BLOCKED",
+  "D-03": "BLOCKED"
+ },
+ "pass": false,
+ "serious": [],
+ "_collisions": [],
+ "_min_pair_centre_m": 0.634,
+ "_min_pair": "follower_4-follower_1",
+ "_safety_transitions": [
+  [
+   0.05,
+   "leader",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_3",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_4",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_6",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_2",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_5",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.05,
+   "follower_1",
+   4,
+   "waiting for the safety authority"
+  ],
+  [
+   0.51,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   2.35,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   3.7,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   4.45,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   5.1,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   5.6,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   6.0,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   21.65,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   22.7,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   23.7,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   24.2,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   24.3,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   24.45,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   34.85,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   37.2,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   41.55,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   42.25,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   43.15,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   43.4,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   43.55,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   43.95,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   44.1,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   44.5,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   45.27,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   45.75,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   45.9,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   46.15,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   51.85,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   52.15,
+   "leader",
+   1,
+   ""
+  ],
+  [
+   52.25,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   52.36,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   52.85,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   53.36,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   53.55,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   53.8,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   53.9,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   53.9,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   54.0,
+   "leader",
+   0,
+   ""
+  ],
+  [
+   54.2,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   54.35,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   54.45,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   54.6,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   54.8,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   54.8,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   55.0,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   55.0,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   55.2,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   55.26,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   55.55,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   55.7,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   56.06,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   56.15,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   56.25,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   56.55,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   56.6,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   56.76,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   57.16,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   57.2,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   57.3,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   57.3,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   57.35,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   57.36,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   57.45,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   57.5,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   57.55,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   57.55,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   58.1,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   58.25,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   58.45,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   58.65,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   58.7,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   58.9,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   58.95,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   59.1,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   59.16,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   59.16,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   59.45,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   59.45,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   59.67,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   59.85,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   59.9,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   59.95,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   60.05,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   60.25,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   60.25,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   60.55,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   60.95,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   61.0,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   61.3,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   61.55,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   61.6,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   61.65,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   62.4,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   63.05,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   63.2,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   63.4,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   64.35,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   64.5,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   64.65,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   64.85,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   64.95,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   65.05,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   65.3,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   65.35,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   66.1,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   66.67,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   66.85,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   67.46,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   67.55,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   67.6,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   68.05,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   68.56,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   68.65,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   68.85,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   69.05,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   69.1,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   69.2,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   69.4,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   69.47,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   69.95,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   70.05,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   70.5,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   70.57,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   70.66,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   70.7,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   70.9,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   71.26,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   71.35,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   71.35,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   71.35,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   71.5,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   71.96,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   72.15,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   72.3,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   72.5,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   72.66,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   72.7,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   72.76,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   72.76,
+   "follower_3",
+   0,
+   ""
+  ],
+  [
+   72.95,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   72.95,
+   "follower_3",
+   1,
+   ""
+  ],
+  [
+   73.46,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   73.5,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   73.75,
+   "follower_4",
+   0,
+   ""
+  ],
+  [
+   74.05,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   74.2,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   74.4,
+   "follower_2",
+   0,
+   ""
+  ],
+  [
+   74.76,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   75.1,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   75.2,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   76.15,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   76.25,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   76.4,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   76.75,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   76.9,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   79.16,
+   "follower_2",
+   1,
+   ""
+  ],
+  [
+   80.4,
+   "follower_4",
+   1,
+   ""
+  ],
+  [
+   80.55,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   81.0,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   81.85,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   81.96,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   82.0,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   82.45,
+   "follower_1",
+   0,
+   ""
+  ],
+  [
+   82.65,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   83.2,
+   "follower_1",
+   1,
+   ""
+  ],
+  [
+   83.9,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   84.95,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   85.27,
+   "follower_6",
+   0,
+   ""
+  ],
+  [
+   85.35,
+   "follower_6",
+   1,
+   ""
+  ],
+  [
+   86.16,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   87.0,
+   "follower_5",
+   1,
+   ""
+  ],
+  [
+   87.8,
+   "follower_5",
+   0,
+   ""
+  ],
+  [
+   87.86,
+   "follower_5",
+   1,
+   ""
+  ]
+ ],
+ "_phases": [
+  [
+   0.0,
+   "DEPLOYMENT: waiting for robots, SLAM and Nav2"
+  ],
+  [
+   0.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   0.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   1.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   2.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_1', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   3.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_2', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   4.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_3', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_4', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.7,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.8,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   5.9,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.0,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.1,
+   "DEPLOYMENT: waiting for ['leader', 'follower_5', 'follower_6']"
+  ],
+  [
+   6.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.2,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.3,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.4,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.5,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.6,
+   "DEPLOYMENT: waiting for ['leader', 'follower_6']"
+  ],
+  [
+   6.7,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   6.7,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   6.8,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   6.8,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   6.9,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   6.9,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.0,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.0,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.1,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.1,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   7.2,
+   "DEPLOYMENT: waiting for ['leader']"
+  ],
+  [
+   10.2,
+   "AWAITING_FORMATION: select a formation: mission_cli assemble <number>"
+  ],
+  [
+   10.4,
+   "GLOBAL_ASSEMBLY_PLANNING: planning 7 robots (Hybrid A* + space-time reservation)"
+  ],
+  [
+   16.2,
+   "AWAITING_CONFIRMATION: column: planned 72 s, confirm with: mission_cli confirm"
+  ],
+  [
+   16.4,
+   "ASSEMBLY_EXECUTION: 0/72 s"
+  ],
+  [
+   89.0,
+   "FORMATION_VERIFICATION: waiting for all robots to stand still"
+  ]
+ ],
+ "_fleet_events": [],
+ "_fleet_final": {
+  "t": 367.2,
+  "swarm": "RUN",
+  "reason": "",
+  "resume_code": "",
+  "counter": 0,
+  "blockers": [],
+  "all_armed": true,
+  "formation": {
+   "state": "INTACT",
+   "reason": "",
+   "detached": []
+  },
+  "preserved_goal": null,
+  "leadership": {
+   "epoch": 1,
+   "leader_id": 1,
+   "state": "ACTIVE"
+  },
+  "robots": {
+   "leader": {
+    "id": 1,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -6.322,
+     -4.371,
+     -1.604
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_1": {
+    "id": 2,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -6.105,
+     -2.726,
+     -2.173
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_2": {
+    "id": 3,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -6.06,
+     -1.206,
+     -1.602
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_3": {
+    "id": 4,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -6.224,
+     -3.526,
+     -1.752
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_4": {
+    "id": 5,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -6.099,
+     -1.953,
+     -1.621
+    ],
+    "pose_age_s": 0.04,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_5": {
+    "id": 6,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.05,
+    "pose": [
+     -5.924,
+     0.408,
+     -1.669
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   },
+   "follower_6": {
+    "id": 7,
+    "state": "HEALTHY",
+    "stop_acknowledged": false,
+    "authority_counter": 0,
+    "supervisor_age_s": 0.0,
+    "pose": [
+     -5.983,
+     -0.354,
+     -1.628
+    ],
+    "pose_age_s": 0.05,
+    "pose_stale": false,
+    "uncertainty_m": 0.05
+   }
+  }
+ },
+ "_sim_time_s": 367.3,
+ "_wall_time_s": 2584.4
+}
