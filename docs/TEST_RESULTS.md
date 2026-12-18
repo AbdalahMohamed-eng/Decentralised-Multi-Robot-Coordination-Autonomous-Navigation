@@ -131,3 +131,26 @@ Not verified: RViz slot markers are visible live and in cross_a2 onward screensh
 
 ## 9. Formation assembly from scattered start: PILOT B (seed 2, code = `70b3066`+, stand-still fix applied)
 NOT RUN yet when this was written; the run folder and rows are added after the run. A row is marked verified only after the owner has looked at its screenshots.
+
+## 10. Navigation results of pilots A and G are UNRELIABLE (found 2026-12-18, from the circle session of pilot G)
+
+Every `nav` / `return_to_column.nav` value in pilot A (section 8) and pilot G (circle) is marked **UNRELIABLE**.
+Not verified by the owner. Do not quote them.
+
+Evidence (pilot G, `sessions/circle_a1_uf_assemble_warehouse_circle_2_s2/`, `result.json`, `launch.log`):
+- The return-to-column transition re-anchors the column 4.0 m ahead of the leader (`anchor [4.005, 0.21, 0.054]`,
+  `anchor_ahead_m 4.0`), so the leader itself drives to ~(4, 0). The D-03 goal W1 = (4.0, 0.0) is then the
+  formation's own position (`leader_start [3.95, 0.194]`): the goal is reached in under a second
+  (`launch.log`: "NAVIGATION GOAL 1 SUCCEEDED ... goal (9.3, 4.4)" = W1 in map, leader already inside tolerance).
+- `drive()` (`probe_assembly.py`) takes the status of the newest goal on `/leader/navigate_to_pose/_action/status`
+  that differs from the previous one. It does not check that the goal is the one the probe sent. A second goal,
+  map (15.5, 5.4) = world (-1.6, -3.0), was accepted 20:19 (wall) and reached; it was not sent by the probe.
+  The leader ended at (-1.465, -2.978), which equals that goal. Most likely a RViz "2D Goal Pose" click while the GUI
+  was open; NOT proven (no log of the sender). The result `SUCCEEDED, goal_error_m 6.224` is therefore the status of a
+  foreign goal, and the wall time 1309 s is the wait for it.
+- The probe's wall limit for this wait was `8 * timeout_sim` = 2400 s (too long to act as a limit).
+- The static refusal step (direct D-03 -> `NAV_REFUSED_STATIC`) is NOT affected: the leader moved 0.02 m and
+  `launch.log` has "navigation goal cancelled: STATIC_HOLD: static formations are never driven".
+- Pilot A direct D-03 on column / two_teams: real drives of 4 m from the anchor with ground-truth error 0.18 / 0.24 m,
+  but the status is not goal-specific and 4 m is short; treated as UNRELIABLE until re-run with the new nav session.
+- Assembly numbers (planned, executed, gaps, passes) are unaffected.

@@ -49,3 +49,12 @@ Full run estimate: 5 layouts x about 8 sessions = 40 sessions, about 11 h (not t
 Start-up failure (cross, first try: sim stalled at 6.5 s sim time, no leader odom; re-run succeeded). `2c9875e` still has the OLD stand-still
 check (fixed only in an uncommitted tree); circle and double_column sat in `FORMATION_VERIFICATION` 'waiting for all robots to stand still' until the probe gave up (cause consistent with that old check, not isolated); it also may affect
 column/two_teams timing. Seed 1 differs in feasibility (wedge, circle).
+
+
+## Navigation results of pilot A and pilot G: UNRELIABLE (2026-12-18)
+
+The D-03 goal W1 = (4.0, 0.0) equals the position the return-to-column transition gives the formation (anchor 4.0 m ahead of
+the leader), and `drive()` accepted the status of a goal it had not sent. See `docs/TEST_RESULTS.md` section 10. The
+`return-to-column + D-03` and `nav D-03 direct` columns of the pilot A table above must not be quoted (the
+`NAV_REFUSED_STATIC` entries stay valid). Redesign proposed, NOT approved or implemented: assembly sessions end after the
+10 s hold and the screenshots; navigation becomes a separate session type for column and two_teams only.
