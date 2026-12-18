@@ -71,7 +71,7 @@ def evidence(n, tag):
            'topic_hz_clock': bash_out(sh('timeout 8 ros2 topic hz --window 20 /clock', 12)),
            'topic_hz_formation_plan': 'latched, event driven (no hz)'}
     if os.environ.get('GUI') == '1':
-        os.makedirs(os.path.join(OUT, 'screens'), exist_ok=True)
+        os.makedirs(os.path.join(OUT, 'screens', tag), exist_ok=True)
         out['screenshots'] = sh(f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {OUT}/screens/{tag} Gazebo RViz', 60)
     return out
 
