@@ -1,0 +1,7 @@
+# build outputs, caches and generated figures
+ws/build/
+ws/install/
+ws/log/
+measure/out/
+__pycache__/
+.pytest_cache/

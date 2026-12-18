@@ -1,0 +1,322 @@
+0 s wall: 
+20 s wall: 
+42 s wall: sim 36.0 start 20.0
+72 s wall: sim 53.0 start 20.0
+92 s wall: sim 70.0 start 20.0
+113 s wall: sim 87.0 start 20.0
+134 s wall: sim 104.0 start 20.0
+{
+ "robots": 2,
+ "stop_condition": "TIME_LIMIT",
+ "time_start_to_stop_sim_s": 91.0,
+ "wall_to_sim_time_ratio": 1.22,
+ "coverage_pct": 42.82,
+ "unknown_pct": 62.28,
+ "free_iou": 0.4241,
+ "occupied_iou": 0.1232,
+ "path_length_m": {
+  "per_robot": {
+   "robot1": 11.98,
+   "robot2": 14.07
+  },
+  "team": 26.05
+ },
+ "safety": {
+  "collisions": 0,
+  "near_collisions": 0,
+  "obstacle": {
+   "robot1": {
+    "collisions": 0,
+    "near_collisions": 0,
+    "min_gap_m": 0.625
+   },
+   "robot2": {
+    "collisions": 0,
+    "near_collisions": 0,
+    "min_gap_m": 4.754
+   }
+  },
+  "robot_pairs": {
+   "robot1-robot2": {
+    "collisions": 0,
+    "near_collisions": 0,
+    "min_gap_m": 0.455
+   }
+  },
+  "min_gap_m": 0.455
+ },
+ "run_failed_collision": false,
+ "inter_robot_alignment_error": {
+  "robot1-robot2": {
+   "translation_m": 0.026,
+   "yaw_deg": 0.0
+  }
+ },
+ "map_correction_per_robot": {
+  "robot1": {
+   "dx_m": -0.025,
+   "dy_m": 0.05,
+   "yaw_deg": -0.25
+  },
+  "robot2": {
+   "dx_m": -0.05,
+   "dy_m": 0.05,
+   "yaw_deg": -0.25
+  }
+ },
+ "map_merge_converged": true,
+ "multi_observed_disagreement": {
+  "cells_observed_by_2_or_more": 66143,
+  "cells_disagreeing": 273,
+  "fraction": 0.0041
+ },
+ "inter_robot_messages": {
+  "definition": "deliveries of one robot's message to another robot",
+  "pose": 910,
+  "claim": 25,
+  "total": 935,
+  "published_per_robot": {
+   "pose": {
+    "robot1": 455,
+    "robot2": 455
+   },
+   "claim": {
+    "robot1": 13,
+    "robot2": 12
+   }
+  }
+ },
+ "robot_to_central_messages": {
+  "map_uploads": 110,
+  "status": 339
+ },
+ "safety_supervisor_status_changes": 12
+}
+run smoke_n2: sim exit 0, score exit 0
+0 s wall: 
+20 s wall: 
+40 s wall: sim 43.0 start 17.0
+{
+ "robots": 1,
+ "stop_condition": "STUCK",
+ "time_start_to_stop_sim_s": 42.0,
+ "wall_to_sim_time_ratio": 1.0,
+ "coverage_pct": 6.56,
+ "unknown_pct": 94.24,
+ "free_iou": 0.0652,
+ "occupied_iou": 0.0148,
+ "path_length_m": {
+  "per_robot": {
+   "robot1": 2.01
+  },
+  "team": 2.01
+ },
+ "safety": {
+  "collisions": 0,
+  "near_collisions": 0,
+  "obstacle": {
+   "robot1": {
+    "collisions": 0,
+    "near_collisions": 0,
+    "min_gap_m": 5.9
+   }
+  },
+  "robot_pairs": {},
+  "min_gap_m": 5.9
+ },
+ "run_failed_collision": false,
+ "inter_robot_alignment_error": {
+  "not_computed": "one robot: there is no robot pair"
+ },
+ "multi_observed_disagreement": {
+  "not_computed": "one robot: no cell can be observed by two robots"
+ },
+ "map_merge_converged": {
+  "not_computed": "one robot: there is no robot pair"
+ },
+ "inter_robot_messages": {
+  "definition": "deliveries of one robot's message to another robot",
+  "pose": 0,
+  "claim": 0,
+  "total": 0,
+  "published_per_robot": {
+   "pose": {
+    "robot1": 210
+   },
+   "claim": {
+    "robot1": 16
+   }
+  }
+ },
+ "robot_to_central_messages": {
+  "map_uploads": 21,
+  "status": 76
+ },
+ "safety_supervisor_status_changes": 2
+}
+run n1: sim exit 0, score exit 0
+21 s wall: 
+43 s wall: sim 38.0 start 21.0
+72 s wall: sim 55.0 start 21.0
+93 s wall: sim 72.0 start 21.0
+114 s wall: sim 88.0 start 21.0
+134 s wall: sim 105.0 start 21.0
+154 s wall: sim 121.0 start 21.0
+175 s wall: sim 139.0 start 21.0
+195 s wall: sim 156.0 start 21.0
+215 s wall: sim 172.0 start 21.0
+235 s wall: sim 190.0 start 21.0
+256 s wall: sim 206.0 start 21.0
+276 s wall: sim 223.0 start 21.0
+296 s wall: sim 240.0 start 21.0
+316 s wall: sim 257.0 start 21.0
+337 s wall: sim 273.0 start 21.0
+357 s wall: sim 290.0 start 21.0
+377 s wall: sim 306.0 start 21.0
+397 s wall: sim 322.0 start 21.0
+417 s wall: sim 339.0 start 21.0
+438 s wall: sim 356.0 start 21.0
+458 s wall: sim 373.0 start 21.0
+478 s wall: sim 389.0 start 21.0
+499 s wall: sim 406.0 start 21.0
+519 s wall: sim 422.0 start 21.0
+{
+ "robots": 2,
+ "stop_condition": "STUCK",
+ "time_start_to_stop_sim_s": 412.0,
+ "wall_to_sim_time_ratio": 1.22,
+ "coverage_pct": 52.04,
+ "unknown_pct": 54.03,
+ "free_iou": 0.5138,
+ "occupied_iou": 0.15,
+ "path_length_m": {
+  "per_robot": {
+   "robot1": 64.24,
+   "robot2": 20.15
+  },
+  "team": 84.39
+ },
+ "safety": {
+  "collisions": 0,
+  "near_collisions": 0,
+  "obstacle": {
+   "robot1": {
+    "collisions": 0,
+    "near_collisions": 0,
+    "min_gap_m": 0.227
+   },
+   "robot2": {
+    "collisions": 0,
+    "near_collisions": 0,
+    "min_gap_m": 0.459
+   }
+  },
+  "robot_pairs": {
+   "robot1-robot2": {
+    "collisions": 0,
+    "near_collisions": 0,
+    "min_gap_m": 0.103
+   }
+  },
+  "min_gap_m": 0.103
+ },
+ "run_failed_collision": false,
+ "inter_robot_alignment_error": {
+  "robot1-robot2": {
+   "translation_m": 0.055,
+   "yaw_deg": 0.0
+  }
+ },
+ "map_correction_per_robot": {
+  "robot1": {
+   "dx_m": 0.0,
+   "dy_m": 0.0,
+   "yaw_deg": -0.25
+  },
+  "robot2": {
+   "dx_m": 0.0,
+   "dy_m": 0.05,
+   "yaw_deg": -0.25
+  }
+ },
+ "map_merge_converged": true,
+ "multi_observed_disagreement": {
+  "cells_observed_by_2_or_more": 79991,
+  "cells_disagreeing": 443,
+  "fraction": 0.0055
+ },
+ "inter_robot_messages": {
+  "definition": "deliveries of one robot's message to another robot",
+  "pose": 4120,
+  "claim": 96,
+  "total": 4216,
+  "published_per_robot": {
+   "pose": {
+    "robot1": 2060,
+    "robot2": 2060
+   },
+   "claim": {
+    "robot1": 54,
+    "robot2": 42
+   }
+  }
+ },
+ "robot_to_central_messages": {
+  "map_uploads": 502,
+  "status": 1165
+ },
+ "safety_supervisor_status_changes": 32
+}
+run n2: sim exit 0, score exit 0
+1408 s wall: 
+1434 s wall: 
+1459 s wall: 
+1484 s wall: 
+1508 s wall: 
+1532 s wall: 
+1558 s wall: 
+1580 s wall: 
+1606 s wall: 
+1628 s wall: 
+1654 s wall: 
+1680 s wall: 
+1703 s wall: 
+1728 s wall: 
+1754 s wall: 
+1778 s wall: 
+1804 s wall: 
+1829 s wall: 
+1852 s wall: 
+1876 s wall: 
+1899 s wall: 
+1923 s wall: 
+1948 s wall: 
+1971 s wall: 
+team never started
+1385 s wall: 
+1412 s wall: 
+1437 s wall: 
+1463 s wall: 
+1487 s wall: 
+1512 s wall: 
+1539 s wall: 
+1567 s wall: 
+1593 s wall: 
+1616 s wall: 
+1642 s wall: 
+1666 s wall: 
+1692 s wall: 
+1718 s wall: 
+1743 s wall: 
+1768 s wall: 
+1794 s wall: 
+1821 s wall: 
+1847 s wall: 
+1871 s wall: 
+1896 s wall: 
+1924 s wall: 
+1950 s wall: 
+1974 s wall: 
+team never started
+same start-up failure twice: team never started (4/7 Nav2 stacks active)
+run n7 failed: stopping
