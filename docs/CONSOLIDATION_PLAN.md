@@ -1,50 +1,37 @@
-# Consolidating `~/ackermann_ws` into this repository
+# Consolidation status: `~/ackermann_ws` vs this repository
 
-Decision: ADR 0001. **Run this from a Claude Code session on the developer's machine** (it has a shell and
-can run `git`); a cloud session can only read the machine's folders and cannot push their contents.
+Read-only inspection of the developer's machine and of GitHub, 2026-12-18. Corrects the first version of this
+file, which assumed little was on GitHub.
 
-## What was found (read-only listing, 2026-12-18; contents not audited)
+## What is already on GitHub (branches, not `main`)
 
-| Location in `~/ackermann_ws` | What it appears to be |
-|---|---|
-| `src/ackermann_robot/` | upstream robot repo **with the project's own packages inside it**: `langrobot_bringup`, `langrobot_formation`, `langrobot_mapscale`, `langrobot_msgs`, `langrobot_stage1` (the most recently modified tree) |
-| `mapping_dev/` | own git repo (1 commit): `measure/`, `recorder/`, `pilot/`, `worlds/` (rack worlds), `run_experiment.sh`, and `ws/src/langrobot_mapping` (coordinator, map merge, team obstacles, localisation bridge) |
-| `formation_dev/` | `src/` formation package + `formations_increment1_2.patch` + `base/` snapshot |
-| `mapscale_dev/`, `stage1_dev/`, `integration/` | development copies/snapshots (`live_snapshot/`, `src/`, `ws/`) |
-| `validation_logs/` | dated run folders (20261203, 04, 16, 17, 18), `closure_formation_20261204` (evidence manifest, SHA-256, diffs), `run_all_20261217.log` |
-| `benchmark_results/` | tier1/tier2 runs |
-| `*.tar.gz`, `build/ install/ log/` | backups and build output (do **not** commit) |
-| `~/langrobot_maps/` | saved maps (`.pgm/.yaml`) and mission JSON |
+| Branch | Contents | Notes |
+|---|---|---|
+| `feature/langrobot-formation` | the whole `ackermann_robot` tree + `langrobot_bringup/formation/msgs`, docs, validation scripts, baseline evidence incl. Gazebo + RViz screenshots | 288 files vs `main`; last commit 2026-12-16 |
+| `feat/stage1-single-robot-mapping` | Stage 1 single-robot mapping run, report, rosbag (33 MB) | run 1 recorded as STUCK, 0 collisions |
+| `feat/semantic-factory` | semantic mapping study: factory world (48 x 30 m, 127 objects), inventory, frozen metrics spec | no results yet |
+| `feat/semantic-offline` | synthetic offline harness, association, ROS 2 package files, A1/A2 amendments | synthetic only; never built |
+| `claude/mapping-pipeline-import` (new) | `mapping_dev` copied to `mapping_pipeline/` + the 2026-12-18 comparison | tests partly need the full workspace |
+| `claude/mapping-experiment-1-2-7` (this branch) | rules, experiment specs, ADRs, ruff/pre-commit/CI | docs and tooling only |
 
-## Target layout
-```
-src/langrobot_msgs  langrobot_formation  langrobot_bringup  langrobot_mapscale  langrobot_stage1
-src/langrobot_mapping            (from mapping_dev/ws/src)
-tools/measure  tools/recorder  tools/pilot   (from mapping_dev)
-worlds/        (rack worlds + warehouse copy, with SHA-256 in worlds/MANIFEST.md)
-experiments/   (run_experiment.sh, start_layouts.yaml, configs)
-docs/          (existing + evidence index; large outputs NOT committed)
-upstream: src/ackermann_robot stays a submodule, or a fork if local edits to upstream files exist
-```
+`main` still holds only the 2026-11-25 prototype; none of the above is merged into it.
 
-## Steps (one branch, one commit per package)
-1. Decide which of `src/ackermann_robot/langrobot_*` vs `formation_dev/src` vs `base/` is current
-   (compare mtimes and diffs); the newest `src/ackermann_robot` tree is the likely winner. Write the answer in
-   the PR description.
-2. Check `git -C src/ackermann_robot status` and `diff` against upstream to find local edits to **upstream**
-   files. Those must go to a fork or a patch, never silently into this repo.
-3. Copy packages, remove `COLCON_IGNORE` only where needed, keep file history notes in the commit message.
-4. Secrets scan before committing: `certs/*.pem`, API keys, `.env`, tokens.
-5. Move run outputs out of git; commit only manifests, `evidence_sha256_manifest` style indexes and the small
-   result JSON/MD tables.
-6. Build from a clean workspace: `colcon build`, `colcon test`; run the existing smoke tests; **launch the
-   7-robot formation and a mapping run in Gazebo and look at RViz** (CLAUDE.md §1). Record in
-   `docs/TEST_RESULTS.md` with the developer's actual command output.
-7. Update `docs/TEST_RESULTS.md`: replace "NOT RUN" rows only with evidence that exists.
+## What is still only on the developer's machine
+- Local branch `feat/formation-transitions` (the checked-out branch in `src/ackermann_robot`) and its commits.
+- `mapscale_dev/` (`langrobot_mapscale`) and `stage1_dev/` snapshots; `integration/` snapshots.
+- Raw run folders in `validation_logs/` (thousands of files; keep out of git, keep manifests + SHA-256).
+- `~/langrobot_maps/`.
+- Edits to **upstream** files recorded in the 2026-12-04 diff: `ackermann_description/urdf/robot.xacro`,
+  `ackermann_hardware/src/ackermann_system.cpp` and its `.hpp`, plus a new `ultrasonic.xacro`. They live on the
+  feature branch; decide fork vs patch before merging.
 
-## Prompt to paste into Claude Code on the developer's machine
-> Read `CLAUDE.md` and `docs/CONSOLIDATION_PLAN.md` in this repo. Work in `~/ackermann_ws`. Follow the plan steps 1–5
-> on a new branch `claude/consolidate-ackermann-ws`, one commit per package, never touching
-> `src/ackermann_robot` upstream files, never committing build outputs, tarballs, certificates or keys. Stop
-> after step 5 and show me `git status`, the secrets-scan output and the diff against upstream. Do not claim
-> anything works until I have run it in Gazebo and RViz.
+## Remote layout on the machine
+`src/ackermann_robot` is a clone of `sseifsalama/ackermann_robot` (`origin`) with a second remote `mine` =
+this repository. So pushing from there to `mine` is the existing path; no separate sync tool is needed.
+
+## Next steps
+1. Push `feat/formation-transitions` (and `mapscale`/`stage1` work if wanted) to `mine` from the machine.
+2. Open PRs for the branches above in dependency order; merge only what has recorded Gazebo + RViz evidence.
+3. Decide the upstream-edit strategy (fork `sseifsalama/ackermann_robot` or keep a patch series).
+4. Keep raw logs out of git; commit manifests and result tables only.
+5. Reconcile the semantic-factory study with `EXPERIMENT_CAMERA_MAPPING.md` (see that file).

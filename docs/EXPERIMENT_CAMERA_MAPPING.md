@@ -45,6 +45,13 @@ plus: fraction of scan returns invalid (depth holes), and time lost to rotating 
 Camera image and depth visible in RViz per robot; scan topic ~10 Hz from depth; one robot maps the
 warehouse; then 2; then 7; each with a run manifest. All rows start as NOT RUN.
 
-## 7. Open point
+## 7. Relation to the semantic-factory study (found 2026-12-18)
+Branches `feat/semantic-factory` / `feat/semantic-offline` already contain a camera-based *semantic* mapping
+study (object detections associated into a semantic map, frozen metrics spec, synthetic harness, nothing run in
+Gazebo). This document is the *occupancy* counterpart (camera instead of LiDAR for the grid map). Both need
+the same depth-camera sensor work and the same exploration trajectories; plan them together and do not fork the
+sensor setup.
+
+## 8. Open point
 "Same experiment with a camera" assumes occupancy mapping. A semantic/object map (what the camera adds
 beyond LiDAR, and the natural link to the VLA part) is a separate experiment, not this one.

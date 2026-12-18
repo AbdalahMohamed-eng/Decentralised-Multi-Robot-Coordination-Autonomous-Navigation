@@ -34,12 +34,15 @@ Consequences for Claude:
   one Ackermann robot, 2D LiDAR, its own SLAM Toolbox + Nav2. It works and is the reference. Any
   multi-robot change must keep B0 launchable and unchanged; if B0 regresses, stop and fix that first.
 - **B1 — leader + 6 followers column** (`langrobot_formation`, `langrobot_bringup`): reported
-  working by the developer on his machine; the repo docs do not yet contain the evidence
-  (see `docs/TEST_RESULTS.md`). Ask for the logs rather than assuming.
+  working by the developer on his machine. Branch `feature/langrobot-formation` carries baseline evidence
+  (JSON, logs, Gazebo and RViz screenshots) under `docs/validation/evidence/`; `main`'s
+  `docs/TEST_RESULTS.md` is stale. Ask for logs rather than assuming.
 - **The real work is ahead of this repo.** `~/ackermann_ws` on the developer's machine holds the mapping
   pipeline (`mapping_dev`), formation/assembly code (`formation_dev`), mapscale, stage1 and dated
-  `validation_logs`. Inventory and plan: `docs/CONSOLIDATION_PLAN.md`. Do not re-implement what exists there;
-  read it first (via the device bridge, or ask for files).
+  `validation_logs`. Status of what is on GitHub branches vs only on the machine: `docs/CONSOLIDATION_PLAN.md`. Do not
+  re-implement what exists; read it first (device bridge, or ask for files). Branches already on GitHub:
+  `feature/langrobot-formation`, `feat/stage1-single-robot-mapping`, `feat/semantic-factory`,
+  `feat/semantic-offline`.
 
 ## 3. Experiments must be controlled
 
