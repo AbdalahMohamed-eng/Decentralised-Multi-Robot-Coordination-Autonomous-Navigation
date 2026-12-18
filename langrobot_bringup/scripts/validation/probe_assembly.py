@@ -124,6 +124,9 @@ def frame_gazebo(x, y, z):
     return r
 
 
+# camera (-8, -5.5, 6) looking north-east, yaw 0.55 pitch 0.55 rad
+OBLIQUE_POSE = ('pose: {position: {x: -8, y: -5.5, z: 6}, orientation: '
+                '{x: -0.07374, y: 0.26134, z: 0.26134, w: 0.92626}}')
 PROBE_WALL0 = time.time()           # wall-clock start of the probe: the 45 min session limit counts from here
 VIEW = {'centre': (-2.4, 0.0)}      # set per layout from the scattered starts (ae.view_centre)
 CAMERA_Z = {'start_scattered': 9.0, 'assembled': 6.0, 'end': 6.0, 'failed': 6.0}
@@ -144,6 +147,15 @@ def evidence(n, tag, shots=False):
         sd = os.path.join(OUT, 'screens', tag)
         os.makedirs(sd, exist_ok=True)
         out['screenshots'] = sh(f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {sd} Gazebo RViz', 90)
+        if tag == 'start_scattered':
+            # the overhead gantry hides most of the scattered layout from the top-down camera: a second,
+            # oblique view (checked on a throwaway session: shows most robots) is saved as gazebo_oblique.png
+            sh(['ign', 'service', '-s', '/gui/move_to/pose', '--reqtype', 'ignition.msgs.GUICamera',
+                '--reptype', 'ignition.msgs.Boolean', '--timeout', '4000', '--req', OBLIQUE_POSE], 10)
+            time.sleep(8.0)
+            os.makedirs(f'{sd}/oblique', exist_ok=True)
+            out['screenshots_oblique'] = sh(
+                f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {sd}/oblique Gazebo', 60)
         out['sim_s'], out['wall_s'] = round(n.now(), 1), round(time.time(), 1)
     return out
 
