@@ -31,7 +31,7 @@ for spec in "$@"; do
               name=${name}_${env}_s${seed}; tmo=$(( ${EXPLORE_WALL:-4200} + 2400 )) ;;
     demo_gui) launch="langrobot_bringup swarm_sim.launch.py environment:=$env seed:=$seed explore:=true gui:=true rviz:=true"
               name=${name}_${env}_s${seed}; tmo=3600 ;;
-    uf_*)     launch="langrobot_bringup swarm_sim.launch.py environment:=$env seed:=$seed explore:=false gui:=$g rviz:=$g${RVIZ_CONFIG:+ rviz_config:=$RVIZ_CONFIG} assembly_mode:=$mode"
+    uf_*)     launch="langrobot_bringup swarm_sim.launch.py environment:=$env seed:=$seed explore:=false gui:=$g rviz:=$g${RVIZ_CONFIG:+ rviz_config:=$RVIZ_CONFIG}${GUI_CONFIG:+ gui_config:=$GUI_CONFIG}${RVIZ_SOFTWARE_GL:+ rviz_software_gl:=$RVIZ_SOFTWARE_GL} assembly_mode:=$mode"
               arg="${env}${arg:+:$arg}"; name=${PFX}_${s}${arg:+_${arg//:/_}}_s${seed}; tmo=3600
               [[ $s == uf_session ]] && tmo=7200 ;;          # Tier 2 sessions chain several trials
     *) launch=$FORM ;;

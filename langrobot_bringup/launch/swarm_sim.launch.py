@@ -45,7 +45,8 @@ def _include(context):
 
 
 PASS = ['world', 'swarm_config', 'seed', 'gui', 'rviz', 'explore', 'metrics', 'rviz_config',
-        'assembly_mode', 'ultrasonic', 'ultrasonic_safety', 'robots_config', 'fleet_monitor', 'formations', 'operator_flow']
+        'assembly_mode', 'ultrasonic', 'ultrasonic_safety', 'robots_config', 'fleet_monitor', 'formations', 'operator_flow',
+        'gui_config', 'rviz_software_gl']
 
 
 def generate_launch_description():
@@ -53,7 +54,7 @@ def generate_launch_description():
     defaults = {'world': '', 'swarm_config': '', 'seed': '1', 'gui': 'true', 'rviz': 'true',
                 'explore': 'true', 'metrics': 'true', 'rviz_config': os.path.join(pkg, 'rviz', 'swarm.rviz'),
                 'assembly_mode': 'simultaneous', 'ultrasonic': 'true', 'ultrasonic_safety': 'true', 'fleet_monitor': 'true', 'formations': 'true', 'operator_flow': 'true',
-                'robots_config': os.path.join(pkg, 'config', 'robots.yaml')}
+                'robots_config': os.path.join(pkg, 'config', 'robots.yaml'), 'gui_config': '', 'rviz_software_gl': 'false'}
     return LaunchDescription(
         [DeclareLaunchArgument('environment', default_value='rooms', description='rooms | warehouse | factory | factory_dense')] +
         [DeclareLaunchArgument(a, default_value=defaults[a]) for a in PASS] +

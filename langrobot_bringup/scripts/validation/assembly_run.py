@@ -30,8 +30,7 @@ from langrobot_formation import assembly_experiment as ae
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMATIONS = ['column', 'row', 'wedge', 'v', 'diamond', 'circle', 'cross', 'double_column', 'two_teams']
-# world x of the middle of the formations (rendezvous x = 0, column to x = -4.8: swarm_warehouse.yaml)
-VIEW_CENTRE_X = -2.4
+GUI_CONFIG = os.path.normpath(os.path.join(HERE, '..', '..', 'config', 'gazebo_gui_assembly.config'))
 RVIZ = os.path.normpath(os.path.join(HERE, '..', '..', 'rviz', 'assembly_experiment.rviz'))
 MAX_ATTEMPTS = 2
 
@@ -70,11 +69,12 @@ def session_dir(run, f, attempt, seed):
 
 
 def seed_rviz(run, seed, planned):
-    """RViz config centred on the formation: world point (VIEW_CENTRE_X, 0) in the leader's map frame.
-    The map frame is the leader's spawn frame (Mission.to_map), so the centre depends on the layout."""
+    """RViz config centred like the Gazebo camera: ae.view_centre of the layout (world frame) expressed in the
+    leader's map frame (Mission.to_map: the map frame is the leader's spawn frame)."""
     poses = json.load(open(planned))['layouts'][str(seed)]['poses']
+    cx, cy = ae.view_centre([(p[0], p[1]) for p in poses.values()])
     sx, sy, syaw = poses['leader']
-    dx, dy = VIEW_CENTRE_X - sx, 0.0 - sy
+    dx, dy = cx - sx, cy - sy
     mx = math.cos(-syaw) * dx - math.sin(-syaw) * dy
     my = math.sin(-syaw) * dx + math.cos(-syaw) * dy
     txt = open(RVIZ).read()
@@ -98,6 +98,8 @@ def session(run, seed, f, order, attempt, gui, planned):
     )
     if gui:
         env['RVIZ_CONFIG'] = seed_rviz(run, seed, planned)
+        env['GUI_CONFIG'] = GUI_CONFIG
+        env['RVIZ_SOFTWARE_GL'] = os.environ.get('RVIZ_SOFTWARE_GL', 'false')
     t0 = time.time()
     p = subprocess.run(
         ['./regress.sh', f'{f}_a{attempt}', f'uf_assemble:{f}:{seed}@warehouse#{seed}'],

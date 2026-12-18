@@ -114,8 +114,8 @@ def bash_out(text):
     return text[-1500:]
 
 
-def frame_gazebo(x, y, z=5.0):
-    """Gazebo GUI camera straight down over the formation (the default view shows 7 dots)."""
+def frame_gazebo(x, y, z):
+    """Gazebo GUI camera straight down over (x, y) at height z (the default view shows 7 dots)."""
     req = (f'pose: {{position: {{x: {x:.2f}, y: {y:.2f}, z: {z}}}, '
            'orientation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}}')
     r = sh(['ign', 'service', '-s', '/gui/move_to/pose', '--reqtype', 'ignition.msgs.GUICamera',
@@ -124,8 +124,23 @@ def frame_gazebo(x, y, z=5.0):
     return r
 
 
+def gazebo_png(path):
+    """Gazebo's own Screenshot plugin (renders the 3D view; no screen grab, so no XWayland artefacts)."""
+    r = sh(['ign', 'service', '-s', '/gui/screenshot', '--reqtype', 'ignition.msgs.StringMsg',
+            '--reptype', 'ignition.msgs.Boolean', '--timeout', '5000', '--req', f'data: "{path}"'], 12)
+    for _ in range(20):
+        if os.path.exists(path) and os.path.getsize(path) > 0:
+            break
+        time.sleep(0.5)
+    return r
+
+
+VIEW = {'centre': (-2.4, 0.0)}      # set per layout from the scattered starts (ae.view_centre)
+CAMERA_Z = {'start_scattered': 12.0, 'assembled': 6.0, 'failed': 6.0}
+
+
 def evidence(n, tag, shots=False):
-    """ros2 node list + topic hz (CLAUDE.md s.1 evidence) and, with a display, Gazebo + RViz screenshots."""
+    """ros2 node list + topic hz (CLAUDE.md s.1 evidence) and, with a display, Gazebo + RViz images."""
     d = os.path.dirname(os.path.abspath(__file__))
     out = {
         'tag': tag,
@@ -134,11 +149,16 @@ def evidence(n, tag, shots=False):
         'topic_hz_formation_plan': 'latched, event driven (no hz)',
     }
     if shots and os.environ.get('GUI') == '1':
-        out['gazebo_camera'] = frame_gazebo(-2.4, 0.0)  # middle of the formations, world frame
-        os.makedirs(os.path.join(OUT, 'screens', tag), exist_ok=True)
-        out['screenshots'] = sh(
-            f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {OUT}/screens/{tag} Gazebo RViz', 60
-        )
+        cx, cy = VIEW['centre']
+        out['gazebo_camera'] = frame_gazebo(cx, cy, CAMERA_Z.get(tag, 6.0))
+        sd = os.path.join(OUT, 'screens', tag)
+        os.makedirs(sd, exist_ok=True)
+        out['gazebo_screenshot_service'] = gazebo_png(os.path.join(sd, 'gazebo.png'))
+        which = 'RViz Gazebo' if os.environ.get('SHOT_COMPARE') == '1' else 'RViz'
+        out['screenshots'] = sh(f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {sd} {which}', 90)
+        if os.environ.get('SHOT_COMPARE') == '1':
+            os.replace(os.path.join(sd, 'gazebo.png'), os.path.join(sd, 'gazebo_xwd.png'))
+            gazebo_png(os.path.join(sd, 'gazebo.png'))
     return out
 
 
@@ -323,7 +343,9 @@ def sc_assemble(n, args):
         res['status'], res['reason'] = 'FAILED', 'run imports from the live tree, not the worktree: aborted'
         return res
     n.spin(3.0)
-    res['evidence_start'] = evidence(n, 'start_scattered')
+    VIEW['centre'] = ae.view_centre([(n.gt[r][0], n.gt[r][1]) for r in ROBOTS])
+    res['view_centre_world'] = VIEW['centre']
+    res['evidence_start'] = evidence(n, 'start_scattered', shots=True)
     # ---- step 1: assemble ---------------------------------------------------------------------------------
     shape = fc.build(name, {})
     drivable = bool(shape.drivable)

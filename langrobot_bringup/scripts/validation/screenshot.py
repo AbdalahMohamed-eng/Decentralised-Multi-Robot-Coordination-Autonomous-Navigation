@@ -13,8 +13,8 @@ from PIL import Image
 
 
 def set_mapped(wid, mapped):
-    """Map / unmap a top-level window. Windows overlap on a small screen and xwd copies the screen area, so the
-    other window is hidden while one is captured (raising was ignored by the window manager)."""
+    """Map / unmap a top-level window. Windows overlap on a small screen and xwd copies the screen area,
+    so the other window is hidden while one is captured (raising was ignored by the window manager)."""
     x11 = ctypes.CDLL('libX11.so.6')
     x11.XOpenDisplay.restype = ctypes.c_void_p
     d = ctypes.c_void_p(x11.XOpenDisplay(None))
@@ -28,24 +28,31 @@ def capture(wid, path):
     h = struct.unpack('>25I', d[:100])
     header, width, height, bpl, ncolors = h[0], h[4], h[5], h[12], h[19]
     off = header + ncolors * 12
-    Image.frombytes('RGBX', (width, height), d[off:off + bpl * height], 'raw', 'BGRX', bpl, 1).convert('RGB').save(path)
+    px = d[off:off + bpl * height]
+    Image.frombytes('RGBX', (width, height), px, 'raw', 'BGRX', bpl, 1).convert('RGB').save(path)
 
 
+ALL = ('Gazebo', 'RViz')  # windows that overlap on the small screen: the others are hidden during a capture
 tree = subprocess.run(['xwininfo', '-root', '-tree'], capture_output=True, text=True).stdout
-found = {}
-for want in sys.argv[2:]:
+
+
+def find(want):
     best = None
     for m in re.finditer(r'(0x[0-9a-f]+) "([^"]*)".*?(\d+)x(\d+)\+', tree):
         wid, title, w, h = m[1], m[2], int(m[3]), int(m[4])
         if want.lower() in title.lower() and w >= 200 and (best is None or w * h > best[1] * best[2]):
             best = (wid, w, h, title)
+    return best
+
+
+found = {k: find(k) for k in ALL}
+for want in sys.argv[2:]:
+    best = found.get(want)
     if best is None:
         print(f'{want}: window not found')
-    else:
-        found[want] = best
-for want, best in found.items():
+        continue
     path = f'{sys.argv[1]}/{want.lower()}.png'
-    others = [b[0] for k, b in found.items() if k != want]
+    others = [b[0] for k, b in found.items() if k != want and b is not None]
     try:
         for o in others:
             set_mapped(o, False)

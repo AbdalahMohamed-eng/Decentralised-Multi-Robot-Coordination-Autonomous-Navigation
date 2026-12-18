@@ -31,7 +31,7 @@ from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, Opa
 from launch.conditions import IfCondition, UnlessCondition
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 from langrobot_formation.robot_registry import load_registry
@@ -311,7 +311,8 @@ def launch_setup(context, *args, **kwargs):
              condition=IfCondition(LaunchConfiguration('metrics'))),
         Node(package='rviz2', executable='rviz2', name='rviz2', output='log',
              arguments=['-d', lc('rviz_config') or os.path.join(pkg, 'rviz', 'formation.rviz')],
-             parameters=[{'use_sim_time': True}], condition=IfCondition(LaunchConfiguration('rviz'))),
+             parameters=[{'use_sim_time': True}], condition=IfCondition(LaunchConfiguration('rviz')),
+             additional_env={'LIBGL_ALWAYS_SOFTWARE': '1'} if lc('rviz_software_gl') == 'true' else {}),
     ]
     if swarm is not None:
         actions.append(Node(package='langrobot_formation', executable='swarm_mission', output='screen',
@@ -334,7 +335,9 @@ def generate_launch_description():
         PythonLaunchDescriptionSource(os.path.join(get_package_share_directory('ros_gz_sim'), 'launch',
                                                    'gz_sim.launch.py')),
         launch_arguments={'gz_args': [' -r -v 1 ', LaunchConfiguration('gz_extra'), ' ',
-                                      LaunchConfiguration('world')],
+                                      PythonExpression(["'--gui-config ' + '", LaunchConfiguration('gui_config'),
+                                                        "' if '", LaunchConfiguration('gui_config'), "' else ''"]),
+                                      ' ', LaunchConfiguration('world')],
                           'on_exit_shutdown': 'true'}.items(),
         condition=IfCondition(gui))
     gazebo_headless = IncludeLaunchDescription(
@@ -348,6 +351,9 @@ def generate_launch_description():
         DeclareLaunchArgument('formation_config', default_value=os.path.join(pkg, 'config', 'formation.yaml')),
         DeclareLaunchArgument('gui', default_value='true', description='Gazebo GUI'),
         DeclareLaunchArgument('gz_extra', default_value='', description='extra gz sim args'),
+        DeclareLaunchArgument('gui_config', default_value='', description='Gazebo GUI config file (--gui-config)'),
+        DeclareLaunchArgument('rviz_software_gl', default_value='false',
+                              description='run RViz with LIBGL_ALWAYS_SOFTWARE=1 (clean xwd screenshots under XWayland)'),
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('nav', default_value='true', description='start Nav2 for the leader'),
         DeclareLaunchArgument('metrics', default_value='true'),
