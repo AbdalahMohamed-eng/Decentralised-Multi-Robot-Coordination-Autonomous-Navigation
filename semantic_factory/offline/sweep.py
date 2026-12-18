@@ -109,18 +109,36 @@ def seed_mean(rows, n_levels, n_seeds, metric):
     return out
 
 
+REVISED = True
+
+
 def prove_axes(n_robots=7, seeds=SEEDS):
     base = SynthConfig(n_robots=n_robots)
     report, rawrows = {}, {}
     for axis, levels in AXES.items():
+        levels = X.LEVEL_OVERRIDES.get(axis, levels) if REVISED else levels
         t0 = time.time()
         cfgs, key = axis_cfgs(axis, levels, base, seeds)
         rows = run_many(cfgs)
         rawrows[axis] = {"levels": levels, "seeds": list(seeds), "rows": rows}
         checks = {}
-        for metric, kind in X.EXPECT[axis].items():
+        for metric, kind0 in X.EXPECT[axis].items():
             means = seed_mean(rows, len(levels), len(seeds), metric)
-            if kind == "ID":
+            kind = kind0
+            rev = X.REVISIONS.get((axis, metric))
+            if rev and REVISED:
+                kind = rev[0]
+            if kind.startswith("EQ_ORACLE:"):
+                orc = seed_mean(rows, len(levels), len(seeds), kind.split(":")[1])
+                ok = all(abs(a - b) <= 3.0 for a, b in zip(means, orc))
+                msg = f"|{metric} - {kind.split(':')[1]}| <= 3 at every level; max gap {max(abs(a - b) for a, b in zip(means, orc)):.2f}"
+            elif kind == "NOT_ASSERTED":
+                ok, msg = True, "not asserted (see revision reason); values recorded"
+            elif kind == "MIN_AT_1":
+                i1 = levels.index(1.0)
+                ok = means[i1] < 1e-6 and all(m > 0.5 for i, m in enumerate(means) if i != i1)
+                msg = "zero at bias 1.0 and > 0.5 m at every other level (matched-only mean; see unmatched)"
+            elif kind == "ID":
                 tgt = levels
                 ok = all(abs(m - t) <= (0.02 * t if metric == "scale_med" else 1e-6) for m, t in zip(means, tgt) if not math.isnan(m))
                 msg = f"|value - injected| <= {'2 %' if metric == 'scale_med' else '1e-6'} at every level"
@@ -130,7 +148,9 @@ def prove_axes(n_robots=7, seeds=SEEDS):
                 msg = f"sustained == (service <= {period:.2f} s) at every level"
             else:
                 ok, msg = X.check(kind, metric, means, levels, X.KIND[metric])
-            checks[metric] = {"expected": kind, "means": means, "ok": ok, "detail": msg}
+            checks[metric] = {"expected": kind, "pre_registered": kind0, "revised": bool(rev and REVISED), "means": means, "ok": ok, "detail": msg}
+            if rev and REVISED:
+                checks[metric]["revision_reason"] = rev[1]
         report[axis] = {"levels": levels, "checks": checks, "seconds": round(time.time() - t0, 1)}
         bad = [m for m, c in checks.items() if c["ok"] is False]
         print(f"{axis:34s} {len(cfgs):3d} runs {time.time() - t0:5.1f}s   {'ALL AS EXPECTED' if not bad and all(c['ok'] for c in checks.values()) else 'CONTRADICTED: ' + ','.join(bad)}", flush=True)

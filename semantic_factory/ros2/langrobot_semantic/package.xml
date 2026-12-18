@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>langrobot_semantic</name>
+  <version>0.1.0</version>
+  <description>ROS 2 wrappers around semantic_factory/semantic_pipeline (pure Python). Files only; never built or run.</description>
+  <maintainer email="none@example.com">maintainer</maintainer>
+  <license>MIT</license>
+  <depend>rclpy</depend>
+  <depend>sensor_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>cv_bridge</depend>
+  <depend>langrobot_semantic_msgs</depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

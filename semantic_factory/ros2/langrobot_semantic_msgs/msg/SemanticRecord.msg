@@ -1,0 +1,9 @@
+uint32 record_id
+string class_name
+geometry_msgs/Point position
+float32 yaw_rad
+geometry_msgs/Vector3 dimensions
+float32 confidence
+string[] observed_by
+float64 last_observed_s
+string[] member_detections

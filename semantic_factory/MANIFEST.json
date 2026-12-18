@@ -79,6 +79,55 @@
    "failure": "1 failed: test still used the renamed key scale_median_ratio",
    "action": "updated the test key",
    "outcome": "27 passed"
+  },
+  {
+   "n": 5,
+   "step": "generator tours: test_tours_keep_every_camera_outside_every_footprint",
+   "failure": "R2 0.1 m from pallet aisle1; R6 hit bin72; R7 hit island1 and asm1",
+   "action": "rerouted R2, R6, R7 (see synthgen/generator.py DEFAULT_TOURS)",
+   "outcome": "12 generator tests pass"
+  },
+  {
+   "n": 6,
+   "step": "evaluator vs generator truth, 7 robots, pos 0.08 m / 0.5 deg",
+   "failure": "M3 ray rule credited 1.9 % of true detections to a same-class object 11-16 m along the ray: 35 spurious splits, 36 wrong merges (truth 0/0)",
+   "action": "amendment A1: reference-point M3 rule (metrics-spec/1.1, NOT owner-approved)",
+   "outcome": "M3 accuracy 99.96 %, 1 split / 1 wrong merge"
+  },
+  {
+   "n": 7,
+   "step": "evaluator coverage",
+   "failure": "found_same_class 119 > 117 truly detected objects; flat 2.0 m gate credited a duplicate record to an unseen neighbour",
+   "action": "amendment A1: object-relative M2 gate",
+   "outcome": "coverage equals objects with a true detection"
+  },
+  {
+   "n": 8,
+   "step": "test_position_error_scales_linearly",
+   "failure": "ratio 1.88 vs 2.0 at sigma 0.2: truncation, 8/117 records beyond object radius are unmatched",
+   "action": "test rewritten to exact checks (matched mean == mean of within-radius true errors; unmatched == count beyond radius); evaluator unchanged",
+   "outcome": "passes"
+  },
+  {
+   "n": 9,
+   "step": "offline/expectations.py check()",
+   "failure": "dead branch and duplicated line in V check",
+   "action": "rewritten before the pre-registration commit",
+   "outcome": "toy checks D/V/F pass"
+  },
+  {
+   "n": 10,
+   "step": "first noise sweep against pre-registered expectations (edc3de3)",
+   "failure": "5 of 11 axes contradicted (pos splits saturate; pos e_yaw/scale_med; yaw unmatched; fp e_loc; confusion recall/cov_same/e_loc; mono e_loc)",
+   "action": "investigated each: evaluator not at fault; expectations ignored saturation, association coupling, redundancy, Rician range bias, matched-only means. Revised in expectations.REVISIONS with reasons; originals kept; confusion levels extended; confusion e_loc no longer asserted",
+   "outcome": "11/11 axes pass; revision is post hoc and labelled so in offline/REPORT.md"
+  },
+  {
+   "n": 11,
+   "step": "offline/expectations.py REVISIONS (fp e_loc)",
+   "failure": "revision reason for fp@0.85 was one line",
+   "action": "reason written out; test requires > 40 chars",
+   "outcome": "passes"
   }
  ],
  "corrections_to_own_documents": [
@@ -117,5 +166,12 @@
   "record": "FROZEN.json",
   "guard": "tests/test_frozen.py",
   "study_runs_before_freeze": 0
- }
+ },
+ "added_semantic_offline": [
+  "semantic_pipeline/",
+  "synthgen/",
+  "offline/",
+  "ros2/",
+  "tests/test_{association,isolation,synth,evaluator_closed_form,offline_sweep,ros_package}.py"
+ ]
 }

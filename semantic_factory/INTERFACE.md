@@ -91,7 +91,7 @@ image-based work fail until that is fixed. 1920 × 1080 at 20 Hz × 7 robots is 
 ## What the semantic layer will hand back (not an input, listed so both sides agree)
 
 `METRICS.md` §8: `semantic_map/1` — records, raw per-frame world-frame detections with robot id and camera position, optional
-`depth_est_m`/`depth_ref_m`, and a `frame_log` of every scheduled detection tick. All runs are labelled
+`depth_est_m`/`depth_ref_m` (**ranges along the viewing ray, not z-depths**; the real detector must log both — metrics-spec/1.1, amendment A1, not yet owner-approved), and a `frame_log` of every scheduled detection tick. All runs are labelled
 `simulation_only: true` unless they are the single R4 hardware run.
 
 ## Isolation rule (hard)

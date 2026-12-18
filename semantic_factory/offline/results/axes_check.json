@@ -1,0 +1,1387 @@
+{
+ "label": "SYNTHETIC: not a result about the real system",
+ "spec": "metrics-spec/1.1",
+ "n_robots": 7,
+ "report": {
+  "pos_sigma_m": {
+   "levels": [
+    0,
+    0.05,
+    0.1,
+    0.2,
+    0.4,
+    0.8,
+    1.6
+   ],
+   "checks": {
+    "mAP25": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8981586224233281,
+      0.8894930412463055,
+      0.8155638262277908,
+      0.5457923170727573,
+      0.26783625000253997,
+      0.07375228305779222
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.824 (need >= 0.05)"
+    },
+    "mAP50": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8944657573174197,
+      0.8244469991351785,
+      0.7028766425089034,
+      0.4036981089344289,
+      0.1573647977711221,
+      0.007881008305670205
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.890 (need >= 0.05)"
+    },
+    "mIoU": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8957273389827608,
+      0.8551208545857875,
+      0.8011780413343343,
+      0.6965659979804686,
+      0.40576892176748164,
+      0.18947939623748736,
+      0.09998775987663416
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.796 (need >= 0.05)"
+    },
+    "e_loc": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      4.4787146336973434e-15,
+      0.020631407090569424,
+      0.04126281418113923,
+      0.08345488048371656,
+      0.23677558046612165,
+      0.45482474323684946,
+      0.7734770390971374
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+0.773 (need >= 0.05)"
+    },
+    "det_err": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      2.512009988613952e-16,
+      0.08006586903463497,
+      0.16038317127816631,
+      0.32243992981309777,
+      0.6306641780136877,
+      1.123058262998198,
+      2.1047084894708026
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+2.105 (need >= 0.05)"
+    },
+    "ray_lat": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      7.201174495772241e-16,
+      0.06312304085420434,
+      0.1263855407900717,
+      0.2533030112911958,
+      0.4776981979652404,
+      0.7380951381149387,
+      1.072979960937354
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+1.073 (need >= 0.05)"
+    },
+    "unmatched": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      5.333333333333333,
+      190.66666666666666,
+      583.3333333333334,
+      1116.0
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+1116.000 (need >= 3.0)"
+    },
+    "recall": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.910761154855643,
+      0.8530183727034121,
+      0.6404199475065616,
+      0.3438320209973753,
+      0.15223097112860895
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.769 (need >= 0.05)"
+    },
+    "precision": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      0.9886039886039887,
+      0.8854707579333857,
+      0.26609427800460855,
+      0.06475535202469866,
+      0.016485328824777202
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.984 (need >= 0.05)"
+    },
+    "cov_same": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9055118110236219,
+      0.7191601049868767,
+      0.4356955380577428
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.486 (need >= 0.05)"
+    },
+    "splits": {
+     "expected": "Us",
+     "pre_registered": "U",
+     "revised": true,
+     "means": [
+      0.0,
+      0.0,
+      0.6666666666666666,
+      10.0,
+      194.0,
+      408.0,
+      400.3333333333333
+     ],
+     "ok": true,
+     "detail": "monotone-up(saturating)=True, end-start=+400.333 (need >= 3.0)",
+     "revision_reason": "Splits saturate: past ~0.8 m the detection-to-object step (M3) mis-assigns most detections (accuracy 0.28 at 1.6 m), so the evaluator's count stops growing while the truth oracle's keeps growing (1285). Direction unchanged; saturation allowed; the gap to the oracle is reported next to every association number."
+    },
+    "wrong": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      0.6666666666666666,
+      5.0,
+      30.333333333333332,
+      63.666666666666664,
+      64.66666666666667
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+64.667 (need >= 3.0)"
+    },
+    "merge_rate": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      0.9906103286384976,
+      0.9342723004694835,
+      0.8465701617110067,
+      0.6689850669804561,
+      0.4870514243433222
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.513 (need >= 0.05)"
+    },
+    "e_yaw": {
+     "expected": "F_upto:0.4",
+     "pre_registered": "F",
+     "revised": true,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.011896625786391125,
+      1.891115436157104,
+      4.642645825476506
+     ],
+     "ok": true,
+     "detail": "span over levels <= 0.4 = 0.012 (limit 3.000)",
+     "revision_reason": "Position noise couples to yaw error once association starts merging/splitting (oracle wrong merges > 0 from 0.4 m); a fused record then mixes yaws of different objects."
+    },
+    "scale_med": {
+     "expected": "F_upto:0.4",
+     "pre_registered": "F",
+     "revised": true,
+     "means": [
+      1.0,
+      0.9999053414677341,
+      1.0000501259160488,
+      1.0008455798124396,
+      1.0048549039934531,
+      1.022196640832004,
+      1.0919128363668644
+     ],
+     "ok": true,
+     "detail": "span over levels <= 0.4 = 0.005 (limit 0.080)",
+     "revision_reason": "The median of a noisy range is biased upward (|r+n| is Rician). Monte-Carlo, 3D sigma 1.6 m, r=5 m: ratio 1.099; observed 1.092."
+    }
+   },
+   "seconds": 5.3
+  },
+  "bearing_sigma_deg": {
+   "levels": [
+    0,
+    0.5,
+    1,
+    2,
+    4,
+    8
+   ],
+   "checks": {
+    "mAP25": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8981586224233281,
+      0.8702879423787353,
+      0.8440120163382567,
+      0.6710301322201907,
+      0.43755434268279836
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.461 (need >= 0.05)"
+    },
+    "mAP50": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8812736354296457,
+      0.8498528801309072,
+      0.7526112141146449,
+      0.5141451719779789,
+      0.3103345828142516
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.588 (need >= 0.05)"
+    },
+    "mIoU": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8957273389827608,
+      0.8661576647912428,
+      0.8226232880838001,
+      0.7393313190096557,
+      0.5031456032050459,
+      0.2663195145414874
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.629 (need >= 0.05)"
+    },
+    "e_loc": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      4.4787146336973434e-15,
+      0.016697097892065454,
+      0.03340102042550853,
+      0.06665049175588689,
+      0.15584923826489994,
+      0.27225772035527895
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+0.272 (need >= 0.05)"
+    },
+    "det_err": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      2.512009988613952e-16,
+      0.060470760162024045,
+      0.1216819813485321,
+      0.2453871185506449,
+      0.44475881730026307,
+      0.7130055140854816
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+0.713 (need >= 0.05)"
+    },
+    "ray_lat": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      7.201174495772241e-16,
+      0.06046908469880028,
+      0.12153773403028022,
+      0.24358049875157936,
+      0.42993037699321235,
+      0.6517493425514599
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+0.652 (need >= 0.05)"
+    },
+    "unmatched": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      3.3333333333333335,
+      77.66666666666667,
+      279.0
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+279.000 (need >= 3.0)"
+    },
+    "recall": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9055118110236221,
+      0.879265091863517,
+      0.7454068241469817,
+      0.5354330708661417
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.386 (need >= 0.05)"
+    },
+    "cov_same": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9186351706036745,
+      0.8398950131233596
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.081 (need >= 0.05)"
+    },
+    "splits": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      1.3333333333333333,
+      11.333333333333334,
+      70.66666666666667,
+      150.0
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+150.000 (need >= 3.0)"
+    },
+    "merge_rate": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      0.9812206572769954,
+      0.8785863328116849,
+      0.7927565392354126,
+      0.6822356630824372
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.318 (need >= 0.05)"
+    },
+    "e_yaw": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      0.0005937284058469394,
+      0.012351593804437613,
+      0.08470478963352719
+     ],
+     "ok": true,
+     "detail": "span=0.085 (limit 3.000)"
+    },
+    "scale_med": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.080)"
+    }
+   },
+   "seconds": 4.4
+  },
+  "yaw_sigma_deg": {
+   "levels": [
+    0,
+    5,
+    10,
+    20,
+    40,
+    60
+   ],
+   "checks": {
+    "e_yaw": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      0.0,
+      1.0550499842069276,
+      2.1234784742479884,
+      9.543281510494891,
+      42.70997315459692,
+      42.60977443326563
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+42.610 (need >= 3.0)"
+    },
+    "mAP25": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8964863816206528,
+      0.8907828460258127,
+      0.8552021224770364,
+      0.5785965553249816,
+      0.5101493154535688
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.388 (need >= 0.05)"
+    },
+    "mIoU": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8957273389827608,
+      0.8573951332544304,
+      0.8101096835151856,
+      0.7077086593352574,
+      0.48264153653545233,
+      0.44305022020878043
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.453 (need >= 0.05)"
+    },
+    "e_loc": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      4.4787146336973434e-15,
+      4.4787146336973434e-15,
+      4.471562115491374e-15,
+      4.150246317760203e-15,
+      2.385969948801468e-15,
+      2.3422657499585454e-15
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.030)"
+    },
+    "det_err": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      2.512009988613952e-16,
+      2.512009988613952e-16,
+      2.512009988613952e-16,
+      2.512009988613952e-16,
+      2.512009988613952e-16,
+      2.512009988613952e-16
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.030)"
+    },
+    "unmatched": {
+     "expected": "EQ_ORACLE:oracle_splits",
+     "pre_registered": "F",
+     "revised": true,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      15.0,
+      114.66666666666667,
+      118.66666666666667
+     ],
+     "ok": true,
+     "detail": "|unmatched - oracle_splits| <= 3 at every level; max gap 1.00",
+     "revision_reason": "Yaw noise is not independent of association: the 45 degree yaw gate refuses to merge detections of one elongated object, producing duplicate records, and duplicates are unmatched. unmatched must track the truth oracle's split count."
+    },
+    "cov_same": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.076)"
+    },
+    "scale_med": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.080)"
+    },
+    "splits": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      15.333333333333334,
+      115.66666666666667,
+      119.66666666666667
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+119.667 (need >= 3.0)"
+    }
+   },
+   "seconds": 4.3
+  },
+  "dim_sigma_frac": {
+   "levels": [
+    0,
+    0.1,
+    0.2,
+    0.4,
+    0.8
+   ],
+   "checks": {
+    "mAP25": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8981586224233281,
+      0.8981586224233281,
+      0.8301417710742651,
+      0.5849276791454493
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.313 (need >= 0.05)"
+    },
+    "mIoU": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8957273389827608,
+      0.8719930132031716,
+      0.8406688754276986,
+      0.7187830539603733,
+      0.35738897336906
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.538 (need >= 0.05)"
+    },
+    "e_loc": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      4.4787146336973434e-15,
+      4.4787146336973434e-15,
+      4.429045653091403e-15,
+      1.3291867083178255e-15,
+      2.596303233246892e-16
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.030)"
+    },
+    "e_yaw": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 3.000)"
+    },
+    "cov_same": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.076)"
+    },
+    "scale_med": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.080)"
+    }
+   },
+   "seconds": 3.5
+  },
+  "miss_rate": {
+   "levels": [
+    0,
+    0.1,
+    0.2,
+    0.4,
+    0.6,
+    0.8
+   ],
+   "checks": {
+    "recall": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9186351706036745,
+      0.8976377952755904,
+      0.8608923884514436
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.060 (need >= 0.05)"
+    },
+    "cov_same": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9186351706036745,
+      0.8976377952755904,
+      0.8608923884514436
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.060 (need >= 0.05)"
+    },
+    "cov_any": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9212598425196851,
+      0.9186351706036745,
+      0.8976377952755904,
+      0.8608923884514436
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.060 (need >= 0.05)"
+    },
+    "mIoU": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8957273389827608,
+      0.8957273389827608,
+      0.8951537206273357,
+      0.8893816220116934,
+      0.8699066907227158,
+      0.8287353085418291
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.067 (need >= 0.05)"
+    },
+    "mAP25": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8981586224233281,
+      0.8981586224233281,
+      0.8912141779788838,
+      0.87600215161885,
+      0.8209078020510657
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.077 (need >= 0.05)"
+    },
+    "n_det": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      2788.0,
+      2503.0,
+      2230.6666666666665,
+      1685.6666666666667,
+      1114.0,
+      574.6666666666666
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+2213.333 (need >= 3.0)"
+    },
+    "precision": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.080)"
+    },
+    "e_loc": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      4.4787146336973434e-15,
+      4.5296878662844936e-15,
+      0.00020996784249618241,
+      0.0008096632084602563,
+      0.0006096376955806095,
+      0.0020414021141844855
+     ],
+     "ok": true,
+     "detail": "span=0.002 (limit 0.030)"
+    },
+    "e_yaw": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 3.000)"
+    },
+    "scale_med": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "ok": true,
+     "detail": "span=0.000 (limit 0.080)"
+    }
+   },
+   "seconds": 3.2
+  },
+  "fp_per_frame": {
+   "levels": [
+    0,
+    0.5,
+    1,
+    2,
+    4
+   ],
+   "checks": {
+    "precision": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      1.0,
+      0.16200244722188295,
+      0.08860343420087817,
+      0.05151701216817275,
+      0.029392937802749597
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.971 (need >= 0.05)"
+    },
+    "mIoU": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8957273389827608,
+      0.14859804780030791,
+      0.0913981102665996,
+      0.058484102740630615,
+      0.04011768167767258
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.856 (need >= 0.05)"
+    },
+    "mAP25": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.9002116272758851,
+      0.8991555809331674,
+      0.89840535860142,
+      0.898113073179387
+     ],
+     "ok": true,
+     "detail": "span=0.002 (limit 0.075)"
+    },
+    "recall": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.926509186351706,
+      0.9291338582677166,
+      0.937007874015748,
+      0.9448818897637795
+     ],
+     "ok": true,
+     "detail": "span=0.024 (limit 0.076)"
+    },
+    "e_loc": {
+     "expected": "F_wide:0.05",
+     "pre_registered": "F",
+     "revised": true,
+     "means": [
+      4.4787146336973434e-15,
+      0.014064875545672663,
+      0.022711497354199955,
+      0.02792795109444106,
+      0.030841212280652622
+     ],
+     "ok": true,
+     "detail": "span=0.031 (limit 0.05)",
+     "revision_reason": "Expected flat within 0.03 m; observed 0.031 m (1 mm over a tolerance that was a guess). Cause: false-positive records occasionally fall inside the gate of an unseen same-class object and enter the matched mean."
+    },
+    "n_det": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      2788.0,
+      3426.0,
+      4112.666666666667,
+      5375.333333333333,
+      8073.666666666667
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+5285.667 (need >= 3.0)"
+    }
+   },
+   "seconds": 5.5
+  },
+  "fp_per_frame@fp_conf_mean=0.85": {
+   "levels": [
+    0,
+    0.5,
+    1,
+    2,
+    4
+   ],
+   "checks": {
+    "precision": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      1.0,
+      0.16154267710694045,
+      0.08860277227654718,
+      0.05151671169806941,
+      0.029300408832085054
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.971 (need >= 0.05)"
+    },
+    "mAP25": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8577805548307383,
+      0.8110973225867216,
+      0.6340187523346325,
+      0.4469251382624053
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.451 (need >= 0.05)"
+    },
+    "recall": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9238845144356955,
+      0.9291338582677166,
+      0.937007874015748,
+      0.942257217847769
+     ],
+     "ok": true,
+     "detail": "span=0.021 (limit 0.076)"
+    },
+    "e_loc": {
+     "expected": "F_wide:0.05",
+     "pre_registered": "F",
+     "revised": true,
+     "means": [
+      4.4787146336973434e-15,
+      0.014851708428256921,
+      0.02409645536465718,
+      0.03035107606326301,
+      0.033522265546481446
+     ],
+     "ok": true,
+     "detail": "span=0.034 (limit 0.05)",
+     "revision_reason": "Same as fp_per_frame."
+    }
+   },
+   "seconds": 5.6
+  },
+  "confusion_rate": {
+   "levels": [
+    0,
+    0.3,
+    0.6,
+    0.9,
+    0.98
+   ],
+   "checks": {
+    "cov_same": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.926509186351706,
+      0.9343832020997375,
+      0.7664041994750656,
+      0.35958005249343833
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.562 (need >= 0.05)"
+    },
+    "cov_any": {
+     "expected": "F",
+     "pre_registered": "F",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9448818897637795,
+      0.9448818897637795,
+      0.9448818897637795,
+      0.9448818897637795
+     ],
+     "ok": true,
+     "detail": "span=0.024 (limit 0.076)"
+    },
+    "recall": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.9212598425196851,
+      0.9186351706036745,
+      0.9133858267716536,
+      0.7454068241469817,
+      0.3359580052493438
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.585 (need >= 0.05)"
+    },
+    "precision": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      1.0,
+      0.2013196450574141,
+      0.154459922777346,
+      0.11735040768857193,
+      0.055937077702734476
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.944 (need >= 0.05)"
+    },
+    "mAP25": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.8680380832002575,
+      0.7133127076124355,
+      0.24874627938018604,
+      0.030652327146718127
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.868 (need >= 0.05)"
+    },
+    "mIoU": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8957273389827608,
+      0.1594832296077275,
+      0.14361287752417337,
+      0.11925104826143658,
+      0.071483264959649
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.824 (need >= 0.05)"
+    },
+    "e_loc": {
+     "expected": "NOT_ASSERTED",
+     "pre_registered": "F",
+     "revised": true,
+     "means": [
+      4.4787146336973434e-15,
+      0.018499945586019112,
+      0.047073438458261986,
+      0.05718602527745111,
+      0.13129037662369455
+     ],
+     "ok": true,
+     "detail": "not asserted (see revision reason); values recorded",
+     "revision_reason": "e_loc rises 0 -> 0.13 m as confusion goes to 0.98. With no position noise every correct-class record has exactly 0 error, so the rise is composition: matched records become dominated by wrong-class/chance records that fall in a gate. Not widened to fit; no flatness claim is made on this axis. The honest companions are precision, recall and cov_same."
+    }
+   },
+   "seconds": 3.3
+  },
+  "mono_scale_bias": {
+   "levels": [
+    0.5,
+    0.75,
+    1.0,
+    1.25,
+    1.5,
+    2.0
+   ],
+   "checks": {
+    "scale_med": {
+     "expected": "ID",
+     "pre_registered": "ID",
+     "revised": false,
+     "means": [
+      0.5,
+      0.75,
+      1.0,
+      1.25,
+      1.5,
+      2.0
+     ],
+     "ok": true,
+     "detail": "|value - injected| <= 2 % at every level"
+    },
+    "e_loc": {
+     "expected": "MIN_AT_1",
+     "pre_registered": "V",
+     "revised": true,
+     "means": [
+      1.2757115815059612,
+      0.8105461063788205,
+      4.629363954107171e-15,
+      0.7681138324578315,
+      1.226711957214998,
+      1.1247399349792486
+     ],
+     "ok": true,
+     "detail": "zero at bias 1.0 and > 0.5 m at every other level (matched-only mean; see unmatched)",
+     "revision_reason": "e_loc is a mean over MATCHED records only. Large scale errors push records outside the gate and into `unmatched`, so e_loc is capped by the gate (survivorship) and not monotone; `unmatched` (checked V) is its monotone companion."
+    },
+    "mAP25": {
+     "expected": "V",
+     "pre_registered": "V",
+     "revised": false,
+     "means": [
+      0.0,
+      0.055840401718061296,
+      0.8981586224233281,
+      0.13610668679378696,
+      0.00031963350170670715,
+      0.0
+     ],
+     "ok": true,
+     "detail": "improving-to-1=True, worsening-from-1=True, end-vs-centre=+0.898 (need >= 0.05)"
+    },
+    "mIoU": {
+     "expected": "V",
+     "pre_registered": "V",
+     "revised": false,
+     "means": [
+      0.015644318643052425,
+      0.13417972892485877,
+      0.8957273389827608,
+      0.1676754828082918,
+      0.06200625634644529,
+      0.04935043356164306
+     ],
+     "ok": true,
+     "detail": "improving-to-1=True, worsening-from-1=True, end-vs-centre=+0.880 (need >= 0.05)"
+    },
+    "unmatched": {
+     "expected": "V",
+     "pre_registered": "V",
+     "revised": false,
+     "means": [
+      466.3333333333333,
+      300.0,
+      0.0,
+      241.0,
+      346.3333333333333,
+      431.3333333333333
+     ],
+     "ok": true,
+     "detail": "improving-to-1=True, worsening-from-1=True, end-vs-centre=+466.333 (need >= 3.0)"
+    }
+   },
+   "seconds": 4.2
+  },
+  "mono_robot_sigma": {
+   "levels": [
+    0,
+    0.05,
+    0.1,
+    0.2,
+    0.4
+   ],
+   "checks": {
+    "splits": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      0.0,
+      11.0,
+      43.0,
+      102.0,
+      199.66666666666666
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+199.667 (need >= 3.0)"
+    },
+    "merge_rate": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      1.0,
+      0.9248826291079814,
+      0.7746478873239436,
+      0.5539906103286385,
+      0.3333333333333333
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.667 (need >= 0.05)"
+    },
+    "e_loc": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      4.629363954107171e-15,
+      0.13355584434485165,
+      0.22366654476450964,
+      0.3562558343806614,
+      0.529682290468802
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+0.530 (need >= 0.05)"
+    },
+    "mAP25": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      0.8981586224233281,
+      0.753563391712437,
+      0.6201942126814595,
+      0.450498876794605,
+      0.28434818703600867
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+0.614 (need >= 0.05)"
+    }
+   },
+   "seconds": 3.3
+  },
+  "service_time_s": {
+   "levels": [
+    0.1,
+    0.3,
+    0.5,
+    0.7,
+    1.0,
+    1.5
+   ],
+   "checks": {
+    "latency_p50": {
+     "expected": "ID",
+     "pre_registered": "ID",
+     "revised": false,
+     "means": [
+      0.09999999999999964,
+      0.29999999999999716,
+      0.5,
+      0.7000000000000028,
+      1.0,
+      1.5
+     ],
+     "ok": true,
+     "detail": "|value - injected| <= 1e-6 at every level"
+    },
+    "dropped": {
+     "expected": "U",
+     "pre_registered": "U",
+     "revised": false,
+     "means": [
+      0.0,
+      0.0,
+      0.0,
+      662.0,
+      662.0,
+      882.0
+     ],
+     "ok": true,
+     "detail": "monotone-up=True, end-start=+882.000 (need >= 3.0)"
+    },
+    "sustained": {
+     "expected": "EXACT: 1 iff service <= 1/rate",
+     "pre_registered": "EXACT: 1 iff service <= 1/rate",
+     "revised": false,
+     "means": [
+      1.0,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "ok": true,
+     "detail": "sustained == (service <= 0.50 s) at every level"
+    },
+    "n_det": {
+     "expected": "D",
+     "pre_registered": "D",
+     "revised": false,
+     "means": [
+      2788.0,
+      2788.0,
+      2788.0,
+      1401.0,
+      1401.0,
+      922.0
+     ],
+     "ok": true,
+     "detail": "monotone-down=True, start-end=+1866.000 (need >= 3.0)"
+    }
+   },
+   "seconds": 2.8
+  }
+ }
+}

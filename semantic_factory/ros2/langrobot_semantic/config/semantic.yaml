@@ -1,0 +1,40 @@
+# Parameters for the semantic layer. association_node values MUST equal semantic_pipeline.association.AssocParams defaults
+# (tests/test_ros_package.py enforces it): the sensitivity thresholds in offline/REPORT.md are valid only for these values.
+association_node:
+  ros__parameters:
+    class_must_match: true
+    tau_min_m: 0.5
+    kappa: 0.5
+    eta: 0.05
+    elongated_aspect: 1.2
+    yaw_gate_deg: 45.0
+    size_ratio_max: 2.0
+    merge_records: true
+    conf_cap: 0.999
+    reassociate_period_s: 1.0
+    detections_topic: /semantic/detections
+    records_topic: /semantic/records
+detector_node:
+  ros__parameters:
+    robot: ""                 # REQUIRED (INTERFACE.md item 1: which robot is which)
+    detector_plugin: ""       # REQUIRED "module:Class"; no model is chosen here. Class.detect(rgb) -> [(class, conf, mask|bbox)]
+    depth_plugin: ""          # REQUIRED "module:Class"; Class.range_image(rgb, depth_msg) -> HxW metres ALONG THE VIEWING RAY
+    depth_mode: ""            # REQUIRED: "sim_metric" or "monocular_relative"
+    rate_hz: 2.0              # REQUIRED (INTERFACE.md items 3 and 5: frame rate and compute budget)
+    map_frame: map
+    camera_optical_frame: ""  # REQUIRED (INTERFACE.md item 5; the upstream frame-id mismatch must be fixed first)
+    image_topic: ""           # REQUIRED
+    depth_topic: ""           # REQUIRED for sim_metric
+    camera_info_topic: ""     # REQUIRED (intrinsics, INTERFACE.md item 5)
+    min_mask_points: 5
+    detections_topic: /semantic/detections
+    frame_log_topic: /semantic/frame_log
+map_recorder_node:
+  ros__parameters:
+    output_path: ""           # REQUIRED
+    detections_topic: /semantic/detections
+    records_topic: /semantic/records
+    frame_log_topic: /semantic/frame_log
+    stop_topic: /semantic/stop   # std_msgs/Empty; the stop condition is INTERFACE.md item 2 (not defined yet)
+    run_id: ""
+    spec_version: metrics-spec/1.1
