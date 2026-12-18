@@ -1,0 +1,39 @@
+# UNVERIFIED: written in a sandbox without GitHub Actions or ROS. First run on GitHub decides.
+# Scope: lint, ROS-free unit tests, colcon build. NO Gazebo here: the 7-robot sim needs ~8 cores
+# and runs ~7x slower than real time on your machine, far beyond GitHub-hosted runners.
+# Gazebo/RViz evidence is produced locally and recorded per docs/TEST_RESULTS.md (see CLAUDE.md s.1).
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with:
+          args: check
+
+  unit-and-build:
+    runs-on: ubuntu-22.04
+    container: osrf/ros:humble-desktop
+    steps:
+      - uses: actions/checkout@v4          # submodules intentionally not fetched (navigation2 is ~270 MB)
+      - name: Install test deps
+        run: |
+          apt-get update && apt-get install -y python3-pytest python3-colcon-common-extensions python3-numpy python3-scipy
+      - name: ROS-free unit tests
+        run: python3 -m pytest -q
+      - name: Build our packages only
+        shell: bash
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon build --packages-select langrobot_msgs langrobot_formation langrobot_bringup
+      - name: colcon test
+        shell: bash
+        run: |
+          source /opt/ros/humble/setup.bash && source install/setup.bash
+          colcon test --packages-select langrobot_formation && colcon test-result --verbose

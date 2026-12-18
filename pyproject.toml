@@ -1,0 +1,13 @@
+# Tooling config only; ROS packages keep their own setup.py / package.xml.
+[tool.ruff]
+line-length = 110
+target-version = "py310"          # ROS 2 Humble / Ubuntu 22.04 ships Python 3.10
+extend-exclude = ["src/ackermann_robot", "src/navigation2", "src/sllidar_ros2", "build", "install", "log"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]   # ratchet: add I, UP, C4, SIM in a separate style-only commit
+ignore = ["E731"]                 # lambda assignment is used in launch files
+
+[tool.pytest.ini_options]
+testpaths = ["src"]
+python_files = ["test_*.py"]

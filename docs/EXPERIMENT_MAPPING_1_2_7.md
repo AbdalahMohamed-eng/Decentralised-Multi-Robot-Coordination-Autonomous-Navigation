@@ -1,7 +1,7 @@
 # Experiment: LiDAR mapping with 1 / 2 / 7 robots (then camera)
 
-**Status: protocol + ROS-free core written. NOT RUN in Gazebo. The ROS nodes that wrap the core do not
-exist yet.** See `CLAUDE.md` §1 for what counts as verified.
+**Status: protocol document. The implementation lives in the developer's `mapping_dev` and is not yet
+in this repo (see `docs/CONSOLIDATION_PLAN.md`).** See `CLAUDE.md` §1 for what counts as verified.
 
 ## 1. Question
 
@@ -85,29 +85,28 @@ map" means before building it, because it determines the sensor: (a) RGB-D / dep
 | 7 | ≥5 repetitions per config with metrics CSV | CSV + script version | NOT RUN |
 | 8 | RTF recorded per team size | `gz stats` output | NOT RUN |
 
-## 9. Offline expectation (NOT Gazebo)
+## 9. What already exists (found in `~/ackermann_ws`, 2026-12-18)
 
-`src/langrobot_exploration/langrobot_exploration/offline_sim.py` — point robots, perfect shared map each
-second, no SLAM drift, no Ackermann limits, one deterministic run per row, 30 × 15 m world, 0.4 m/s.
-Data: `docs/test_data/offline_exploration_sim.json`.
+The pipeline this protocol describes is already built and has been run on the developer's machine:
+`mapping_dev/` (coordinator, map merge, metrics, recorder, `run_experiment.sh`, rack worlds) and
+`validation_logs/20261218/comparison.md`. Figures below are copied from that file; they are the
+developer's measurements, not re-verified here, and the repo does not yet contain their raw evidence.
 
-| Config | Time to 95 % | Total distance |
-|---|---|---|
-| 1 robot | 162 s | 63 m |
-| 2 robots (coordinated) | 132 s | 104 m |
-| 7 robots (coordinated) | 79 s | 209 m |
-| 7 robots (uncoordinated) | 76 s | 208 m |
+| Baseline (no guard) | 1 robot | 2 robots | 7 robots |
+|---|---|---|---|
+| Final coverage | 57.9 % (plateau) | 94.46 % (time limit) | 93.74 % (plateau) |
+| Time to 50 % (sim s) | 338 | 113 | 71 |
+| Time to 75 % (sim s) | not reached | 498 | 466 |
+| Overlap ratio | 0.0 | 0.43 | 0.91 |
+| CPU mean (% of 8 cores) | 38.9 | 58.3 | 97.9 |
+| Wall / sim ratio | 1.0 | 1.03 | 6.92 |
 
-Reading it carefully: 7 robots are about 2× faster than 1, not 7× (doorways and a shared start cluster
-limit parallelism, and robots re-explore). In this toy world my simple separation rule did **not** beat the
-uncoordinated baseline, so a coordination gain is not demonstrated and needs a better allocator (e.g.
-CBBA-style) and a harder world to show up. These are single deterministic runs; treat the ordering
-1 > 2 > 7 as the only expectation worth testing in Gazebo.
+Reading: 7 robots reach 50 % about 1.6x faster than 2, but 75 % barely sooner, with 91 % of team
+effort overlapping and the machine saturated. Whether that is a coordination limit or a compute limit
+must be separated (run 7 robots on a machine with headroom, or cap each robot's scan rate).
 
-## 10. Next implementation steps (each needs Gazebo + RViz evidence)
+## 10. Next steps
 
-1. `multi_robot_sim.launch.py`: N robots, each with LiDAR + SLAM Toolbox + Nav2 in its namespace.
-2. `map_merge_node` wrapping `grid_core.merge_maps` → `/merged_map`.
-3. `frontier_explorer` node per robot wrapping `frontier_clusters` + `choose_frontiers`, sending `navigate_to_pose`.
-4. `coverage_logger` node: ground-truth grid from the SDF, writes the metrics CSV.
-5. `run_experiment.sh`: loops configs × seeds, same stop condition.
+1. Consolidate `mapping_dev` into this repo (`docs/CONSOLIDATION_PLAN.md`); do not re-implement it.
+2. Camera variant: `docs/EXPERIMENT_CAMERA_MAPPING.md`.
+3. Formation assembly experiment: `docs/EXPERIMENT_FORMATION_ASSEMBLY.md`.

@@ -25,7 +25,7 @@ Consequences for Claude:
 - Results measured on the developer's machine count only when the developer provides the output
   (terminal log, rosbag, screenshot). Do not infer them.
 - Offline kinematic models (`langrobot_formation/test/sim_formation.py`,
-  `langrobot_exploration/offline_sim.py`) are design aids only. Keep their data files labelled.
+  (none; the earlier offline exploration model was dropped in favour of `mapping_dev`)) are design aids only. Keep their data files labelled.
 - Never present simulated results as real-robot results.
 
 ## 2. Baselines (do not break these)
@@ -36,6 +36,10 @@ Consequences for Claude:
 - **B1 — leader + 6 followers column** (`langrobot_formation`, `langrobot_bringup`): reported
   working by the developer on his machine; the repo docs do not yet contain the evidence
   (see `docs/TEST_RESULTS.md`). Ask for the logs rather than assuming.
+- **The real work is ahead of this repo.** `~/ackermann_ws` on the developer's machine holds the mapping
+  pipeline (`mapping_dev`), formation/assembly code (`formation_dev`), mapscale, stage1 and dated
+  `validation_logs`. Inventory and plan: `docs/CONSOLIDATION_PLAN.md`. Do not re-implement what exists there;
+  read it first (via the device bridge, or ask for files).
 
 ## 3. Experiments must be controlled
 
@@ -43,6 +47,13 @@ For the mapping comparison (1, 2, 7 robots; LiDAR now, camera later) use the pro
 `docs/EXPERIMENT_MAPPING_1_2_7.md`: identical world, identical start slots, identical task, identical
 stop condition, one merged global map per configuration, ≥5 repetitions, same metrics script.
 Change only the number of robots (and, for the collaborative variant, only the coordination rule).
+
+## 3b. Experiments in the pipeline (all NOT RUN until evidence exists)
+
+- Camera mapping (RGB-D replaces LiDAR; ultrasonic safety stays; needs an L80 LiDAR control):
+  `docs/EXPERIMENT_CAMERA_MAPPING.md`.
+- Formation assembly (scattered starts → formation, fastest wins; 5 fixed start layouts, fresh sim per trial):
+  `docs/EXPERIMENT_FORMATION_ASSEMBLY.md`.
 
 ## 4. Engineering rules
 
@@ -58,6 +69,16 @@ Change only the number of robots (and, for the collaborative variant, only the c
 - Do not skip foundations to reach advanced AI features: single robot → navigation → multi-robot →
   communication → shared map → coordination → exploration → VLM/VLA → fault tolerance → evaluation.
 
+## 4b. Software-engineering practice
+
+- ROS-free logic in pure modules with unit tests; nodes are thin wrappers (`docs/adr/0002`).
+- `ruff check .` must pass (config in `pyproject.toml`); `pre-commit install` locally. CI runs lint, unit tests
+  and `colcon build` for our packages (`.github/workflows/ci.yml`); CI never runs Gazebo.
+- Decisions that cost more than a day to reverse get an ADR in `docs/adr/`.
+- Every experiment run has a manifest (commit, world hash, seed, layout hash, sensor settings); thesis numbers
+  come only from manifests (`docs/adr/0003`). Runs are never overwritten.
+- Small commits, one concern each; conventional prefixes (`feat:`, `fix:`, `docs:`, `test:`, `chore:`).
+
 ## 5. Git workflow
 
 - Work on a branch (`claude/<topic>`); never push to `main` directly; never force-push.
@@ -69,4 +90,5 @@ Change only the number of robots (and, for the collaborative variant, only the c
 
 `docs/CODEBASE_AUDIT.md` (baseline audit), `docs/SIMULATION_GUIDE.md` (how to build and run),
 `docs/ROS_TOPICS.md`, `docs/FORMATION_CONTROL.md`, `docs/TEST_RESULTS.md` (evidence log),
-`docs/EXPERIMENT_MAPPING_1_2_7.md` (next experiment), `src/langrobot_exploration` (ROS-free core).
+`docs/EXPERIMENT_MAPPING_1_2_7.md`, `docs/EXPERIMENT_CAMERA_MAPPING.md`, `docs/EXPERIMENT_FORMATION_ASSEMBLY.md`,
+`docs/CONSOLIDATION_PLAN.md`, `docs/adr/`.

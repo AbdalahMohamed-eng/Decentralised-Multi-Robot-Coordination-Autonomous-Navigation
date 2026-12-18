@@ -128,7 +128,7 @@ def run(route, label, n_followers=6, speed=0.3, comm_loss=None, t_end=60.0, p=No
         # metrics, against the *true* leader trail
         truth = Trail(list(tb.pts))
         seq = [(lb.x, lb.y)] + [(b.x, b.y) for _, b in fol]
-        for i, (c, b) in enumerate(fol, start=1):
+        for i, (_c, b) in enumerate(fol, start=1):
             if t > 5.0 and comm_up:
                 s, cross = truth.project(b.x, b.y)
                 max_e = max(max_e, abs(s - i * p.spacing))
