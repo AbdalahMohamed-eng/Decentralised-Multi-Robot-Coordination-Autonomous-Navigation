@@ -61,6 +61,10 @@ SESSIONS = {
     'S06': {'env': 'warehouse', 'seed': 1, 'steps': [T('init')] + [
         T('nav', f'D-{3 + k:02d}', goal=W[w], formation='column', obstacle=W3_BOX if w == 'W3' else None)
         for k, w in enumerate(('W1', 'W2', 'W3', 'W4'))]},
+    # B1 baseline evidence session (2026-12-18): NEW evidence tooling, not part of the approved Tier 2 matrix.
+    'B1W': {'env': 'warehouse', 'seed': 1, 'steps': [
+        T('init', 'A-01', target='column'), T('hold', 'B-01', dur=60.0),
+        T('nav', 'D-03', goal=W['W1'], formation='column')]},
     'S07': {'env': 'warehouse', 'seed': 1, 'steps': [T('init_teams', 'A-38', target='two_teams')] + [
         T('nav', f'D-{7 + k:02d}', goal=W[w], formation='two_teams', obstacle=W3_BOX if w == 'W3' else None)
         for k, w in enumerate(('W1', 'W2', 'W3', 'W4'))]},
