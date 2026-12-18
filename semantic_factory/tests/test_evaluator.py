@@ -155,7 +155,8 @@ class DepthScale(unittest.TestCase):
         for d in s["detections"]:
             c, p = d["camera_position"], d["position"]
             d["position"] = [c[i] + k * (p[i] - c[i]) for i in range(3)]
-            d["depth_ref_m"] = 5.0; d["depth_est_m"] = 5.0 * k
+            true_r = math.dist(c, p)
+            d["depth_ref_m"] = true_r; d["depth_est_m"] = true_r * k
         return s
 
     def test_scale_separate_from_bearing(self):
@@ -168,7 +169,8 @@ class DepthScale(unittest.TestCase):
     def test_large_scale_error_does_not_change_identity(self):
         s = self.scaled(2.0)                                            # 5 m range error, far outside any distance gate
         m = ev(s)
-        self.assertEqual(m["depth_scale"]["ray_assigned_to_gt"], len(INV["objects"]))
+        self.assertEqual(m["depth_scale"]["assigned_to_gt"], len(INV["objects"]))
+        self.assertEqual(m["depth_scale"]["assignment_basis"]["reference"], len(INV["objects"]))
         a = m["association"]
         self.assertEqual((a["splits"], a["wrong_merges"]), (0, 0))      # same records, same members: identity unchanged
         # ...but the record positions are as wrong as the detections: localisation shows it as unmatched, not hidden
@@ -187,6 +189,51 @@ class DepthScale(unittest.TestCase):
         s["detections"][0]["position"] = [500.0, 500.0, 1.0]
         m = ev(s)["depth_scale"]
         self.assertEqual(m["not_assigned"], 1)
+
+
+class Amendment11(unittest.TestCase):
+    """metrics-spec/1.1: object-relative M2 gate, and reference-point M3 assignment. Hand-built, synthetic."""
+    @staticmethod
+    def two_pallets():
+        a = {"id": "A", "class": "pallet", "position": [10.0, 5.0, 0.5], "yaw_rad": 0.0, "dimensions": [1.2, 0.8, 1.0]}
+        b = dict(a, id="B", position=[10.0, 6.1, 0.5])
+        return a, b
+
+    def test_duplicate_record_no_longer_finds_a_neighbour_within_the_old_2m_gate(self):
+        a, b = self.two_pallets()
+        recs = [{"record_id": f"r{i}", "class": "pallet", "position": list(a["position"]), "yaw_rad": 0.0, "dimensions": [1.2, .8, 1.0],
+                 "confidence": .8, "observed_by": ["R1"], "last_observed_s": 0, "member_detections": []} for i in range(2)]
+        pairs = M.match_m2([a, b], recs)
+        self.assertEqual(len(pairs), 1)                     # the duplicate sits 1.1 m from B: inside 2.0 m, outside max(0.5, 0.72)
+        self.assertEqual(M.coverage([a, b], recs)["found_same_class"], 1)
+
+    def test_radius_grows_with_object_size(self):
+        rack = {"id": "K", "class": "rack", "position": [20.0, 10.0, 2.25], "yaw_rad": 0.0, "dimensions": [5.7, 2.2, 4.5]}
+        self.assertAlmostEqual(M.object_radius(rack), 0.5 * math.hypot(5.7, 2.2))
+        cone = {"id": "C", "class": "obstacle", "position": [1.0, 1.0, 0.3], "yaw_rad": 0.0, "dimensions": [0.3, 0.3, 0.7]}
+        self.assertEqual(M.object_radius(cone), 0.5)
+
+    def test_reference_point_beats_a_farther_object_on_the_same_ray(self):
+        near = {"id": "near", "class": "pallet", "position": [5.0, 0.0, 0.5], "yaw_rad": 0.0, "dimensions": [1.2, .8, 1.0]}
+        far = dict(near, id="far", position=[14.0, 0.0, 0.5])
+        d = {"detection_id": "d", "robot": "R1", "class": "pallet", "position": [5.05, 0.0, 0.5], "camera_position": [0.0, 0.0, 0.5]}
+        no_ref = M.assign_detections([near, far], [d])["d"]
+        with_ref = M.assign_detections([near, far], [dict(d, depth_ref_m=4.4)])["d"]
+        self.assertEqual(with_ref[0], "near")
+        self.assertEqual(with_ref[2], "reference")
+        self.assertEqual(no_ref[2], "ray")                   # 1.0 rule retained as the fallback
+
+    def test_reference_point_is_scale_proof(self):
+        near = {"id": "near", "class": "pallet", "position": [5.0, 0.0, 0.5], "yaw_rad": 0.0, "dimensions": [1.2, .8, 1.0]}
+        far = dict(near, id="far", position=[11.0, 0.0, 0.5])
+        d = {"detection_id": "d", "robot": "R1", "class": "pallet", "position": [10.0, 0.0, 0.5], "camera_position": [0.0, 0.0, 0.5],
+             "depth_ref_m": 4.4}                             # reported at twice the range (scale 2), sensor says the surface is at 4.4 m
+        self.assertEqual(M.assign_detections([near, far], [d])["d"][0], "near")
+
+    def test_reference_point_far_from_every_object_is_unassigned(self):
+        a, _ = self.two_pallets()
+        d = {"detection_id": "d", "robot": "R1", "class": "pallet", "position": [3.0, 0.0, 0.5], "camera_position": [0.0, 0.0, 0.5], "depth_ref_m": 3.0}
+        self.assertIsNone(M.assign_detections([a], [d])["d"][0])
 
 
 class LatencyRate(unittest.TestCase):

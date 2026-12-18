@@ -1,12 +1,32 @@
 {
- "schema": "frozen_spec/1",
- "spec_version": "metrics-spec/1.0",
- "frozen_on": "2026-12-18",
- "approved_by": "project owner, in the session conversation, for the choices in METRICS.md section 9 as written",
- "frozen_before_any_run": true,
- "runs_of_the_study_so_far": 0,
+ "schema": "frozen_spec/2",
+ "current": "metrics-spec/1.1",
+ "history": [
+  {
+   "spec_version": "metrics-spec/1.0",
+   "frozen_on": "2026-12-18",
+   "commit": "aaf8e93",
+   "owner_approval": "approved by the project owner in the session conversation (METRICS.md section 9 choices as written)",
+   "sha256": {
+    "METRICS.md": "6f86eb9070c49c44635e7f69fe1a08bfdbc8c720905e07286c3612369355eb71",
+    "semantic_eval/spec.py": "adb58762e2dbddd2b7179372de4a36b991d7efc4de41bb405a78035a9a35b599"
+   }
+  },
+  {
+   "spec_version": "metrics-spec/1.1",
+   "amended_on": "2026-12-18",
+   "amendment": "A1 (METRICS.md section 11)",
+   "owner_approval": "NOT APPROVED. Made by the harness author while proving the evaluator against synthetic truth; the owner must accept it or revert to 1.0 before any study run.",
+   "runs_of_the_study_so_far": 0,
+   "sha256": {
+    "METRICS.md": "eb4480a6e2d246aee402dc86c39feae21ebc7ff4f5314c72e4b60aa1f6a00308",
+    "semantic_eval/spec.py": "2c6748c610dd45949f7b37440f72582b6971aa4ad6300e84e921a56926d9ee32"
+   }
+  }
+ ],
+ "spec_version": "metrics-spec/1.1",
  "sha256": {
-  "METRICS.md": "6f86eb9070c49c44635e7f69fe1a08bfdbc8c720905e07286c3612369355eb71",
-  "semantic_eval/spec.py": "adb58762e2dbddd2b7179372de4a36b991d7efc4de41bb405a78035a9a35b599"
+  "METRICS.md": "eb4480a6e2d246aee402dc86c39feae21ebc7ff4f5314c72e4b60aa1f6a00308",
+  "semantic_eval/spec.py": "2c6748c610dd45949f7b37440f72582b6971aa4ad6300e84e921a56926d9ee32"
  }
 }

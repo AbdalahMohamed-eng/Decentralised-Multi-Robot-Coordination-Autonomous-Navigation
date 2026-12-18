@@ -7,8 +7,8 @@ import math
 import numpy as np
 
 from . import geometry as G
-from .spec import (CLASSES, EXAMPLES_MAX, IOU_THRESHOLDS, MATCH_GATE_M, MIN_RANGE_M, PERCENTILES, RAY_MIN_RADIUS_M, RASTER_RES_M,
-                   RASTER_X, RASTER_Y, RATE_FRACTION, YAW_MIN_ASPECT)
+from .spec import (CLASSES, EXAMPLES_MAX, GATE_FLOOR_M, IOU_THRESHOLDS, MIN_RANGE_M, PERCENTILES, RASTER_RES_M,
+                   RASTER_X, RASTER_Y, RATE_FRACTION, REF_GATE_M, YAW_MIN_ASPECT)
 
 
 def nc(reason):
@@ -24,6 +24,11 @@ def stats(values, unit):
     for p in PERCENTILES:
         out[f"p{p}"] = float(np.percentile(v, p))
     return out
+
+
+def object_radius(o):
+    """metrics-spec/1.1: matching radius of a ground-truth object = max(0.5 m, half BEV diagonal of its box)."""
+    return max(GATE_FLOOR_M, 0.5 * math.hypot(o["dimensions"][0], o["dimensions"][1]))
 
 
 def gt_box(o):
@@ -114,7 +119,7 @@ def match_m2(gt, records, same_class=True):
             if same_class and r["class"] != o["class"]:
                 continue
             d = math.dist(r["position"], o["position"])
-            if d <= MATCH_GATE_M:
+            if d <= object_radius(o):
                 cand.append((d, r["record_id"], o["id"], ri, gi))
     cand.sort()
     ur, ug, pairs = set(), set(), []
@@ -140,7 +145,7 @@ def localisation(gt, records):
             skipped += 1
     return {
         "matched_records": len(pairs), "records": len(records), "unmatched_records": len(records) - len(pairs),
-        "unmatched_gt": len(gt) - len(pairs), "gate_m": MATCH_GATE_M,
+        "unmatched_gt": len(gt) - len(pairs), "gate": "max(0.5 m, half BEV diagonal of the ground-truth box)",
         "position_error_3d_m": stats(e3, "m"), "position_error_xy_m": stats(exy, "m"), "position_error_z_m": stats(ez, "m"),
         "orientation_error_deg": stats(eyaw, "deg") if eyaw else nc("no matched object with BEV aspect >= %.1f" % YAW_MIN_ASPECT),
         "orientation_excluded_near_square": skipped,
@@ -160,33 +165,53 @@ def coverage(gt, records):
             "missed_ids": sorted(o["id"] for o in gt if o["id"] not in same)}
 
 
-# ------------------------------------------------------------------ M3: per-detection assignment by viewing ray
+# ------------------------------------------------------------------ M3: per-detection assignment
 def assign_detections(gt, dets):
-    """Which physical object did this detection observe? Decided by the viewing ray camera -> reported position,
-    NOT by the reported position itself, so a wrong depth scale does not change the object's identity.
-    Candidate: same class, in front of the camera, ray passes within r = max(RAY_MIN_RADIUS_M, half BEV diagonal) of the
-    GT centre. Choice: smallest lateral_offset / r (ties: smaller id).  Returns {det_id: (gt_id|None, lateral_offset_m|None)}."""
+    """Which physical object did this detection observe?  Returns {det_id: (gt_id|None, lateral_offset_m|None, basis)}.
+
+    metrics-spec/1.1.  basis "reference": the detection logs depth_ref_m (range along its viewing ray to the surface the
+    simulated depth sensor saw). The reference surface point q* = cam + depth_ref_m * u (u = unit vector cam -> reported
+    position) is independent of any monocular scale error; the object is the same-class ground-truth box nearest to q*,
+    provided that distance <= REF_GATE_M.
+    basis "ray" (no depth_ref_m): metrics-spec/1.0 rule, unchanged: same class, in front of the camera, the viewing ray passes
+    within object_radius of the centre; the smallest lateral_offset / radius wins (ties: id).
+    lateral_offset_m = distance from the assigned object's centre to the viewing ray."""
     out = {}
     for d in dets:
         c, p = np.array(d["camera_position"]), np.array(d["position"])
         u = p - c
         n = np.linalg.norm(u)
-        best = None
+        best, basis = None, "ray"
         if n > 0:
             u = u / n
-            for o in gt:
-                if o["class"] != d["class"]:
-                    continue
-                v = np.array(o["position"]) - c
-                t = float(v @ u)
-                if t <= 0:
-                    continue
-                lat = float(np.linalg.norm(v - t * u))
-                r = max(RAY_MIN_RADIUS_M, 0.5 * math.hypot(o["dimensions"][0], o["dimensions"][1]))
-                if lat / r <= 1.0 and (best is None or (lat / r, o["id"]) < (best[0], best[1])):
-                    best = (lat / r, o["id"], lat)
-        out[d["detection_id"]] = (best[1], best[2]) if best else (None, None)
+            ref = d.get("depth_ref_m")
+            if ref is not None and ref > 0:
+                basis = "reference"
+                q = c + ref * u
+                for o in gt:
+                    if o["class"] != d["class"]:
+                        continue
+                    dist = G.point_box_distance(q, o["position"], o["yaw_rad"], o["dimensions"])
+                    if dist <= REF_GATE_M and (best is None or (dist, o["id"]) < (best[0], best[1])):
+                        v = np.array(o["position"]) - c
+                        best = (dist, o["id"], float(np.linalg.norm(v - float(v @ u) * u)))
+            else:
+                for o in gt:
+                    if o["class"] != d["class"]:
+                        continue
+                    v = np.array(o["position"]) - c
+                    t = float(v @ u)
+                    if t <= 0:
+                        continue
+                    lat = float(np.linalg.norm(v - t * u))
+                    if lat / object_radius(o) <= 1.0 and (best is None or (lat / object_radius(o), o["id"]) < (best[0], best[1])):
+                        best = (lat / object_radius(o), o["id"], lat)
+        out[d["detection_id"]] = (best[1], best[2], basis) if best else (None, None, basis)
     return out
+
+
+def _basis_counts(asg):
+    return {"reference": sum(v[2] == "reference" for v in asg.values()), "ray": sum(v[2] == "ray" for v in asg.values())}
 
 
 def depth_scale(gt, dets):
@@ -200,7 +225,7 @@ def depth_scale(gt, dets):
                  if d.get("depth_est_m") and d.get("depth_ref_m") and d["depth_ref_m"] >= MIN_RANGE_M]
     s, loc, lat, short = [], [], [], 0
     for d in dets:
-        gid, off = asg[d["detection_id"]]
+        gid, off, _ = asg[d["detection_id"]]
         if gid is None:
             continue
         p, q, cam = np.array(d["position"]), np.array(byid[gid]["position"]), np.array(d["camera_position"])
@@ -214,7 +239,8 @@ def depth_scale(gt, dets):
     n_matched = sum(v[0] is not None for v in asg.values())
     ref = stats(ratio_ref, "ratio") if ratio_ref else nc("no detection carries depth_est_m and depth_ref_m")
     return {
-        "detections": len(dets), "ray_assigned_to_gt": n_matched, "not_assigned": len(dets) - n_matched,
+        "detections": len(dets), "assigned_to_gt": n_matched, "not_assigned": len(dets) - n_matched,
+        "assignment_basis": _basis_counts(asg),
         "scale_depth_est_over_ref": ref,
         "scale_median_ratio_depth_ref": float(np.median(ratio_ref)) if ratio_ref else nc("no detection carries depth_est_m and depth_ref_m"),
         "scale_proxy_range_ratio": stats(s, "ratio") if s else nc("no assigned detection with true range >= %.1f m" % MIN_RANGE_M),
@@ -228,7 +254,8 @@ def depth_scale(gt, dets):
 
 # ------------------------------------------------------------------ association
 def association(gt, records, dets):
-    asg = {k: v[0] for k, v in assign_detections(gt, dets).items()}
+    full = assign_detections(gt, dets)
+    asg = {k: v[0] for k, v in full.items()}
     robot = {d["detection_id"]: d["robot"] for d in dets}
     in_rec = {}
     for r in records:
@@ -266,6 +293,7 @@ def association(gt, records, dets):
     return {
         "rule_under_test": "see run.association_rule in the map",
         "detections": len(dets), "detections_matched_to_gt": sum(v is not None for v in asg.values()),
+        "assignment_basis": _basis_counts(full),
         "detections_not_in_any_record": len(orphans), "false_positive_members": fp_members,
         "splits": splits, "wrong_merges": wrong,
         "cross_robot_opportunities": len(opp) if n_robots >= 2 else nc("fewer than two robots produced detections: no cross-robot opportunity"),

@@ -89,3 +89,12 @@ def rasterise(rects, grid):
         u, v = c * px + s * py, -s * px + c * py
         m[i0:i1, j0:j1] |= (np.abs(u) <= sx / 2) & (np.abs(v) <= sy / 2)
     return m
+
+
+def point_box_distance(q, centre, yaw, dims):
+    """Euclidean distance from point q to the solid yaw-only box (0 inside)."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    dx, dy, dz = q[0] - centre[0], q[1] - centre[1], q[2] - centre[2]
+    u, v = dx * c + dy * s, -dx * s + dy * c
+    a, b, e = max(abs(u) - dims[0] / 2, 0.0), max(abs(v) - dims[1] / 2, 0.0), max(abs(dz) - dims[2] / 2, 0.0)
+    return math.sqrt(a * a + b * b + e * e)
