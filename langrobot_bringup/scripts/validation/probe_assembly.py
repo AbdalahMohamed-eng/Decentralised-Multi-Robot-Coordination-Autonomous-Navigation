@@ -114,22 +114,8 @@ def bash_out(text):
     return text[-1500:]
 
 
-def frame_gazebo(x, y, z):
-    """Gazebo GUI camera straight down over (x, y) at height z (the default view shows 7 dots)."""
-    req = (f'pose: {{position: {{x: {x:.2f}, y: {y:.2f}, z: {z}}}, '
-           'orientation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}}')
-    r = sh(['ign', 'service', '-s', '/gui/move_to/pose', '--reqtype', 'ignition.msgs.GUICamera',
-            '--reptype', 'ignition.msgs.Boolean', '--timeout', '4000', '--req', req], 10)
-    time.sleep(8.0)                 # the GUI animates the move slowly at a low real-time factor
-    return r
-
-
-# camera (-8, -5.5, 6) looking north-east, yaw 0.55 pitch 0.55 rad
-OBLIQUE_POSE = ('pose: {position: {x: -8, y: -5.5, z: 6}, orientation: '
-                '{x: -0.07374, y: 0.26134, z: 0.26134, w: 0.92626}}')
-PROBE_WALL0 = time.time()           # wall-clock start of the probe: the 45 min session limit counts from here
-VIEW = {'centre': (-2.4, 0.0)}      # set per layout from the scattered starts (ae.view_centre)
-CAMERA_Z = {'start_scattered': 9.0, 'assembled': 6.0, 'end': 6.0, 'failed': 6.0}
+# Gazebo and RViz keep their default views: the probe never moves the camera (owner's request).
+PROBE_WALL0 = time.time()           # the 45 min session limit counts from the probe start
 
 
 def evidence(n, tag, shots=False):
@@ -142,20 +128,9 @@ def evidence(n, tag, shots=False):
         'topic_hz_formation_plan': 'latched, event driven (no hz)',
     }
     if shots and os.environ.get('GUI') == '1':
-        cx, cy = VIEW['centre']
-        out['gazebo_camera'] = frame_gazebo(cx, cy, CAMERA_Z.get(tag, 6.0))
         sd = os.path.join(OUT, 'screens', tag)
         os.makedirs(sd, exist_ok=True)
         out['screenshots'] = sh(f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {sd} Gazebo RViz', 90)
-        if tag == 'start_scattered':
-            # the overhead gantry hides most of the scattered layout from the top-down camera: a second,
-            # oblique view (checked on a throwaway session: shows most robots) is saved as gazebo_oblique.png
-            sh(['ign', 'service', '-s', '/gui/move_to/pose', '--reqtype', 'ignition.msgs.GUICamera',
-                '--reptype', 'ignition.msgs.Boolean', '--timeout', '4000', '--req', OBLIQUE_POSE], 10)
-            time.sleep(8.0)
-            os.makedirs(f'{sd}/oblique', exist_ok=True)
-            out['screenshots_oblique'] = sh(
-                f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {sd}/oblique Gazebo', 60)
         out['sim_s'], out['wall_s'] = round(n.now(), 1), round(time.time(), 1)
     return out
 
@@ -341,8 +316,6 @@ def sc_assemble(n, args):
         res['status'], res['reason'] = 'FAILED', 'run imports from the live tree, not the worktree: aborted'
         return res
     n.spin(3.0)
-    VIEW['centre'] = ae.view_centre([(n.gt[r][0], n.gt[r][1]) for r in ROBOTS])
-    res['view_centre_world'] = VIEW['centre']
     res['evidence_start'] = evidence(n, 'start_scattered', shots=True)
     # ---- step 1: assemble ---------------------------------------------------------------------------------
     shape = fc.build(name, {})
@@ -439,7 +412,7 @@ def sc_assemble(n, args):
     res['hold_still'] = watch_motion(n, 3.0)
     rtf_samples.append((n.now(), time.time()))
     res['realtime_factor'] = ae.realtime_factor(rtf_samples)
-    res['nav'] = {'outcome': ae.NAV_NOT_RUN, 'note': 'assembly-only session; navigation is a separate session'}
+    res['nav'] = {'outcome': ae.NAV_NOT_RUN, 'note': 'assembly-only session; navigation is separate'}
     a_ = res['assembly']
     res['violation'] = bool(a_['collisions'] or a_['contacts'] or a_['min_footprint_gap_m'] < 0.10)
     res['pass'] = bool(res['status'] == 'ASSEMBLED' and not res['violation'])

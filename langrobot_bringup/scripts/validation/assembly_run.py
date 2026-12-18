@@ -19,7 +19,6 @@ worktree during a run. Needs OVERLAY (the worktree's install/setup.bash) in the 
 import argparse
 import fcntl
 import json
-import math
 import os
 import subprocess
 import sys
@@ -30,8 +29,6 @@ from langrobot_formation import assembly_experiment as ae
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMATIONS = ['column', 'row', 'wedge', 'v', 'diamond', 'circle', 'cross', 'double_column', 'two_teams']
-GUI_CONFIG = os.path.normpath(os.path.join(HERE, '..', '..', 'config', 'gazebo_gui_assembly.config'))
-RVIZ = os.path.normpath(os.path.join(HERE, '..', '..', 'rviz', 'assembly_experiment.rviz'))
 MAX_ATTEMPTS = 2
 
 
@@ -68,24 +65,6 @@ def session_dir(run, f, attempt, seed):
     return os.path.join(run, 'sessions', f'{f}_a{attempt}_uf_assemble_warehouse_{f}_{seed}_s{seed}')
 
 
-def seed_rviz(run, seed, planned):
-    """RViz config centred like the Gazebo camera: ae.view_centre of the layout (world frame) expressed in the
-    leader's map frame (Mission.to_map: the map frame is the leader's spawn frame)."""
-    poses = json.load(open(planned))['layouts'][str(seed)]['poses']
-    cx, cy = ae.view_centre([(p[0], p[1]) for p in poses.values()])
-    sx, sy, syaw = poses['leader']
-    dx, dy = cx - sx, cy - sy
-    mx = math.cos(-syaw) * dx - math.sin(-syaw) * dy
-    my = math.sin(-syaw) * dx + math.cos(-syaw) * dy
-    txt = open(RVIZ).read()
-    txt = txt.replace('Target Frame: leader/base_footprint', 'Target Frame: map', 1)
-    txt = txt.replace('      X: 0.0\n      Y: 0.0\n', f'      X: {mx:.3f}\n      Y: {my:.3f}\n', 1)
-    out = os.path.join(run, f'rviz_s{seed}.rviz')
-    with open(out, 'w') as fh:
-        fh.write(txt)
-    return out
-
-
 def session(run, seed, f, order, attempt, gui, planned):
     sd = session_dir(run, f, attempt, seed)
     env = dict(
@@ -97,9 +76,8 @@ def session(run, seed, f, order, attempt, gui, planned):
         GUI='1' if gui else '0',
     )
     if gui:
-        env['RVIZ_CONFIG'] = seed_rviz(run, seed, planned)
-        env['GUI_CONFIG'] = GUI_CONFIG
-        env['RVIZ_SOFTWARE_GL'] = os.environ.get('RVIZ_SOFTWARE_GL', 'false')
+        for k in ('RVIZ_CONFIG', 'GUI_CONFIG', 'RVIZ_SOFTWARE_GL'):
+            env.pop(k, None)             # default Gazebo and RViz views (owner's request)
     t0 = time.time()
     p = subprocess.run(
         ['./regress.sh', f'{f}_a{attempt}', f'uf_assemble:{f}:{seed}@warehouse#{seed}'],
