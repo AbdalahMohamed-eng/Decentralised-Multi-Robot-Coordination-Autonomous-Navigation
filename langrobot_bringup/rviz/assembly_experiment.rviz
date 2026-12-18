@@ -257,6 +257,15 @@ Visualization Manager:
       History Policy: Keep Last
       Reliability Policy: Reliable
       Durability Policy: Volatile
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Slots (experiment)
+    Enabled: true
+    Topic:
+      Value: /assembly_experiment/slots
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
   Global Options:
     Background Color: 48; 48; 48
     Fixed Frame: map

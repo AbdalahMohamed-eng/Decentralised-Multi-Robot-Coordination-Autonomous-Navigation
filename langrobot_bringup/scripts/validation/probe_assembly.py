@@ -20,6 +20,8 @@ import subprocess
 import time
 from datetime import datetime
 
+from visualization_msgs.msg import Marker, MarkerArray
+
 from langrobot_formation import assembly_experiment as ae
 from langrobot_formation import formation_catalog as fc
 
@@ -198,6 +200,44 @@ def launch_log_tail(since_lines):
     return lines[since_lines:], len(lines)
 
 
+class SlotMarkers:
+    """Slot ghosts for RViz (topic /assembly_experiment/slots): the mission draws none after an EXECUTE.
+    Green = the robot of that slot is within tolerance (ground truth), red = not yet."""
+
+    def __init__(self, n, m):
+        self.n, self.m, self.last = n, m, -1e9
+        self.pub = n.create_publisher(MarkerArray, '/assembly_experiment/slots', 10)
+
+    def publish(self, plan, errors, tol_p, tol_y, force=False):
+        if not force and self.n.now() - self.last < 0.5:
+            return
+        self.last = self.n.now()
+        owner = {int(k): int(r) for r, k in zip(plan.robot_id, plan.slot, strict=True)}
+        arr = MarkerArray()
+        for k in range(len(plan.slot_x)):
+            mx, my, myaw = (float(v) for v in self.m.to_map(plan.slot_x[k], plan.slot_y[k], plan.slot_yaw[k]))
+            e = errors.get(ROBOTS[owner[k] - 1]) if k in owner else None
+            ok = e is not None and e[0] <= tol_p and e[1] <= tol_y
+            col = (0.1, 0.9, 0.2) if ok else (1.0, 0.25, 0.1)
+            for ns, kind in (('slot', Marker.CUBE), ('slot_label', Marker.TEXT_VIEW_FACING)):
+                mk = Marker()
+                mk.header.frame_id, mk.header.stamp = 'map', self.n.get_clock().now().to_msg()
+                mk.ns, mk.id, mk.type, mk.action = ns, k, kind, Marker.ADD
+                mk.pose.position.x, mk.pose.position.y = mx, my
+                mk.color.r, mk.color.g, mk.color.b = col
+                if kind == Marker.CUBE:
+                    mk.pose.position.z = 0.05
+                    mk.pose.orientation.z, mk.pose.orientation.w = math.sin(myaw / 2), math.cos(myaw / 2)
+                    mk.scale.x, mk.scale.y, mk.scale.z = 0.34, 0.21, 0.06
+                    mk.color.a = 0.7
+                else:
+                    mk.pose.position.z = 0.5
+                    mk.scale.z, mk.color.a = 0.22, 1.0
+                    mk.text = f'slot {k}' + (f' ID{owner[k]}' if k in owner else '')
+                arr.markers.append(mk)
+        self.pub.publish(arr)
+
+
 # captured at probe start, BEFORE the simulation is ready: what the run really executes
 PROBE_START = {'git': None, 'code_sha256': None}
 
@@ -224,6 +264,7 @@ def sc_assemble(n, args):
         'pass': False,
     }
     m, uf = Mission(n), UF(n, env)
+    slots = SlotMarkers(n, m)
     res['ready'] = wait_ready(n, m)
     if not res['ready']:
         res['status'], res['reason'] = 'FAILED', 'deployment / fleet did not become ready'
@@ -308,7 +349,9 @@ def sc_assemble(n, args):
             last = mine[-1]
             state_at.setdefault(last.state, round(n.now() - t0, 1))
             if last.slot_x:
-                tracker.update(n.now() - t0, {r: e for r, e in slot_errors(n, last).items()})
+                errs_now = slot_errors(n, last)
+                tracker.update(n.now() - t0, errs_now)
+                slots.publish(last, errs_now, TOL_POS, tol_y)
         if tracker.assembled_at is not None:
             break
         if last is not None and last.state in ('FROZEN', 'FAILED', 'REJECTED'):
