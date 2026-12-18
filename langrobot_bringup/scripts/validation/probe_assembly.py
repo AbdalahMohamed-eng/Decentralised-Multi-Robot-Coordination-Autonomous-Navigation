@@ -29,7 +29,7 @@ from probe import OUT, ROBOTS
 from probe_demo import GOAL_STATUS, Mission, wait_ready
 from probe_faults import goal_pub
 from probe_safety import watch_motion
-from probe_universal import UF, plan_dict, run_transition, slot_errors
+from probe_universal import UF, plan_dict, slot_errors
 
 TOL_POS, TOL_YAW = 0.15, 0.25
 _HERE = os.path.dirname(
@@ -124,19 +124,9 @@ def frame_gazebo(x, y, z):
     return r
 
 
-def gazebo_png(path):
-    """Gazebo's own Screenshot plugin (renders the 3D view; no screen grab, so no XWayland artefacts)."""
-    r = sh(['ign', 'service', '-s', '/gui/screenshot', '--reqtype', 'ignition.msgs.StringMsg',
-            '--reptype', 'ignition.msgs.Boolean', '--timeout', '5000', '--req', f'data: "{path}"'], 12)
-    for _ in range(20):
-        if os.path.exists(path) and os.path.getsize(path) > 0:
-            break
-        time.sleep(0.5)
-    return r
-
-
+PROBE_WALL0 = time.time()           # wall-clock start of the probe: the 45 min session limit counts from here
 VIEW = {'centre': (-2.4, 0.0)}      # set per layout from the scattered starts (ae.view_centre)
-CAMERA_Z = {'start_scattered': 12.0, 'assembled': 6.0, 'failed': 6.0}
+CAMERA_Z = {'start_scattered': 9.0, 'assembled': 6.0, 'end': 6.0, 'failed': 6.0}
 
 
 def evidence(n, tag, shots=False):
@@ -153,12 +143,8 @@ def evidence(n, tag, shots=False):
         out['gazebo_camera'] = frame_gazebo(cx, cy, CAMERA_Z.get(tag, 6.0))
         sd = os.path.join(OUT, 'screens', tag)
         os.makedirs(sd, exist_ok=True)
-        out['gazebo_screenshot_service'] = gazebo_png(os.path.join(sd, 'gazebo.png'))
-        which = 'RViz Gazebo' if os.environ.get('SHOT_COMPARE') == '1' else 'RViz'
-        out['screenshots'] = sh(f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {sd} {which}', 90)
-        if os.environ.get('SHOT_COMPARE') == '1':
-            os.replace(os.path.join(sd, 'gazebo.png'), os.path.join(sd, 'gazebo_xwd.png'))
-            gazebo_png(os.path.join(sd, 'gazebo.png'))
+        out['screenshots'] = sh(f'QT_QPA_PLATFORM=xcb python3 {d}/screenshot.py {sd} Gazebo RViz', 90)
+        out['sim_s'], out['wall_s'] = round(n.now(), 1), round(time.time(), 1)
     return out
 
 
@@ -362,9 +348,14 @@ def sc_assemble(n, args):
         return res
     rid, last, state_at = req['request_id'], None, {}
     why = ''
+    rtf_samples = [(n.now(), time.time())]
+    session_end = PROBE_WALL0 + ae.SESSION_WALL_LIMIT_S
     while True:
         n.spin(0.1)
         uf.monitor()
+        if time.time() > session_end:
+            why = f'{ae.TIMEOUT}: session wall limit {ae.SESSION_WALL_LIMIT_S:.0f} s'
+            break
         mine = [p for p in uf.plans if p.request_id == rid]
         if mine:
             last = mine[-1]
@@ -373,6 +364,11 @@ def sc_assemble(n, args):
                 errs_now = slot_errors(n, last)
                 tracker.update(n.now() - t0, errs_now)
                 slots.publish(last, errs_now, TOL_POS, tol_y)
+                if tracker.start is not None and 'evidence_assembled' not in res:
+                    # first moment all 7 are within tolerance (the 10 s hold is still to come)
+                    res['evidence_assembled'] = evidence(n, 'assembled', shots=True)
+                    res['assembled_image_sim_s_from_request'] = round(n.now() - t0, 1)
+                    rtf_samples.append((n.now(), time.time()))
         if tracker.assembled_at is not None:
             break
         if last is not None and last.state in ('FROZEN', 'FAILED', 'REJECTED'):
@@ -414,72 +410,24 @@ def sc_assemble(n, args):
     res['assembly'] = asm
     res['status'] = asm['status']
     res['reason'] = why
+    rtf_samples.append((n.now(), time.time()))
     if asm['status'] != 'ASSEMBLED':
         res['evidence_end'] = evidence(n, 'failed', shots=True)
+        res['realtime_factor'] = ae.realtime_factor(rtf_samples)
         return res
-    # the mission's own terminal state (static: STATIC_HOLD; drivable: READY after the column verification)
-    if drivable:
-        res['mission_phase_after'] = m.wait_phase(('READY', 'FAILED', 'STUCK'), 600)
-    else:
-        n.wait_for(
-            lambda: m.phase in ('STATIC_HOLD', 'TRANSITION_FROZEN', 'FAILED'), 120, 'mission terminal phase'
-        )
-        res['mission_phase_after'] = m.phase
+    # 'end' = after the 10 s hold; then the mission's terminal state (static: STATIC_HOLD; drivable: READY)
+    res['evidence_end'] = evidence(n, 'end', shots=True)
+    dl = ae.Deadline(ae.STEP_WALL_LIMIT_S['terminal_phase'], session_end)
+    terminal = ('READY', 'FAILED', 'STUCK') if drivable else ('STATIC_HOLD', 'TRANSITION_FROZEN', 'FAILED')
+    while m.phase not in terminal and not dl.expired():
+        n.spin(0.2)
+    res['mission_phase_after'] = m.phase if m.phase in terminal else dl.reason('mission terminal phase')
     asm['mission_phase_after'] = res['mission_phase_after']
     asm['mission_terminal_time_s'] = round(n.now() - t0, 1)
-    res['evidence_assembled'] = evidence(n, 'assembled', shots=True)
     res['hold_still'] = watch_motion(n, 3.0)
-    # ---- step 2: ONE navigation goal D-03 straight after the assembly ------------------------------------
-    lines0 = launch_log_tail(0)[1]
-    ev1, ph0 = len(n.events), n.phase
-    if drivable:
-        d = drive(n, m, uf, ae.ROUTE_D03[2])
-        res['nav'] = dict(ae.nav_record(True, None, d['result']), route=ae.ROUTE_D03[0], **d)
-    else:
-        x0, y0, _ = n.gt['leader']
-        before = m.nav[0] if m.nav else None
-        m.goal_world(ae.ROUTE_D03[2][0], ae.ROUTE_D03[2][1], math.radians(ae.ROUTE_D03[2][2]))
-        mot = watch_motion(n, 10.0)
-        new_lines, _ = launch_log_tail(lines0)
-        msg = {
-            'phase_text_after_goal': n.phase,
-            'phase_text_before_goal': ph0,
-            'fleet_events': list(n.events[ev1:]),
-            'launch_log_lines_mentioning_goal_or_static': [
-                ln[-260:] for ln in new_lines if re.search(r'goal|static|refus', ln, re.I)
-            ][:12],
-            'nav2_goal_status': GOAL_STATUS.get(m.nav[1])
-            if m.nav and m.nav[0] != before
-            else 'no new Nav2 goal',
-            'leader_moved_m': mot['moved_m']['leader'],
-            'motion': mot,
-        }
-        refused = mot['moved_m']['leader'] < 0.03
-        res['nav'] = dict(
-            ae.nav_record(False, json.dumps(msg) if refused else None, None if refused else 'MOVED'),
-            route=ae.ROUTE_D03[0],
-            observed=msg,
-        )
-        if not refused:  # unexpected: record, then stop the goal; tune nothing
-            res['nav']['outcome'] = 'NAV_MOVED_STATIC_UNEXPECTED'
-            n.spin(0.1)
-        res['evidence_nav_static'] = evidence(n, 'nav_static')
-        # ---- step 3 (separate; not part of the assembly time): return-to-column + navigate ---------------
-        rc = {'label': 'return-to-column + navigate (separate step, not assembly timing)'}
-        rc['transition'], mc = run_transition(n, uf, 'column', {})
-        rc['transition_outcome'] = (
-            'executed'
-            if rc['transition'].get('mission_phase_after') == 'READY'
-            else (
-                'refused'
-                if not rc['transition'].get('request', {}).get('accepted')
-                else 'planned_not_executed'
-            )
-        )
-        if rc['transition_outcome'] == 'executed':
-            rc['nav'] = drive(n, m, uf, ae.ROUTE_D03[2])
-        res['return_to_column'] = rc
-    res['evidence_end'] = evidence(n, 'end')
+    rtf_samples.append((n.now(), time.time()))
+    res['realtime_factor'] = ae.realtime_factor(rtf_samples)
+    res['nav'] = {'outcome': ae.NAV_NOT_RUN, 'note': 'assembly-only session; navigation is a separate session'}
     a_ = res['assembly']
     res['violation'] = bool(a_['collisions'] or a_['contacts'] or a_['min_footprint_gap_m'] < 0.10)
     res['pass'] = bool(res['status'] == 'ASSEMBLED' and not res['violation'])
