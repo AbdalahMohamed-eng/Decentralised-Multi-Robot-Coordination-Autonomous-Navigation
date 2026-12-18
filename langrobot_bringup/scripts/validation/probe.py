@@ -30,7 +30,9 @@ from langrobot_msgs.msg import FollowerState, LeaderState, SafetyStatus
 from langrobot_formation.leader_state_publisher import yaw_from_quat
 from langrobot_formation.metrics_logger import rect, rects_overlap
 
-ROBOTS = ['leader'] + [f'follower_{i}' for i in range(1, 7)]
+# 7 robots unless the assemble CLI asked for fewer (ASSEMBLY_REQUEST, validated there)
+N_ROBOTS = int(json.loads(os.environ.get('ASSEMBLY_REQUEST') or '{}').get('robots', 7))
+ROBOTS = ['leader'] + [f'follower_{i}' for i in range(1, N_ROBOTS)]
 FOLLOWERS = ROBOTS[1:]
 IDS = {r: i + 1 for i, r in enumerate(ROBOTS)}
 LEN, WID, BUMPER = 0.34, 0.20, 0.171

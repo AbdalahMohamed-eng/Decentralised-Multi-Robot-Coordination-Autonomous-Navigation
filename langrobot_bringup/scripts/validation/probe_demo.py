@@ -85,7 +85,7 @@ class Mission:
 
 
 def wait_ready(n, m, timeout=600):
-    ok = n.wait_for(lambda: len(n.gt) == 7 and len(n.safety) == 7 and n.phase is not None, timeout, 'robots')
+    ok = n.wait_for(lambda: len(n.gt) == len(ROBOTS) == len(n.safety) and n.phase is not None, timeout, 'robots')
     m.spawn = n.gt.get('leader')                 # the map frame is the leader's spawn pose
     ok = ok and m.wait_phase(('AWAITING_FORMATION', 'FAILED'), timeout) == 'AWAITING_FORMATION'
     ok = ok and n.wait_for(lambda: n.fleet.get('swarm') == 'RUN' and n.fleet.get('all_armed'), 300, 'fleet armed')

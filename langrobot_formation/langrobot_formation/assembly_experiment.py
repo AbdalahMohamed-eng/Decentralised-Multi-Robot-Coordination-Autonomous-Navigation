@@ -15,14 +15,15 @@ import os
 import random
 import statistics
 
+from langrobot_formation.assembly_params import HOLD_S, STATIC_YAW_TOLERANCE_RAD
+
 PLANNED = 'PLANNED (recomputed, offline)'
 EXECUTED = 'GAZEBO-EXECUTED'
 
 # Experiment constants (decided 2026-12-18; tolerances are the code's, see
 # docs/EXPERIMENT_FORMATION_ASSEMBLY.md)
-HOLD_S = 10.0  # assembled = within tolerance for this long, continuously
 ASSEMBLY_TIMEOUT_SIM_S = 600.0
-STATIC_YAW_TOL = 0.6  # swarm_mission.py static_yaw_tolerance default
+STATIC_YAW_TOL = STATIC_YAW_TOLERANCE_RAD
 ROUTE_D03 = ('D-03', 'W1', (4.0, 0.0, 0.0))  # tier2_matrix.py W['W1'], S06 'column route W1'
 
 # nav outcomes
@@ -149,9 +150,10 @@ class OfflinePlanner:
         poses, _, _ = deployment(self.cfg, world_sdf, seed)
         return layout_from_poses(seed, poses, self.namespaces)
 
-    def plan(self, formation, layout, scale=1.0):
-        """-> dict with label PLANNED; level / reason are the planner's own."""
+    def plan(self, formation, layout, params=None):
+        """-> dict with label PLANNED; level / reason are the planner's own. ``params``: catalogue parameters."""
         from langrobot_formation import formation_catalog as fc
+        from langrobot_formation.multi_robot_assembly import schedule_record
 
         out = {
             'label': PLANNED,
@@ -160,7 +162,7 @@ class OfflinePlanner:
             'layout_sha256': layout['sha256'],
         }
         try:
-            shape = fc.build(formation, {'scale': scale} if scale != 1.0 else {})
+            shape = fc.build(formation, params, robot_count=len(self.namespaces))
         except fc.FormationError as ex:
             return dict(out, level=fc.GEOMETRY_INVALID, assemblable=False, drivable=None, reason=str(ex))
         starts = {self.reg.id_of(ns): tuple(layout['poses'][ns]) for ns in self.namespaces}
@@ -192,6 +194,9 @@ class OfflinePlanner:
             drivable=shape.drivable,
             reason=rep.problems[0][1] if rep.problems else '',
             n_problems=len(rep.problems),
+            priority=rep.metrics.get('priority'),
+            schedule=schedule_record(rep.schedule) if rep.schedule is not None else None,
+            poses_used={i: [round(v, 4) for v in p] for i, p in starts.items()},
             **{k: rep.metrics.get(k) for k in keys},
         )
 

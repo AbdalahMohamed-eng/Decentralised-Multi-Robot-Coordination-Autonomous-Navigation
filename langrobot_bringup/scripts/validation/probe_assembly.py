@@ -23,6 +23,7 @@ from datetime import datetime
 from visualization_msgs.msg import Marker, MarkerArray
 
 from langrobot_formation import assembly_experiment as ae
+from langrobot_formation import assembly_params as ap
 from langrobot_formation import formation_catalog as fc
 
 from probe import OUT, ROBOTS
@@ -31,10 +32,9 @@ from probe_faults import goal_pub
 from probe_safety import watch_motion
 from probe_universal import UF, plan_dict, slot_errors
 
-TOL_POS, TOL_YAW = 0.15, 0.25
-_HERE = os.path.dirname(
-    os.path.realpath(__file__)
-)  # swarm_warehouse.yaml assembly.position_tolerance / yaw_tolerance
+TOL_POS, TOL_YAW = ap.POSITION_TOLERANCE_M, ap.YAW_TOLERANCE_RAD
+_HERE = os.path.dirname(os.path.realpath(__file__))
+REQUEST = json.loads(os.environ.get('ASSEMBLY_REQUEST') or '{}')  # written by the assemble CLI
 
 
 def sh(cmd, timeout=20):
@@ -81,6 +81,9 @@ def code_hashes():
             'assembly_experiment.py',
             'formation_feasibility.py',
             'multi_robot_assembly.py',
+            'assembly_params.py',
+            'planning/robust_input.py',
+            'sim_positioning.py',
             'formation_catalog.py',
             'trajectory.py',
             'follower_controller.py',
@@ -92,6 +95,12 @@ def code_hashes():
         else os.path.basename(f): ae.sha256_file(f)
         for f in files
     }
+
+
+def noise_seed():
+    """Seed the positioning node really uses (it chooses one itself when none was given)."""
+    m = re.search(r'(-?\d+)', sh('ros2 param get /sim_positioning seed', 15))
+    return int(m[1]) if m else None
 
 
 def package_paths():
@@ -267,8 +276,11 @@ def sc_assemble(n, args):
 
     world = os.path.join(share('ackermann_simulation'), 'worlds/warehouse.sdf')
     b = share('langrobot_bringup')
-    cfg = yaml.safe_load(open(os.path.join(b, 'config/swarm_warehouse.yaml')))
-    planner = ae.OfflinePlanner(cfg, world, os.path.join(b, 'config/robots.yaml'))
+    with open(os.path.join(b, 'config/swarm_warehouse.yaml')) as fh:
+        cfg = yaml.safe_load(fh)
+    cfg['num_followers'] = len(ROBOTS) - 1
+    planner = ae.OfflinePlanner(cfg, world,
+                                os.environ.get('ASSEMBLY_ROBOTS_FILE') or os.path.join(b, 'config/robots.yaml'))
     layout = planner.layout(seed, world)
     observed = {r: n.gt[r] for r in ROBOTS}
     res['layout'] = {
@@ -291,6 +303,8 @@ def sc_assemble(n, args):
         world_sha256=ae.sha256_file(world),
         swarm_config_sha256=ae.sha256_file(os.path.join(b, 'config/swarm_warehouse.yaml')),
         seed=seed,
+        noise_seed=noise_seed(),
+        request=REQUEST,
         layout_sha256=layout['sha256'],
         layout=layout,
         formation=name,
@@ -318,14 +332,15 @@ def sc_assemble(n, args):
     n.spin(3.0)
     res['evidence_start'] = evidence(n, 'start_scattered', shots=True)
     # ---- step 1: assemble ---------------------------------------------------------------------------------
-    shape = fc.build(name, {})
+    params = REQUEST.get('catalogue_params', {})
+    shape = fc.build(name, params, robot_count=len(ROBOTS))
     drivable = bool(shape.drivable)
     tol_y = TOL_YAW if drivable else ae.STATIC_YAW_TOL
     tracker = ae.HoldTracker(len(ROBOTS), TOL_POS, tol_y, ae.HOLD_S)
     uf.reset_monitor()
     t0, w0, ev0 = n.now(), time.time(), len(n.events)
     log0 = launch_log_tail(0)[1]
-    req = uf.request(name, {}, execute=True)
+    req = uf.request(name, params, execute=True)
     res['request'] = req
     res['t0_sim_s'] = round(t0, 2)
     if not req['accepted']:
