@@ -12,14 +12,15 @@ import time
 from PIL import Image
 
 
-def raise_window(wid):
-    """Raise a window to the top (windows overlap on a small screen; xwd copies the screen area)."""
+def set_mapped(wid, mapped):
+    """Map / unmap a top-level window. Windows overlap on a small screen and xwd copies the screen area, so the
+    other window is hidden while one is captured (raising was ignored by the window manager)."""
     x11 = ctypes.CDLL('libX11.so.6')
     x11.XOpenDisplay.restype = ctypes.c_void_p
     d = ctypes.c_void_p(x11.XOpenDisplay(None))
-    x11.XRaiseWindow(d, ctypes.c_ulong(int(wid, 16)))
+    (x11.XMapWindow if mapped else x11.XUnmapWindow)(d, ctypes.c_ulong(int(wid, 16)))
     x11.XFlush(d)
-    time.sleep(1.0)
+    time.sleep(1.5)
 
 
 def capture(wid, path):
@@ -31,6 +32,7 @@ def capture(wid, path):
 
 
 tree = subprocess.run(['xwininfo', '-root', '-tree'], capture_output=True, text=True).stdout
+found = {}
 for want in sys.argv[2:]:
     best = None
     for m in re.finditer(r'(0x[0-9a-f]+) "([^"]*)".*?(\d+)x(\d+)\+', tree):
@@ -39,11 +41,18 @@ for want in sys.argv[2:]:
             best = (wid, w, h, title)
     if best is None:
         print(f'{want}: window not found')
-        continue
+    else:
+        found[want] = best
+for want, best in found.items():
     path = f'{sys.argv[1]}/{want.lower()}.png'
+    others = [b[0] for k, b in found.items() if k != want]
     try:
-        raise_window(best[0])
+        for o in others:
+            set_mapped(o, False)
         capture(best[0], path)
         print(f'{want}: "{best[3]}" {best[1]}x{best[2]} -> {path}')
     except Exception as ex:  # noqa: BLE001
         print(f'{want}: capture failed: {ex!r}')
+    finally:
+        for o in others:
+            set_mapped(o, True)

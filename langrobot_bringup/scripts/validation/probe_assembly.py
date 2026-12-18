@@ -118,7 +118,7 @@ def frame_gazebo(x, y, z=5.0):
            'orientation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}}')
     r = sh(['ign', 'service', '-s', '/gui/move_to/pose', '--reqtype', 'ignition.msgs.GUICamera',
             '--reptype', 'ignition.msgs.Boolean', '--timeout', '4000', '--req', req], 10)
-    time.sleep(3.0)
+    time.sleep(8.0)                 # the GUI animates the move slowly at a low real-time factor
     return r
 
 
