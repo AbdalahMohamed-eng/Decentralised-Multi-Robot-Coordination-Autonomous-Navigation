@@ -26,7 +26,7 @@ feasible, hence the pilot on seed 2. File: `validation_logs/20261218/formation_a
 assemble (t0 = request) -> 10 s hold -> assembly metrics frozen -> ONE goal D-03. Static formation: `NAV_REFUSED_STATIC` with the
 phase text / log lines. Separate step (not assembly time): request column; if executed, drive D-03.
 
-## 4. Pilot result (seed 2, GAZEBO-EXECUTED vs PLANNED recomputed; commit f7c2439 / 6a4392b, see manifests)
+## 4. Pilot A result - SUPERSEDED (old stand-still check; see pilot B) (seed 2, GAZEBO-EXECUTED vs PLANNED recomputed; commit f7c2439 / 6a4392b, see manifests)
 | Formation | planned s | executed s | min footprint gap m | nav D-03 direct | return-to-column + D-03 |
 |---|---|---|---|---|---|
 | column | 81.1 | 91.0 | 0.356 | SUCCEEDED, err 0.18 m, 13.1 s | n/a (already drivable) |

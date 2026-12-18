@@ -109,7 +109,9 @@ control law only.
   the robots stop.
 * Real hardware: not tested.
 
-## 8. Formation assembly from scattered start: PILOT (2026-12-18, seed 2, GAZEBO-EXECUTED)
+## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
+
+**Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
 
 Command per row (fresh session, Gazebo GUI + RViz2 open on the developer's screen, worktree `assembly_dev`, overlay import verified in each `manifest.json`):
 `GUI=1 OVERLAY=~/ackermann_ws/assembly_dev/ws/install/setup.bash langrobot_bringup/scripts/validation/assembly_run.py --run-dir <run> --planned planned_recomputed.json --seed 2 --gui --master-seed pilot-1`
@@ -126,3 +128,6 @@ Run folder: `~/ackermann_ws/validation_logs/20261218/formation_assembly/pilot_se
 | cross first try | FAILED start-up (sim stalled, re-run once) | `sessions/cross_a1*` |
 
 Not verified: RViz slot markers are visible live and in cross_a2 onward screenshots only as small overlays (window cropped); I looked at one screenshot (cross_a2 assembled). Full run NOT RUN.
+
+## 9. Formation assembly from scattered start: PILOT B (seed 2, code = `70b3066`+, stand-still fix applied)
+NOT RUN yet when this was written; the run folder and rows are added after the run. A row is marked verified only after the owner has looked at its screenshots.
