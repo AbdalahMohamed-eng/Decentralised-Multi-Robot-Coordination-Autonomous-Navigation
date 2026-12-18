@@ -1,11 +1,11 @@
-from setuptools import setup
+from setuptools import find_packages, setup
 
 package_name = 'langrobot_formation'
 
 setup(
     name=package_name,
     version='0.1.0',
-    packages=[package_name],
+    packages=find_packages(include=[package_name, package_name + '.*']),
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
@@ -26,6 +26,8 @@ setup(
             'metrics_logger = langrobot_formation.metrics_logger:main',
             'goal_sender = langrobot_formation.goal_sender:main',
             'sim_positioning = langrobot_formation.sim_positioning:main',
+            'assemble = langrobot_formation.cli.assemble:main',
+            'assembly_plan_spread = langrobot_formation.experiment.assembly_plan_spread:main',
             'swarm_mission = langrobot_formation.swarm_mission:main',
             'fleet_monitor = langrobot_formation.fleet_monitor:main',
             'fleet_cli = langrobot_formation.fleet_cli:main',
