@@ -1,4 +1,4 @@
-# Metric specification — `metrics-spec/1.1` (1.0 was frozen and approved; 1.1 is an UNAPPROVED amendment)
+# Metric specification — `metrics-spec/1.1` (1.0 and 1.1 frozen and owner-approved)
 
 Status.
 - **`metrics-spec/1.0`** was **frozen on 2026-12-18 before any run** and its §9 choices were approved by the owner that day
@@ -143,8 +143,8 @@ record each ended up in. Without them §4–§5 are not computed. `depth_est_m` 
 | AP interpolation | all-point | standard, parameter-free |
 | Sustained | ≥ 95 % of target and zero drops | "state a rate and say if it can't be held" |
 | Percentiles | p50/p90/p95 | |
-| **A1 (1.1, unapproved)** M2 gate | `max(0.5 m, half BEV diagonal of the GT box)` instead of a flat 2.0 m | §11 |
-| **A1 (1.1, unapproved)** M3 | reference surface point, gate 0.5 m; ray rule kept as fallback | §11 |
+| **A1 (1.1, approved)** M2 gate | `max(0.5 m, half BEV diagonal of the GT box)` instead of a flat 2.0 m | §11 |
+| **A1 (1.1, approved)** M3 | reference surface point, gate 0.5 m; ray rule kept as fallback | §11 |
 
 ## 10. Known limitations of the metrics themselves
 
@@ -162,7 +162,7 @@ record each ended up in. Without them §4–§5 are not computed. `depth_est_m` 
 
 ## 11. Amendment log
 
-### A1 — 2026-12-18 — `metrics-spec/1.0` → `1.1` — author-made, NOT owner-approved
+### A1 — 2026-12-18 — `metrics-spec/1.0` → `1.1` — author-made, owner-approved 2026-12-18 ("Approved a1")
 
 Found by running the evaluator against a generator that knows the true identity of every detection (`tests/test_evaluator_closed_form.py`):
 

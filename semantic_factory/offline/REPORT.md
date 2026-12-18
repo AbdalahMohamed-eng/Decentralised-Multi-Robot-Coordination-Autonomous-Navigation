@@ -24,13 +24,13 @@ generation downstream code (association, back-projection, map assembly) never do
 leaks are caught). The *evaluator's scoring step* necessarily reads the inventory; that is the one allowed reader besides the
 generator. If the metrics must be ground-truth-free in a stronger sense, no metric in METRICS.md could be computed.
 
-### Amendment A1 to the frozen spec — NOT owner-approved
+### Amendment A1 to the frozen spec — owner-approved ("Approved a1", after this report's sweeps)
 
-Proving the evaluator against generator truth exposed two defects in `metrics-spec/1.0`, so the spec is now **1.1 (unapproved)**
+Proving the evaluator against generator truth exposed two defects in `metrics-spec/1.0`, so the spec is now **1.1 (now approved)**
 (METRICS.md §11, FROZEN.json history keeps the approved 1.0 hashes):
 - the detection→object step (M3, ray rule) credited ~1.9 % of *true* detections to a same-class object 11–16 m further along the ray → 35 spurious splits / 36 wrong merges where truth had 0 / 0. Fixed with a reference-surface-point rule (M3 accuracy 98.5 % → 99.96 % at 0.08 m / 0.5° noise);
 - coverage was inflated by duplicate records inside a flat 2.0 m gate; M2 gate is now object-relative.
-Per the governance rule **no study run may use 1.1 until you approve it**. If you reject A1, the 1.0 defects stand and the numbers below do not apply.
+**Approved by the owner after the sweeps** (no study run had used 1.1). Approval changed only the status wording in METRICS.md; `semantic_eval/spec.py` and every formula are unchanged, so the sweeps ran on the approved formulas.
 
 ## 2. Noise sweep: does each metric move the right way? (7 robots, 3 seeds)
 
@@ -263,7 +263,7 @@ Units: position σ in m (isotropic 3D), bearing σ in degrees (applied to azimut
 - One fixed world, 3–5 seeds, 7 fixture tours. No variance estimates beyond the seed means.
 - Presets and onset criteria are arbitrary but were fixed before the runs; expectation revisions were not (above).
 - Association parameters were not tuned. A different rule would give different thresholds.
-- The 1.1 amendment is unapproved.
+- The 1.1 amendment was approved after the sweeps were run; approval changed only status wording; formulas and `spec.py` are unchanged (hashes in FROZEN.json).
 
 ## 5. ROS 2 package — what it still needs
 
@@ -279,4 +279,4 @@ Verified only by static tests (`tests/test_ros_package.py`), never built.
 Everything here shows the pipeline is *internally consistent*; nothing shows the real detector is below these thresholds. The monocular
 axis is the one most likely to fail: association splits objects once per-robot scale disagreement is a few per cent, and monocular
 depth is typically far worse than that. That requires the LiDAR study's interface (INTERFACE.md items 1–5) and a real or simulated camera.
-**Second, decide on amendment A1** (nothing in the study may run on 1.1 until you do).
+(Amendment A1 is approved; metrics-spec/1.1 is the frozen spec.)

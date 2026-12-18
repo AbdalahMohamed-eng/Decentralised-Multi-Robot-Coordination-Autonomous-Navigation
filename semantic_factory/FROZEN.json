@@ -16,17 +16,17 @@
    "spec_version": "metrics-spec/1.1",
    "amended_on": "2026-12-18",
    "amendment": "A1 (METRICS.md section 11)",
-   "owner_approval": "NOT APPROVED. Made by the harness author while proving the evaluator against synthetic truth; the owner must accept it or revert to 1.0 before any study run.",
+   "owner_approval": "approved by the project owner in the session conversation (\"Approved a1\", 2026-12-18), after the amendment was made and before any study run",
    "runs_of_the_study_so_far": 0,
    "sha256": {
-    "METRICS.md": "eb4480a6e2d246aee402dc86c39feae21ebc7ff4f5314c72e4b60aa1f6a00308",
+    "METRICS.md": "2ab1bd6e12dc93b161e1c9b55ab6d761d5809e583a70c1a8a24092fc40438cac",
     "semantic_eval/spec.py": "2c6748c610dd45949f7b37440f72582b6971aa4ad6300e84e921a56926d9ee32"
    }
   }
  ],
  "spec_version": "metrics-spec/1.1",
  "sha256": {
-  "METRICS.md": "eb4480a6e2d246aee402dc86c39feae21ebc7ff4f5314c72e4b60aa1f6a00308",
+  "METRICS.md": "2ab1bd6e12dc93b161e1c9b55ab6d761d5809e583a70c1a8a24092fc40438cac",
   "semantic_eval/spec.py": "2c6748c610dd45949f7b37440f72582b6971aa4ad6300e84e921a56926d9ee32"
  }
 }
