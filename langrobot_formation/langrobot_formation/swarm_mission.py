@@ -66,7 +66,8 @@ from langrobot_formation.leader_state_publisher import yaw_from_quat
 from langrobot_formation.mission_logic import COMPLETED, GOAL, RECOVER, ExplorationSupervisor
 from langrobot_formation.reverse_recovery import DONE, RUNNING, RecoveryParams, ReverseController, plan_reverse
 from langrobot_formation.trajectory import Trajectory
-from langrobot_formation.planning.robust_input import PoseWindow, average_pose
+from langrobot_formation.planning.candidates import plan_candidates
+from langrobot_formation.planning.robust_input import PoseWindow, average_pose, split_sets
 from langrobot_formation.prior_map import column_slots, load_prior_map, reachable_mask
 from langrobot_formation.multi_robot_assembly import (MultiParams, ScheduledTracker, _discs, _min_disc_distance,
                                                      clock_rate, plan_assembly, schedule_record)
@@ -206,7 +207,9 @@ class SwarmMission(Node):
         self.ft_gen = 0
         self.pose_hist = {}            # robot -> [(t, x, y)] pose estimates of the last 3 s (noisy: coarse check only)
         plan_cfg = a.get('planning', {}) or {}      # robust planner input: see planning/robust_input.py
-        self.pose_window = PoseWindow(int(plan_cfg.get('pose_samples', 10)), float(plan_cfg.get('pose_window_s', 1.0)))
+        self.plan_candidates = max(1, int(plan_cfg.get('candidates', 1)))
+        self.pose_window = PoseWindow(int(plan_cfg.get('pose_samples', 10)) * self.plan_candidates,
+                                      float(plan_cfg.get('pose_window_s', 1.0)) * self.plan_candidates)
         self.fv_samples = []           # [(t, [(x, y) per robot])] window of the stand-still check (_column_still)
         self.last_cmd_t = {}           # robot -> time of the last NON-zero FINAL command (supervisor output)
         if self.safety_enabled:        # read-only: the supervisors' output to the Ackermann controllers
@@ -214,7 +217,7 @@ class SwarmMission(Node):
                 self.create_subscription(TwistStamped, f'/{r}/cmd_vel_stamped',
                                          lambda m, r=r: self._on_final_cmd(r, m), 10)
         self.ft_fp = ffeas.FeasibilityParams(slot_clearance=float(a['plan_clearance']))
-        self.ft_mp = ffeas.transition_multi_params(self.mp)        # 0.40 m reserved gap for formation plans
+        self.ft_mp = ffeas.transition_multi_params(self.mp)        # 0.35 m reserved gap (disc distance 0.58 m)
         # static formations: heading is formation quality, not collision safety; a robot whose heading cannot be
         # corrected in place is accepted up to this error IF the actual footprints keep the required gaps
         self.static_yaw_tol = float(a.get('static_yaw_tolerance', 0.6))
@@ -1631,15 +1634,17 @@ class SwarmMission(Node):
         return ''
 
     def _planner_starts(self):
-        """({robot id: start pose}, record). While every robot stands still the pose is the average of the last
-        second of readings; a moving robot (preview only) is taken at its newest pose."""
+        """([{robot id: start pose}], record): one start set per plan candidate. While every robot stands still each
+        pose is the average of its own second of readings; otherwise (preview only) one set with the newest poses."""
         now, moving = self.now(), bool(self._not_still())
-        starts, count = {}, {}
+        sets = {}
         for r in self.robots:
-            got = [] if moving else self.pose_window.samples(r, now)
-            starts[self.rid(r)] = average_pose(got) if got else self.world_pose(r)
-            count[self.rid(r)] = len(got) or 1
-        return starts, {'poses_world': {i: [round(v, 4) for v in p] for i, p in starts.items()}, 'readings': count}
+            got = [] if moving else self.pose_window.samples(r, now, self.last_cmd_t.get(r, -1e9) + 0.5)
+            sets[self.rid(r)] = split_sets(got, self.plan_candidates) if got else [[self.world_pose(r)]]
+        k = min(len(s) for s in sets.values())
+        starts = [{i: average_pose(s[j]) for i, s in sets.items()} for j in range(k)]
+        return starts, {'poses_world': [{i: [round(v, 4) for v in p] for i, p in st.items()} for st in starts],
+                        'readings': [{i: len(s[j]) for i, s in sets.items()} for j in range(k)]}
 
     def _on_configure(self, req, res):
         """/langrobot/mission/configure_formation: plan (PREVIEW, nothing moves) or plan + execute (EXECUTE).
@@ -1676,8 +1681,8 @@ class SwarmMission(Node):
 
         def work():
             try:
-                rep_, tried = ffeas.find_assembly(shape, leader_pose, self.prior, self.planner, starts, leader_id,
-                                                  self.ft_mp, self.ft_fp, steps)
+                rep_, tried = plan_candidates(shape, leader_pose, self.prior, self.planner, starts, leader_id,
+                                              self.ft_mp, self.ft_fp, steps)
                 alts = [] if rep_.level == fcat.ASSEMBLABLE else ffeas.suggest_alternatives(
                     shape.type, shape.params if shape.type != 'custom' else {}, rep_.anchor or leader_pose,
                     self.planner, self.prior, self.ft_fp)

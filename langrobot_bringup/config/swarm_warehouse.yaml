@@ -42,6 +42,7 @@ assembly:
   planning:                             # planner input: average of pose readings while the robots stand still
     pose_samples: 10                    # readings per robot
     pose_window_s: 1.0                  # [s] time they are spread over
+    candidates: 2                       # plans made from independent averages; the shortest is used
   # SIMULTANEOUS assembly (assembly_mode:=simultaneous, default): all robots planned together,
   # space-time reservation, common schedule clock (langrobot_formation/multi_robot_assembly.py).
   simultaneous:

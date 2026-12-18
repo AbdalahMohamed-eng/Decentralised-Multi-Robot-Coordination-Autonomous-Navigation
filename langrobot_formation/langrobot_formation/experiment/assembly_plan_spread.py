@@ -77,15 +77,22 @@ def _setup(world, bringup):
 
 
 def _job(args):
-    formation, layout, draw, base_seed, samples = args
+    formation, layout, draw, cand, base_seed, samples = args
     lay = _STATE['layouts'][layout]
     if draw >= 0:
-        lay = dict(lay, poses=noisy_poses(lay['poses'], base_seed, layout, draw, samples))
+        lay = dict(lay, poses=noisy_poses(lay['poses'], base_seed, layout, draw if not cand else f'{draw}/{cand}',
+                                           samples))
     t0 = time.process_time()
     old = formation == OLD_CIRCLE
     params = {} if old else AssemblyRequest(formation).catalogue_params()
     res = dict(_STATE['planner'].plan('circle' if old else formation, lay, params), formation=formation)
-    return dict(res, layout=layout, draw=draw, cpu_s=round(time.process_time() - t0, 2))
+    return dict(res, layout=layout, draw=draw, candidate=cand, cpu_s=round(time.process_time() - t0, 2))
+
+
+def best_of(plans):
+    """The plan the mission would keep: the shortest feasible one, else the first."""
+    ok = [p for p in plans if p['assemblable']]
+    return min(ok, key=lambda p: p['planned_makespan_s']) if ok else plans[0]
 
 
 def main(argv=None):
@@ -95,6 +102,8 @@ def main(argv=None):
     ap.add_argument('--out-dir', required=True)
     ap.add_argument('--draws', type=int, default=20)
     ap.add_argument('--samples', type=int, default=1, help='pose readings averaged before planning')
+    ap.add_argument('--candidates', type=int, default=1,
+                    help='independent plans per draw; the shortest is kept (rows), the first alone is in rows_first')
     ap.add_argument('--base-seed', type=int, default=20261219)
     ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 3) - 2))
     ap.add_argument('--formations', nargs='+', default=[*FORMATIONS, OLD_CIRCLE])
@@ -111,20 +120,26 @@ def main(argv=None):
                                         cwd=os.path.dirname(os.path.realpath(mra.__file__))).stdout.strip()
     with open(mra.__file__, 'rb') as fh:
         planner_sha = hashlib.sha256(fh.read()).hexdigest()
-    jobs = [(f, s, d, a.base_seed, a.samples) for d in range(-1, a.draws) for s in a.layouts for f in a.formations]
+    jobs = [(f, s, d, c, a.base_seed, a.samples) for d in range(-1, a.draws) for s in a.layouts for f in a.formations
+            for c in range(a.candidates if d >= 0 else 1)]
     results, t0 = [], time.time()
     with Pool(a.workers, _setup, (world, share('langrobot_bringup'))) as pool, open(stem + '.partial.jsonl', 'x') as fh:
         for r in pool.imap_unordered(_job, jobs):
             results.append(r)
             fh.write(json.dumps(r) + '\n')
             fh.flush()
-    by = {(r['formation'], r['layout'], r['draw']): r for r in results}
-    rows = [summarise_pair(f, s, by[f, s, -1], [by[f, s, d] for d in range(a.draws)])
-            for s in a.layouts for f in a.formations]
-    doc = {'label': LABEL, 'tag': a.tag, 'base_seed': a.base_seed, 'draws': a.draws, 'samples': a.samples,
+    by = {(r['formation'], r['layout'], r['draw'], r['candidate']): r for r in results}
+
+    def table(k):
+        return [summarise_pair(f, s, by[f, s, -1, 0], [best_of([by[f, s, d, c] for c in range(k)])
+                                                       for d in range(a.draws)])
+                for s in a.layouts for f in a.formations]
+    rows = table(a.candidates)
+    doc = {'label': LABEL, 'tag': a.tag, 'base_seed': a.base_seed, 'draws': a.draws, 'samples': a.samples, 'candidates': a.candidates,
            'sigma_xy_m': SIGMA_XY, 'sigma_yaw_rad': SIGMA_YAW, 'planner_commit': commit,
            'multi_robot_assembly_sha256': planner_sha, 'wall_s': round(time.time() - t0, 1), 'rows': rows,
-           'plans': sorted(results, key=lambda r: (r['layout'], r['formation'], r['draw']))}
+           'rows_first': table(1),
+           'plans': sorted(results, key=lambda r: (r['layout'], r['formation'], r['draw'], r['candidate']))}
     with open(stem + '.json', 'x') as fh:
         json.dump(doc, fh, indent=1)
     with open(stem + '.csv', 'x', newline='') as fh:

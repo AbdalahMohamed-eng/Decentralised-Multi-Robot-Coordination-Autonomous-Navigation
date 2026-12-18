@@ -27,6 +27,12 @@ class PoseWindow:
         h.append((t, tuple(pose)))
         del h[:-self.size]
 
-    def samples(self, robot, now):
-        """Readings of the last window (a small slack covers timer jitter)."""
-        return [p for t, p in self._data.get(robot, []) if now - t <= 1.5 * self.window]
+    def samples(self, robot, now, since=-math.inf):
+        """Readings of the last window taken after ``since`` (a small slack covers timer jitter)."""
+        return [p for t, p in self._data.get(robot, []) if now - t <= 1.5 * self.window and t >= since]
+
+
+def split_sets(samples, k):
+    """``k`` consecutive groups (independent averages: the positioning filter forgets within ~0.5 s)."""
+    n = len(samples) // k
+    return [samples] if n < 1 or k < 2 else [samples[i * n:(i + 1) * n] for i in range(k)]
