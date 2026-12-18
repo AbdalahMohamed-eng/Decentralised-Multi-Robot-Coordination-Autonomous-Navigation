@@ -132,6 +132,7 @@ def main():
     ap.add_argument('--seeds', type=int, nargs='+', required=True)
     ap.add_argument('--master-seed', default='formation-assembly')
     ap.add_argument('--gui', action='store_true')
+    ap.add_argument('--fixed-order', action='store_true', help='run --formations in the given order (no shuffle)')
     ap.add_argument('--formations', nargs='+', default=FORMATIONS)
     a = ap.parse_args()
     if not os.environ.get('OVERLAY'):
@@ -153,7 +154,7 @@ def main():
         if os.path.exists(op):
             order = json.load(open(op))['order']
         else:
-            order = ae.trial_order(seed, a.formations, a.master_seed)
+            order = list(a.formations) if a.fixed_order else ae.trial_order(seed, a.formations, a.master_seed)
             ae.write_new(op, {'seed': seed, 'master_seed': a.master_seed, 'order': order})
         for f in order:
             pl = plans[(seed, f)]
