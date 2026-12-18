@@ -193,7 +193,7 @@ positives; `cov_any` stays flat under confusion while `cov_same` falls; `scale_m
 | n_det | D | 2.79e+03, 2.79e+03, 2.79e+03, 1.4e+03, 1.4e+03, 922 | ok |
 
 **Findings the sweep produced about the frozen metrics (not changed here; spec is frozen):**
-- **mIoU is far more false-positive-sensitive than mAP.** 7 robots, `moderate` preset: mAP@0.25 0.859, mIoU **0.102** (clean 0.898 / 0.896). The raster has no confidence threshold, so every low-confidence false-positive box counts. A confidence cut for the raster needs a new spec version.
+- **mIoU is far more false-positive-sensitive than mAP.** 7 robots, `moderate` preset: mAP@0.25 0.859, mIoU **0.102** (clean 0.898 / 0.896). The raster has no confidence threshold, so every low-confidence false-positive box counts. A confidence cut for the raster needs a new spec version: see `METRICS_A2_PROPOSAL.md` (proposal only, spec 1.1 unchanged; a cut helps — 0.102 → 0.193 at τ = 0.5 — but how much depends on the false-positive confidence distribution, which is invented here, so no τ is proposed).
 - Coverage can be credited by chance records (false positives landing in an unseen object's gate); `cov_same` rose by ~2 objects under confusion.
 - `e_loc` is conditional on matched records; always read it with `unmatched`.
 
@@ -270,7 +270,7 @@ Units: position σ in m (isotropic 3D), bearing σ in degrees (applied to azimut
 See `ros2/README.md` (node → module → missing INTERFACE.md items). In short: `association_node` needs nothing from INTERFACE.md;
 `map_recorder_node` needs the stop condition (2) and robot ids (1); `detector_node` needs the camera intrinsics/mount/TF and the simulated depth
 sensor (5), rates (3), robot ids (1), a detector plugin and a depth plugin (no model chosen). Footprint (4) is needed by nothing here.
-Known gap: the detector's dropped-frame log needs a multithreaded executor.
+Association is now incremental (`IncrementalAssociator`), proven identical to the batch result on 4 pipeline runs and by test, so the sensitivity study was **not** re-run and its thresholds stand. The reorder window the node uses is uncalibrated. Known gap: the detector's dropped-frame log needs a multithreaded executor.
 Verified only by static tests (`tests/test_ros_package.py`), never built.
 
 ## 6. The single most important thing left

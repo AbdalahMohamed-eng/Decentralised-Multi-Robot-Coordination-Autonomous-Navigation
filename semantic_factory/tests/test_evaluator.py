@@ -282,3 +282,15 @@ class NotComputed(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ProposedMiouConf(unittest.TestCase):
+    def test_tau_zero_equals_frozen_miou_and_cut_removes_low_confidence_records(self):
+        from semantic_eval.metrics import semantic_miou
+        from semantic_eval.proposed.miou_conf import semantic_miou_conf
+        gt = [{"id": "a", "class": "pallet", "position": [5.0, 5.0, 0.5], "yaw_rad": 0.0, "dimensions": [1.2, 0.8, 1.0]}]
+        good = {"record_id": "r1", "class": "pallet", "position": [5.0, 5.0, 0.5], "yaw_rad": 0.0, "dimensions": [1.2, 0.8, 1.0], "confidence": 0.95}
+        junk = {"record_id": "r2", "class": "pallet", "position": [9.0, 9.0, 0.5], "yaw_rad": 0.0, "dimensions": [1.2, 0.8, 1.0], "confidence": 0.3}
+        self.assertEqual(semantic_miou_conf(gt, [good, junk], 0.0)["mIoU"], semantic_miou(gt, [good, junk])["mIoU"])
+        self.assertLess(semantic_miou(gt, [good, junk])["mIoU"], 0.6)
+        self.assertAlmostEqual(semantic_miou_conf(gt, [good, junk], 0.5)["mIoU"], 1.0)
