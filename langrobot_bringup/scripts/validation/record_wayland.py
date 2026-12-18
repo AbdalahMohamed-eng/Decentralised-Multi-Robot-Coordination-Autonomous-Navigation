@@ -4,7 +4,7 @@
 Evidence tooling only (B1 baseline, 2026-12-18). The first call shows a GNOME 'share screen' dialog that
 only the user can accept; the restore token is then kept in ~/.cache so later clips do not ask again.
 
-    record_wayland.py <out.mp4> [--seconds N]      # stops on SIGINT/SIGTERM or after N seconds
+    record_wayland.py <name.mp4> [--seconds N]     # writes <name>_000.mp4, _001.mp4 ...; stops on SIGINT/SIGTERM or after N seconds
     record_wayland.py --shot <out.png>             # one frame
 
 Output: H.264, 1280x720, 15 fps (x264enc via GStreamer; no ffmpeg on this machine).
@@ -93,9 +93,12 @@ def main() -> int:
         pipe = (f'{src} num-buffers=40 ! videoconvert ! videoscale ! video/x-raw,width=1366,height=768 '
                 f'! pngenc ! multifilesink location={tmp}/f%04d.png max-files=3')
     else:
+        # 120 s segments <name>_000.mp4, ... keep every file well under the 25 MB git limit at 1.2 Mbit/s
+        base = str(Path(a.out).with_suffix(''))
         pipe = (f'{src} ! videorate ! video/x-raw,framerate=15/1 ! videoconvert ! videoscale '
                 f'! video/x-raw,width=1280,height=720 ! x264enc tune=zerolatency speed-preset=veryfast '
-                f'bitrate=1800 key-int-max=30 ! h264parse ! mp4mux faststart=true ! filesink location={a.out}')
+                f'bitrate=1200 key-int-max=30 ! video/x-h264,stream-format=avc,alignment=au '
+                f'! splitmuxsink location={base}_%03d.mp4 max-size-time=120000000000 muxer-factory=mp4mux')
     proc = subprocess.Popen(['gst-launch-1.0', '-e', *([] if os.environ.get('REC_DEBUG') else ['-q']), *pipe.split()], pass_fds=(fd,))
 
     def stop(*_):
