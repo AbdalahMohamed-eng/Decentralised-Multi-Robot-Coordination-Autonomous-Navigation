@@ -18,6 +18,7 @@ for spec in "$@"; do
   [[ $spec == *+seq ]] && mode=sequential
   name=${PFX}_$s${arg:+_$arg}
   tmo=900
+  g=false; [ "${GUI:-}" = 1 ] && g=true      # GUI=1: Gazebo GUI + RViz (uf_* scenarios)
   case $s in
     reverse|reverse_faults|estop_bench|obstacles|local_failures) launch=$BENCH ;;
     assembly) launch="langrobot_bringup swarm_sim.launch.py environment:=$env seed:=$seed explore:=false gui:=false rviz:=false assembly_mode:=$mode"
@@ -30,7 +31,7 @@ for spec in "$@"; do
               name=${name}_${env}_s${seed}; tmo=$(( ${EXPLORE_WALL:-4200} + 2400 )) ;;
     demo_gui) launch="langrobot_bringup swarm_sim.launch.py environment:=$env seed:=$seed explore:=true gui:=true rviz:=true"
               name=${name}_${env}_s${seed}; tmo=3600 ;;
-    uf_*)     launch="langrobot_bringup swarm_sim.launch.py environment:=$env seed:=$seed explore:=false gui:=false rviz:=false assembly_mode:=$mode"
+    uf_*)     launch="langrobot_bringup swarm_sim.launch.py environment:=$env seed:=$seed explore:=false gui:=$g rviz:=$g assembly_mode:=$mode"
               arg="${env}${arg:+:$arg}"; name=${PFX}_${s}${arg:+_${arg//:/_}}_s${seed}; tmo=3600
               [[ $s == uf_session ]] && tmo=7200 ;;          # Tier 2 sessions chain several trials
     *) launch=$FORM ;;

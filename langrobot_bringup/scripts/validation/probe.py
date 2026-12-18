@@ -604,7 +604,9 @@ def main():
         import probe_multiform                    # numeric formation commands
         import probe_demo                         # integrated demonstration
         import probe_universal                    # universal formations (docs/formations)
+        import probe_assembly                     # experiment: assemble from a scattered start, then navigate
         SCENARIOS.update(probe_universal.SCENARIOS)
+        SCENARIOS.update(probe_assembly.SCENARIOS)
         SCENARIOS.update(probe_faults.SCENARIOS)
         SCENARIOS.update(probe_safety.SCENARIOS)
         SCENARIOS.update(probe_formation.SCENARIOS)
