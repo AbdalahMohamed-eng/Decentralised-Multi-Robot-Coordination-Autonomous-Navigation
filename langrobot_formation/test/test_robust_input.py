@@ -41,3 +41,16 @@ def test_same_noise_seed_gives_same_noise():
     swapped = [b['r2'].gauss(0, 1) for _ in range(5)]          # other service order, same values per robot
     assert first[5:] == swapped and first[:5] == [b['r1'].gauss(0, 1) for _ in range(5)]
     assert first[:5] != [sp.noise_generators(['r1'], 8)['r1'].gauss(0, 1) for _ in range(5)]
+
+
+def test_spread_noise_is_reproducible_and_averaging_shrinks_it():
+    from langrobot_formation.experiment.assembly_plan_spread import noisy_poses, summarise_pair
+    p = {'a': (1.0, 2.0, 3.1), 'b': (0.0, 0.0, 0.0)}
+    assert noisy_poses(p, 1, 2, 3) == noisy_poses(p, 1, 2, 3) != noisy_poses(p, 1, 2, 4)
+    err = [sum(abs(noisy_poses(p, 1, 2, d, n)['a'][0] - 1.0) for d in range(200)) for n in (1, 10)]
+    assert err[1] < 0.5 * err[0]
+    ok = {'planned_makespan_s': 10.0, 'assemblable': True, 'reason': ''}
+    bad = {'planned_makespan_s': None, 'assemblable': False, 'reason': 'blocked'}
+    r = summarise_pair('v', 1, bad, [ok, dict(ok, planned_makespan_s=14.0), bad])
+    assert (r['status'], r['n_infeasible_draws'], r['median_s'], r['spread_s'], r['exact_s']) == (
+        'ASSEMBLABLE', 1, 12.0, 4.0, None)

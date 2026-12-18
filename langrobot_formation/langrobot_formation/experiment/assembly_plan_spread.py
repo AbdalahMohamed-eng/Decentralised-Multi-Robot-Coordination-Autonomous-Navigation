@@ -19,23 +19,26 @@ import sys
 import time
 from multiprocessing import Pool
 
+from langrobot_formation.assembly_params import AssemblyRequest
+from langrobot_formation.planning.robust_input import average_pose
+
 LABEL = 'PLANNED (offline, noisy poses, not executed)'
 FORMATIONS = ('column', 'two_teams', 'diamond', 'cross', 'double_column', 'v', 'wedge', 'circle', 'row')
 LAYOUTS = (1, 2, 3, 4, 5)
+OLD_CIRCLE = 'circle_r1.2'            # catalogue default radius, used before the CLI defined spacing on a circle
 SIGMA_XY, SIGMA_YAW = 0.02, 0.01      # sim_positioning noise_xy [m] / noise_yaw [rad] defaults
 _STATE = {}
 
 
 def noisy_poses(poses, base_seed, layout, draw, samples=1, sigma_xy=SIGMA_XY, sigma_yaw=SIGMA_YAW):
-    """Mean of ``samples`` independent noisy readings per robot; reproducible from (base_seed, layout, draw)."""
+    """``samples`` independent noisy readings per robot, averaged exactly as the mission averages them;
+    reproducible from (base_seed, layout, draw)."""
     rng = random.Random(f'{base_seed}|{layout}|{draw}')
     out = {}
     for name in sorted(poses):
         x, y, yaw = poses[name]
-        e = [(rng.gauss(0, sigma_xy), rng.gauss(0, sigma_xy), rng.gauss(0, sigma_yaw)) for _ in range(samples)]
-        dx, dy, dyaw = (statistics.fmean(v) for v in zip(*e))
-        a = yaw + dyaw
-        out[name] = (x + dx, y + dy, math.atan2(math.sin(a), math.cos(a)))
+        out[name] = average_pose([(x + rng.gauss(0, sigma_xy), y + rng.gauss(0, sigma_xy),
+                                   yaw + rng.gauss(0, sigma_yaw)) for _ in range(samples)])
     return out
 
 
@@ -79,7 +82,9 @@ def _job(args):
     if draw >= 0:
         lay = dict(lay, poses=noisy_poses(lay['poses'], base_seed, layout, draw, samples))
     t0 = time.process_time()
-    res = _STATE['planner'].plan(formation, lay)
+    old = formation == OLD_CIRCLE
+    params = {} if old else AssemblyRequest(formation).catalogue_params()
+    res = dict(_STATE['planner'].plan('circle' if old else formation, lay, params), formation=formation)
     return dict(res, layout=layout, draw=draw, cpu_s=round(time.process_time() - t0, 2))
 
 
@@ -92,7 +97,7 @@ def main(argv=None):
     ap.add_argument('--samples', type=int, default=1, help='pose readings averaged before planning')
     ap.add_argument('--base-seed', type=int, default=20261219)
     ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 3) - 2))
-    ap.add_argument('--formations', nargs='+', default=list(FORMATIONS))
+    ap.add_argument('--formations', nargs='+', default=[*FORMATIONS, OLD_CIRCLE])
     ap.add_argument('--layouts', type=int, nargs='+', default=list(LAYOUTS))
     ap.add_argument('--commit', default='', help='commit of the planner code (default: git HEAD)')
     a = ap.parse_args(argv)
