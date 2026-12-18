@@ -4,7 +4,7 @@
  "status": "harness only: NO RUN OF THE STUDY, NO RESULTS. No ROS 2, Gazebo or GPU in the authoring container.",
  "metrics_spec_version": "metrics-spec/1.0",
  "frozen_sha256": {
-  "METRICS.md": "e4175ef23febc071ab609a0814ac412b244aa395f7c56e27c3875f414d349731",
+  "METRICS.md": "6f86eb9070c49c44635e7f69fe1a08bfdbc8c720905e07286c3612369355eb71",
   "semantic_eval/spec.py": "adb58762e2dbddd2b7179372de4a36b991d7efc4de41bb405a78035a9a35b599"
  },
  "world": {
@@ -36,7 +36,7 @@
   },
   {
    "what": "python3 -m pytest -q tests",
-   "result": "27 passed (synthetic input only: geometry, AP by hand, perfect map, failure modes, scale vs bearing, latency, not-computed paths, world->inventory chain)"
+   "result": "28 passed after the freeze (27 earlier + test_frozen); synthetic input only"
   },
   {
    "what": "CLI smoke: semantic_eval.evaluate on a synthetic 2-robot map written to the scratchpad (not committed)",
@@ -89,9 +89,10 @@
  "network_or_tool_retries": [],
  "files": {
   ".gitignore": "c30f9bc45238a2e6624722bb4ef666e23f8823fcc9f3bc4fc5277723185fa701",
+  "FROZEN.json": "8ac893ca24cbfe98713fd98ccef896ff3c2111e8e9a4d08283dd7d8f2ae2718c",
   "INTERFACE.md": "f02e790c55a731d8268e62918b29315885a6975c7d3844fa650dff837d6137d7",
-  "METRICS.md": "e4175ef23febc071ab609a0814ac412b244aa395f7c56e27c3875f414d349731",
-  "README.md": "34e2b57aa66360d9a088a25fe3a7fe6b18694105f238ad61fe6c372f6954207a",
+  "METRICS.md": "6f86eb9070c49c44635e7f69fe1a08bfdbc8c720905e07286c3612369355eb71",
+  "README.md": "31314c171282da9666f696259d24c22262cb2b499f67a8d1ecf8cce2ef6a3b33",
   "REPORT.md": "804e9b573309d88031b7f4f4851f49b981afa99b2e34f03557b24b782037c2d5",
   "WORLD.md": "a0e14c134cde0f214645aa40368e7b9e3098245751dec0434f9ced814923d2de",
   "semantic_eval/__init__.py": "ece7dbf5a63cf8f9a9bf74503f3b4a16817f316c0ac67b858feb347147e2a735",
@@ -103,10 +104,18 @@
   "tests/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
   "tests/synthetic.py": "7daedb923d4aa56ce437494cfe4ff4480840acf0c994a318800ef5b285e1d63f",
   "tests/test_evaluator.py": "d95f964b45f7ddef33a9832beea95d436d13cd58533ebfac58dc2183edc0b293",
+  "tests/test_frozen.py": "0da8913d0ab91738c9d3d4b6dbffb4b4dfb7b84068859f59c8a8f0cf68941839",
   "tests/test_world.py": "6128f9ed1e0672756f4cb505c847f7a180296ed6922df01a41d0ba48d65df9b9",
   "tools/derive_inventory.py": "c138e7ae6dc8c5217f2c6634b63398041fd9a4823db6d97b0e53a1fe5f544b01",
   "tools/gen_factory_world.py": "6ce94c221b625662b7549db1c18e5b2614843a05a273545e83550069ac07dfa7",
   "worlds/factory.sdf": "6ecfc5af2861122877e21b6a4eb989235455f8b3b59b86abad84998f35b7f3c2",
   "worlds/factory_inventory.json": "c891bed9b23d7810f7bc1e65560cf27f1e8b7c9b41a6d92af6334b10b9d31699"
+ },
+ "freeze": {
+  "spec_version": "metrics-spec/1.0",
+  "frozen_on": "2026-12-18",
+  "record": "FROZEN.json",
+  "guard": "tests/test_frozen.py",
+  "study_runs_before_freeze": 0
  }
 }

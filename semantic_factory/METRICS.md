@@ -1,10 +1,12 @@
 # Frozen metric specification — `metrics-spec/1.0`
 
-Status: **frozen as written here, before any run.** The metric *list* is exactly the brief's §6. The brief does not
-fix formulas or thresholds; the ones below are the harness author's choices (table in §9) and need the owner's
-sign-off before the first study run. After sign-off, any change creates `metrics-spec/1.1` and is logged as a
-deviation in `REPORT.md`. The code that implements this is `semantic_eval/` (parameters in `semantic_eval/spec.py`);
-`MANIFEST.json` records the SHA-256 of this file and of `spec.py`.
+Status: **FROZEN on 2026-12-18, before any run.** The metric *list* is exactly the brief's §6. The brief does not fix
+formulas or thresholds; the ones below were the harness author's choices (table in §9), and the owner approved them
+on 2026-12-18 (approval given in the session conversation; scope: the §9 choices as written). §10 is a list of known
+limitations, disclosed and not separately approved. **Any change from here on creates `metrics-spec/1.1`, is logged as a
+deviation in `REPORT.md`, and must not be made after a study run has seen data.** The code that implements this is
+`semantic_eval/` (parameters in `semantic_eval/spec.py`). `FROZEN.json` records the SHA-256 of this file and of `spec.py`,
+and `tests/test_frozen.py` fails if either changes.
 
 One evaluator run = one semantic map = one *(configuration, depth source)* cell. The study has 3 × 2 = 6 cells
 (1, 2, 7 robots × `sim_metric`, `monocular_relative`). Nothing is averaged across cells.
@@ -118,7 +120,7 @@ frame_log:  target_rate_hz, frames[]: robot, frame_id, t_capture_s, t_done_s|nul
 `detections` must be the raw per-frame world-frame detections *before* association; `member_detections` says which
 record each ended up in. Without them §4–§5 are not computed.
 
-## 9. Choices the brief did not specify (need sign-off)
+## 9. Choices the brief did not specify (approved 2026-12-18)
 
 | Choice | Value | Why |
 |---|---|---|

@@ -8,7 +8,7 @@ Start with `REPORT.md` (skeleton), then `INTERFACE.md` (what the LiDAR study mus
 | `worlds/factory.sdf` | realistic factory hall, 48 × 30 m, 127 objects (Gazebo Harmonic SDF 1.9; not loaded in Gazebo) |
 | `worlds/factory_inventory.json` | ground-truth object list derived from the SDF: class, pose, dimensions, zone |
 | `WORLD.md` | dimensions, zone layout, aisle check, deviations |
-| `METRICS.md` | frozen metric specification with formulas (`metrics-spec/1.0`) |
+| `METRICS.md` | metric specification with formulas, **frozen 2026-12-18** (`metrics-spec/1.0`); `FROZEN.json` holds its hashes, `tests/test_frozen.py` guards them |
 | `semantic_eval/` | the evaluator (reads the inventory; the only code allowed to) |
 | `tests/` | offline tests on synthetic maps and on the world → inventory chain |
 | `tools/` | `gen_factory_world.py` (seeded), `derive_inventory.py` |

@@ -1,0 +1,12 @@
+{
+ "schema": "frozen_spec/1",
+ "spec_version": "metrics-spec/1.0",
+ "frozen_on": "2026-12-18",
+ "approved_by": "project owner, in the session conversation, for the choices in METRICS.md section 9 as written",
+ "frozen_before_any_run": true,
+ "runs_of_the_study_so_far": 0,
+ "sha256": {
+  "METRICS.md": "6f86eb9070c49c44635e7f69fe1a08bfdbc8c720905e07286c3612369355eb71",
+  "semantic_eval/spec.py": "adb58762e2dbddd2b7179372de4a36b991d7efc4de41bb405a78035a9a35b599"
+ }
+}
