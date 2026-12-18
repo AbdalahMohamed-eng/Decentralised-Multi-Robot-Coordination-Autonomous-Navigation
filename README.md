@@ -17,3 +17,10 @@ ros2 launch langrobot_bringup formation_sim.launch.py
 Docs: `docs/CODEBASE_AUDIT.md`, `docs/LEADER_FOLLOWER_ARCHITECTURE.md`, `docs/FORMATION_CONTROL.md`,
 `docs/SIMULATION_GUIDE.md`, `docs/ROS_TOPICS.md`, `docs/TEST_RESULTS.md`.
 **Status: see `docs/TEST_RESULTS.md` — only the control law has been tested (offline).**
+
+## Rules and next experiment
+
+`CLAUDE.md` holds the working rules for Claude Code sessions (nothing counts as done without a
+Gazebo + RViz run). The next experiment, LiDAR mapping with 1 / 2 / 7 robots, is specified in
+`docs/EXPERIMENT_MAPPING_1_2_7.md`; its ROS-free core is `src/langrobot_exploration`
+(unit-tested only, **not run in Gazebo**).

@@ -1,0 +1,67 @@
+[
+ {
+  "robots": 1,
+  "coordinated": true,
+  "final_coverage": 0.9528,
+  "time_to_50pct_s": 40.0,
+  "time_to_80pct_s": 93.0,
+  "time_to_95pct_s": 162.0,
+  "total_distance_m": 63.4,
+  "per_robot_distance_m": [
+   63.4
+  ],
+  "finished_s": 162.0
+ },
+ {
+  "robots": 2,
+  "coordinated": true,
+  "final_coverage": 0.9601,
+  "time_to_50pct_s": 45.0,
+  "time_to_80pct_s": 104.0,
+  "time_to_95pct_s": 132.0,
+  "total_distance_m": 103.7,
+  "per_robot_distance_m": [
+   51.6,
+   52.1
+  ],
+  "finished_s": 132.0
+ },
+ {
+  "robots": 7,
+  "coordinated": true,
+  "final_coverage": 0.9516,
+  "time_to_50pct_s": 24.0,
+  "time_to_80pct_s": 55.0,
+  "time_to_95pct_s": 79.0,
+  "total_distance_m": 208.7,
+  "per_robot_distance_m": [
+   31.4,
+   30.6,
+   31.2,
+   31.6,
+   30.8,
+   28.0,
+   25.1
+  ],
+  "finished_s": 79.0
+ },
+ {
+  "robots": 7,
+  "coordinated": false,
+  "final_coverage": 0.9589,
+  "time_to_50pct_s": 23.0,
+  "time_to_80pct_s": 48.0,
+  "time_to_95pct_s": 76.0,
+  "total_distance_m": 208.3,
+  "per_robot_distance_m": [
+   30.3,
+   30.3,
+   29.8,
+   29.6,
+   29.7,
+   29.4,
+   29.1
+  ],
+  "finished_s": 76.0
+ }
+]
