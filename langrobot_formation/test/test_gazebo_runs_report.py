@@ -33,3 +33,26 @@ def test_assembled_run_is_compared_with_the_offline_range(tmp_path):
     assert r['end_state'] == 'ASSEMBLED' and r['online_plan_in_offline_range'] == 'outside'
     assert json.loads(r['poses_used']) == {'1': [0.01, 0, 0]} and r['session_wall_min'] == 10.0
     assert '| v | ASSEMBLED | 69.1 | 90.0 | 64.6-82.2 | outside |' in gr.markdown([r], None)
+
+
+def test_lock_refused_request_is_not_started(tmp_path):
+    d = str(tmp_path / 'cross')
+    _write(os.path.join(d, 'request.json'), {'formation': 'cross', 'layout': 2, 'plan': {'assemblable': True}})
+    assert gr.run_row(d, {})['end_state'] == 'NOT_STARTED'
+
+
+def test_seed_falls_back_to_the_launch_log(tmp_path):
+    d = str(tmp_path / 'tt')
+    os.makedirs(os.path.join(d, 'session'))
+    with open(os.path.join(d, 'session', 'launch.log'), 'w') as fh:
+        fh.write("[sim_positioning-9] [INFO] [1.0] [sim_positioning]: Simulated positioning for ['f1']: noise "
+                 "0.020 m / 0.010 rad, 10 Hz, filter alpha 0.2, noise seed 2\n")
+    assert gr.noise_seed(d, {'noise_seed': None}) == (2, 'launch.log')
+    assert gr.noise_seed(d, {'noise_seed': 7}) == (7, 'manifest')
+
+
+def test_seed_parsers():
+    from langrobot_formation import assembly_experiment as ae
+    assert ae.seed_from_param_output('Integer value is: 494236465') == 494236465
+    assert ae.seed_from_param_output('ERR timed out after 15 s') is None
+    assert ae.seed_from_launch_log(['nothing here']) is None

@@ -98,9 +98,10 @@ def code_hashes():
 
 
 def noise_seed():
-    """Seed the positioning node really uses (it chooses one itself when none was given)."""
-    m = re.search(r'(-?\d+)', sh('ros2 param get /sim_positioning seed', 15))
-    return int(m[1]) if m else None
+    """Seed the positioning node really uses (it chooses one itself when none was given): its parameter, else
+    the seed it logged at start-up (the parameter read can time out at a low real-time factor)."""
+    seed = ae.seed_from_param_output(sh('ros2 param get /sim_positioning seed', 40))
+    return seed if seed is not None else ae.seed_from_launch_log(launch_log_tail(0)[0])
 
 
 def package_paths():

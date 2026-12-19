@@ -13,11 +13,31 @@ import json
 import math
 import os
 import random
+import re
 import statistics
 
 from langrobot_formation.assembly_params import HOLD_S, STATIC_YAW_TOLERANCE_RAD
 
 PLANNED = 'PLANNED (recomputed, offline)'
+_SEED_PARAM = re.compile(r'Integer value is:\s*(-?\d+)')
+_SEED_LOG = re.compile(r'\[sim_positioning\].*noise seed (\d+)')
+
+
+def seed_from_param_output(text):
+    """Seed from ``ros2 param get /sim_positioning seed`` output, None when the call failed."""
+    m = _SEED_PARAM.search(text or '')
+    return int(m[1]) if m else None
+
+
+def seed_from_launch_log(lines):
+    """Seed from sim_positioning's start-up line ('... noise seed N') in the launch log, None if absent."""
+    for ln in lines:
+        m = _SEED_LOG.search(ln)
+        if m:
+            return int(m[1])
+    return None
+
+
 EXECUTED = 'GAZEBO-EXECUTED'
 
 # Experiment constants (decided 2026-12-18; tolerances are the code's, see

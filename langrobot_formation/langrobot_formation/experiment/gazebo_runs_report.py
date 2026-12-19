@@ -11,11 +11,12 @@ import json
 import os
 from typing import Optional
 
+from langrobot_formation.assembly_experiment import seed_from_launch_log
 from langrobot_formation.assembly_params import end_state
 
 LABEL = 'GAZEBO-EXECUTED (not verified: the owner checks the screenshots)'
-COLUMNS = ('formation', 'layout', 'robots', 'spacing_m', 'commit', 'dirty_files', 'noise_seed', 'end_state',
-           'priority_rule', 'assignment', 'offline_exact_makespan_s', 'online_plan_makespan_s',
+COLUMNS = ('formation', 'layout', 'robots', 'spacing_m', 'commit', 'dirty_files', 'noise_seed', 'noise_seed_source',
+           'end_state', 'priority_rule', 'assignment', 'offline_exact_makespan_s', 'online_plan_makespan_s',
            'online_candidates_makespan_s', 'planning_delay_s', 'moving_time_s', 'assembled_from_request_s',
            'min_footprint_gap_m', 'min_obstacle_gap_m', 'collisions', 'contacts', 'realtime_factor',
            'session_wall_min', 'offline_spread_min_s', 'offline_spread_max_s', 'online_plan_in_offline_range',
@@ -49,6 +50,19 @@ def in_range(value: Optional[float], row: Optional[dict]) -> str:
     return 'inside' if row['min_s'] <= value <= row['max_s'] else 'outside'
 
 
+def noise_seed(run_dir: str, manifest: dict) -> 'tuple[Optional[int], str]':
+    """(seed, source): the manifest's value, else sim_positioning's start-up line in launch.log."""
+    if manifest.get('noise_seed') is not None:
+        return manifest['noise_seed'], 'manifest'
+    path = os.path.join(run_dir, 'session', 'launch.log')
+    if os.path.exists(path):
+        with open(path, errors='replace') as fh:
+            seed = seed_from_launch_log(fh)
+        if seed is not None:
+            return seed, 'launch.log'
+    return None, 'not recorded'
+
+
 def run_row(run_dir: str, spread: dict) -> dict:
     req = _load(os.path.join(run_dir, 'request.json')) or {}
     res = _load(os.path.join(run_dir, 'session', 'result.json'))
@@ -56,7 +70,13 @@ def run_row(run_dir: str, spread: dict) -> dict:
     plan = req.get('plan', {})
     a = (res or {}).get('assembly', {})
     m = _get(a, 'plan', 'metrics', default={}) or {}
-    state = 'INFEASIBLE' if plan and not plan.get('assemblable') else end_state(res)
+    if plan and not plan.get('assemblable'):
+        state = 'INFEASIBLE'
+    elif not os.path.isdir(os.path.join(run_dir, 'session')):
+        state = 'NOT_STARTED'          # e.g. the simulation lock was held by another session: no simulation ran
+    else:
+        state = end_state(res)
+    seed, seed_src = noise_seed(run_dir, man)
     online = m.get('planned_makespan_s')
     sp = spread.get((req.get('formation'), req.get('layout')))
     cand = _get(m, 'candidates', 'makespan_s')
@@ -67,7 +87,7 @@ def run_row(run_dir: str, spread: dict) -> dict:
     return {
         'formation': req.get('formation'), 'layout': req.get('layout'), 'robots': req.get('robots'),
         'spacing_m': req.get('spacing'), 'commit': (code.get('commit') or man.get('git_commit') or '')[:10],
-        'dirty_files': len(code.get('dirty_files', [])), 'noise_seed': man.get('noise_seed', req.get('seed')),
+        'dirty_files': len(code.get('dirty_files', [])), 'noise_seed': seed, 'noise_seed_source': seed_src,
         'end_state': state, 'priority_rule': m.get('priority'),
         'assignment': json.dumps(_get(a, 'plan', 'assignment'), sort_keys=True) if a else '',
         'offline_exact_makespan_s': plan.get('planned_makespan_s'), 'online_plan_makespan_s': online,
@@ -107,7 +127,8 @@ def markdown(rows: list, spread_path: Optional[str]) -> str:
     out += ['', '## Per run', '']
     for r in rows:
         out.append(f"- **{r['formation']}** ({r['end_state']}): commit {r['commit']} (dirty files "
-                   f"{r['dirty_files']}), noise seed {r['noise_seed']}, priority rule {f(r['priority_rule'])}, "
+                   f"{r['dirty_files']}), noise seed {r['noise_seed']} ({r['noise_seed_source']}), "
+                   f"priority rule {f(r['priority_rule'])}, "
                    f"assignment {f(r['assignment'])}, candidates {f(r['online_candidates_makespan_s'])}. "
                    f"Run folder `{r['run_dir']}`" + (f"; screenshots `{r['screens']}`" if r['screens'] else '')
                    + (f". Reason: {r['reason']}" if r['reason'] else '') + '.')
@@ -122,7 +143,8 @@ def main(argv=None) -> None:
     ap.add_argument('--md', required=True)
     a = ap.parse_args(argv)
     sp = spread_rows(a.spread)
-    rows = [run_row(os.path.abspath(d), sp) for d in a.runs]
+    runs = list(dict.fromkeys(os.path.abspath(d).rstrip('/') for d in a.runs))     # each folder once
+    rows = [run_row(d, sp) for d in runs]
     with open(a.csv, 'w', newline='') as fh:
         w = csv.DictWriter(fh, COLUMNS)
         w.writeheader()
