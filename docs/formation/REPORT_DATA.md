@@ -148,10 +148,11 @@ Pairs compared: 37; spread smaller in 29, larger in 8, equal in 0; median change
 
 ## 5. Limitations
 
-- **Spacing.** The CLI accepts (0, 10] m and refuses values below 0.53 m (2 x 0.115 m footprint disc + 0.30 m gap).
-  The formation catalogue builds only 0.70-3.0 m: centres closer than 0.70 m or chassis closer than 0.20 m are
-  refused, and every spacing parameter is capped at 3.0 m. Values in 0.53-0.70 m or 3.0-10 m pass the CLI and are
-  then reported INFEASIBLE with the catalogue's reason (exit 3). CODE_REVIEW.md finding q; owner decision pending.
+- **Spacing.** The CLI accepts 0.70-3.0 m (owner decision 2026-12-19), the range the formation catalogue builds:
+  0.70 m is its minimum centre distance, 3.0 m its largest spacing parameter. Outside it the CLI exits 2.
+  Inside it the catalogue still refuses six combinations, reported INFEASIBLE with its reason (exit 3):
+  column and two_teams with 6 or 7 robots at 3.0 m (rearmost slot beyond its 12 m extent limit), and circle
+  with 3 or 4 robots at 0.70 m (ring radius below its 0.5 m minimum). CODE_REVIEW.md finding q.
 - **Robot counts.** 2..7 in total; per formation see the parameter table. Only 7 robots have been run in Gazebo;
   fewer robots (generated robots.yaml / swarm config) is NOT VERIFIED.
 - **Infeasible formations.** row on every layout (slot 6 at (0.00, -2.40) is 0.21 m from the pillar, 0.27 m

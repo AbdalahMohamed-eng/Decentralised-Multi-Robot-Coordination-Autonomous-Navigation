@@ -155,3 +155,40 @@ options:
   --draws N         --offline-only: noisy plans, 0..50 (default 5)
   --out DIR         results (default ~/.ros/langrobot_assembly)
 [exit 0]
+
+# spacing range [0.70, 3.0] m (owner decision 2026-12-19), 2026-12-19T22:13:00+02:00, on top of commit 9974d58 (uncommitted change)
+
+$ ros2 run langrobot_formation assemble --formation v --spacing 0.69 --dry-run
+error: spacing = 0.69 m is outside [0.70, 3.0] m (the range the formation catalogue builds) (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation v --spacing 3.01 --dry-run
+error: spacing = 3.01 m is outside [0.70, 3.0] m (the range the formation catalogue builds) (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation v --spacing 10 --dry-run
+error: spacing = 10 m is outside [0.70, 3.0] m (the range the formation catalogue builds) (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation v --spacing 0.7 --dry-run
+{"formation": "v", "robots": 7, "spacing": 0.7, "layout": 2, "seed": 556942073, "catalogue_params": {"spacing": 0.7}, "mode": "dry run"}
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --formation v --spacing 3.0 --dry-run
+{"formation": "v", "robots": 7, "spacing": 3.0, "layout": 2, "seed": 176262976, "catalogue_params": {"spacing": 3.0}, "mode": "dry run"}
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --formation column --spacing 3.0 --offline-only --draws 1 --seed 2 --out /tmp/claude-1000/s/250528104817/scratchpad/cli
+{"formation": "column", "robots": 7, "spacing": 3.0, "layout": 2, "seed": 2, "catalogue_params": {"spacing": 3.0}, "mode": "offline only"}
+INFEASIBLE (planned, offline): slot 5 is 15.0 m from the leader (limit 12.0)
+[ros2run]: Process exited with failure 3
+[exit 3]
+
+$ ros2 run langrobot_formation assemble --formation circle --robots 3 --spacing 0.7 --offline-only --draws 1 --seed 2 --out /tmp/claude-1000/s/250528104817/scratchpad/cli
+{"formation": "circle", "robots": 3, "spacing": 0.7, "layout": 2, "seed": 2, "catalogue_params": {"radius": 0.4041}, "mode": "offline only"}
+INFEASIBLE (planned, offline): radius = 0.4041 m outside [0.5, 4.0]
+[ros2run]: Process exited with failure 3
+[exit 3]

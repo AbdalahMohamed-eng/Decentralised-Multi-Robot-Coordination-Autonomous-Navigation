@@ -10,10 +10,11 @@ from langrobot_formation.cli import assemble as cli
 
 @pytest.mark.parametrize('argv, text', [
     (['--formation', 'blob'], 'valid: column'),
-    (['--formation', 'v', '--spacing', '-1'], 'outside (0, 10]'),
-    (['--formation', 'v', '--spacing', '0'], 'outside (0, 10]'),
-    (['--formation', 'v', '--spacing', '10.01'], 'outside (0, 10]'),
-    (['--formation', 'v', '--spacing', '0.2'], 'physical minimum 0.53'),
+    (['--formation', 'v', '--spacing', '-1'], 'outside [0.70, 3.0]'),
+    (['--formation', 'v', '--spacing', '0'], 'outside [0.70, 3.0]'),
+    (['--formation', 'v', '--spacing', '0.69'], 'outside [0.70, 3.0]'),
+    (['--formation', 'v', '--spacing', '3.01'], 'outside [0.70, 3.0]'),
+    (['--formation', 'v', '--spacing', '10'], 'outside [0.70, 3.0]'),
     (['--formation', 'v', '--spacing', 'abc'], "invalid float value: 'abc'"),
     (['--formation', 'v', '--spacing', 'nan'], 'must be a number'),
     (['--formation', 'v', '--robots', '1'], 'outside 2..7'),
@@ -46,8 +47,13 @@ def test_every_supported_count_builds_with_the_requested_spacing(name):
         assert shape.min_centre_distance == pytest.approx(0.9, abs=1e-3)
 
 
-def test_valid_but_too_large_spacing_is_accepted_by_the_parameters():
-    assert ap.AssemblyRequest('column', 7, 10.0).spacing == 10.0      # the planner reports INFEASIBLE
+def test_spacing_limits_are_inclusive():
+    assert ap.AssemblyRequest('v', 7, 0.70).spacing == 0.70
+    assert ap.AssemblyRequest('v', 7, 3.0).spacing == 3.0
+
+
+def test_spacing_limits_are_the_catalogue_limits():
+    assert ap.MIN_SPACING_M == fc.DEFAULT_MIN_CLEARANCE and ap.MAX_SPACING_M == fc.SP.hi
 
 
 def test_limits_match_the_warehouse_configuration():

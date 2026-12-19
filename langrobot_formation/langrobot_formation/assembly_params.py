@@ -9,9 +9,12 @@ from dataclasses import asdict, dataclass
 
 # --- user parameters
 DEFAULT_ROBOTS, MIN_ROBOTS, MAX_ROBOTS = 7, 2, 7       # robots.yaml holds 7 identities
-DEFAULT_SPACING_M, MAX_SPACING_M = 0.8, 10.0
-DISC_RADIUS_M, MIN_ROBOT_GAP_M = 0.115, 0.30           # planner footprint disc, smallest gap between two discs
-MIN_SPACING_M = round(2 * DISC_RADIUS_M + MIN_ROBOT_GAP_M, 3)      # 0.53: two robots side by side
+DEFAULT_SPACING_M = 0.8
+# Spacing range = what the formation catalogue builds (owner decision 2026-12-19; before: (0, 10] m with a 0.53 m
+# floor, where 0.53-0.70 and 3.0-10 m passed the CLI and came back INFEASIBLE from the catalogue).
+MIN_SPACING_M = 0.70                                   # = formation_catalog.DEFAULT_MIN_CLEARANCE (centre distance)
+MAX_SPACING_M = 3.0                                    # = formation_catalog.SP.hi (largest spacing parameter)
+MIN_ROBOT_GAP_M = 0.30                                 # planner: smallest gap between two footprint discs
 LAYOUTS, DEFAULT_LAYOUT = (1, 2, 3, 4, 5), 2
 MAX_SEED = 2 ** 31 - 1
 # --- when is a formation assembled (ground truth)
@@ -66,11 +69,9 @@ class AssemblyRequest:
             raise ParameterError(f'{self.formation} cannot be built with {n} robots: {why} '
                                  f'(supported: {allowed[0]}..{allowed[-1]})')
         sp = _number('spacing', self.spacing, float)
-        if not 0.0 < sp <= MAX_SPACING_M:
-            raise ParameterError(f'spacing = {sp:g} m is outside (0, {MAX_SPACING_M:g}] m')
-        if sp < MIN_SPACING_M:
-            raise ParameterError(f'spacing = {sp:g} m is below the physical minimum {MIN_SPACING_M} m '
-                                 f'(2 x {DISC_RADIUS_M} m robot disc + {MIN_ROBOT_GAP_M:.2f} m gap)')
+        if not MIN_SPACING_M <= sp <= MAX_SPACING_M:
+            raise ParameterError(f'spacing = {sp:g} m is outside [{MIN_SPACING_M:.2f}, {MAX_SPACING_M:.1f}] m '
+                                 f'(the range the formation catalogue builds)')
         if _number('layout', self.layout, int) not in LAYOUTS:
             raise ParameterError(f'layout = {self.layout} is not one of {", ".join(map(str, LAYOUTS))}')
         if self.seed is not None and not 0 <= _number('seed', self.seed, int) <= MAX_SEED:

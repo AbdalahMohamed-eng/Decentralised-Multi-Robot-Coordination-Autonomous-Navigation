@@ -34,8 +34,8 @@ def build_parser():
                    help=f'number of robots, {ap.MIN_ROBOTS}..{ap.MAX_ROBOTS}; some formations need more than '
                         f'{ap.MIN_ROBOTS} (default {ap.DEFAULT_ROBOTS})')
     p.add_argument('--spacing', type=float, default=ap.DEFAULT_SPACING_M, metavar='METRES',
-                   help=f'distance between neighbouring robots, above 0 and up to {ap.MAX_SPACING_M:g}; below '
-                        f'{ap.MIN_SPACING_M} is physically impossible (default {ap.DEFAULT_SPACING_M})')
+                   help=f'distance between neighbouring robots, {ap.MIN_SPACING_M:.2f} to {ap.MAX_SPACING_M:.1f} '
+                        f'(default {ap.DEFAULT_SPACING_M})')
     p.add_argument('--layout', type=int, default=ap.DEFAULT_LAYOUT, metavar='L',
                    help=f'scattered start layout, {ap.LAYOUTS[0]}..{ap.LAYOUTS[-1]} (default {ap.DEFAULT_LAYOUT})')
     p.add_argument('--seed', type=int, default=None, metavar='INT',

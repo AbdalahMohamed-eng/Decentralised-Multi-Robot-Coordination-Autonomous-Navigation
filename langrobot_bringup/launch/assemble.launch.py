@@ -9,7 +9,7 @@ from langrobot_formation import assembly_params as ap
 
 ARGS = {'formation': ('', 'one of: ' + ', '.join(ap.FORMATIONS)),
         'robots': (str(ap.DEFAULT_ROBOTS), f'{ap.MIN_ROBOTS}..{ap.MAX_ROBOTS}'),
-        'spacing': (str(ap.DEFAULT_SPACING_M), f'metres, {ap.MIN_SPACING_M}..{ap.MAX_SPACING_M:g}'),
+        'spacing': (str(ap.DEFAULT_SPACING_M), f'metres, {ap.MIN_SPACING_M:.2f}..{ap.MAX_SPACING_M:.1f}'),
         'layout': (str(ap.DEFAULT_LAYOUT), 'start layout 1..5'),
         'noise_seed': ('', 'positioning-noise seed (empty = random, logged)'),
         'gui': ('true', 'true | false'), 'mode': ('run', 'run | offline-only | dry-run')}
