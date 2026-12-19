@@ -40,6 +40,7 @@ def test_parallel_and_sequential_candidates_agree():
 
 def test_spread_tool_keeps_the_same_plan_as_the_mission():
     from langrobot_formation.experiment.assembly_plan_spread import best_of
-    plans = [{'assemblable': False, 'planned_makespan_s': None}, {'assemblable': True, 'planned_makespan_s': 80.0},
+    plans = [{'assemblable': False, 'planned_makespan_s': None},
+             {'assemblable': True, 'planned_makespan_s': 80.0},
              {'assemblable': True, 'planned_makespan_s': 70.0}]
     assert best_of(plans) is plans[2] and best_of(plans[:1]) is plans[0]

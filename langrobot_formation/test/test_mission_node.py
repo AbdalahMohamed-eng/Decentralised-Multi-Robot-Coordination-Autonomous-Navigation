@@ -416,8 +416,10 @@ def test_leader_state_reports_not_localized_when_the_pose_lookup_fails():
 
 
 def _verify(n, seconds, speed=0.0, mover='follower_3', seed=0, silent=()):
-    """Run the stand-still step of FORMATION_VERIFICATION on a simulated clock. Followers get sim_positioning's
-    noise (sigma 2 cm per fix at 10 Hz, low-pass 0.2), the leader none; `mover` creeps at `speed`.
+    """Run the stand-still step of FORMATION_VERIFICATION on a simulated clock.
+
+    Followers get sim_positioning's noise (sigma 2 cm per fix at 10 Hz, low-pass 0.2), the leader none;
+    `mover` creeps at `speed`.
     Returns the seconds until the step was left, or None."""
     rng = np.random.default_rng(seed)
     _poses(n)

@@ -41,6 +41,7 @@ def test_limit_draws_uses_the_first_draws_and_the_best_candidate():
     doc = {'draws': 3, 'candidates': 2, 'plans': plans, 'rows': [], 'rows_first': []}
     cut = sr.limit_draws(doc, 2)
     assert cut['draws'] == 2
-    assert (cut['rows'][0]['min_s'], cut['rows'][0]['max_s']) == (60.0, 70.0)          # best of the 2 candidates
+    # best of the 2 candidates
+    assert (cut['rows'][0]['min_s'], cut['rows'][0]['max_s']) == (60.0, 70.0)
     assert (cut['rows_first'][0]['min_s'], cut['rows_first'][0]['max_s']) == (60.0, 70.0)
     assert cut['rows'][0]['n_draws'] == 2

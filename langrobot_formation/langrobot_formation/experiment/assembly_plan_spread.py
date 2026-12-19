@@ -25,9 +25,10 @@ from langrobot_formation.planning.robust_input import average_pose
 LABEL = 'PLANNED (offline, noisy poses, not executed)'
 FORMATIONS = ('column', 'two_teams', 'diamond', 'cross', 'double_column', 'v', 'wedge', 'circle', 'row')
 LAYOUTS = (1, 2, 3, 4, 5)
-OLD_CIRCLE = 'circle_r1.2'            # catalogue default radius, used before the CLI defined spacing on a circle
+# catalogue default radius, used before the CLI defined spacing on a circle
+OLD_CIRCLE = 'circle_r1.2'
 SIGMA_XY, SIGMA_YAW = 0.02, 0.01      # sim_positioning noise_xy [m] / noise_yaw [rad] defaults
-_STATE = {}
+_STATE: dict = {}
 
 
 def noisy_poses(poses, base_seed, layout, draw, samples=1, sigma_xy=SIGMA_XY, sigma_yaw=SIGMA_YAW):
@@ -84,8 +85,8 @@ def _job(args):
     formation, layout, draw, cand, base_seed, samples = args
     lay = _STATE['layouts'][layout]
     if draw >= 0:
-        lay = dict(lay, poses=noisy_poses(lay['poses'], base_seed, layout, draw if not cand else f'{draw}/{cand}',
-                                           samples))
+        key = draw if not cand else f'{draw}/{cand}'
+        lay = dict(lay, poses=noisy_poses(lay['poses'], base_seed, layout, key, samples))
     t0 = time.process_time()
     old = formation == OLD_CIRCLE
     params = {} if old else AssemblyRequest(formation).catalogue_params()
@@ -107,7 +108,8 @@ def main(argv=None):
     ap.add_argument('--draws', type=int, default=20)
     ap.add_argument('--samples', type=int, default=1, help='pose readings averaged before planning')
     ap.add_argument('--candidates', type=int, default=1,
-                    help='independent plans per draw; the shortest is kept (rows), the first alone is in rows_first')
+                    help='independent plans per draw; the shortest is kept (rows), '
+                         'the first alone is in rows_first')
     ap.add_argument('--planning-margin', type=float, default=0.0,
                     help='extra distance [m] for the start-delay search only (safety checks unchanged)')
     ap.add_argument('--base-seed', type=int, default=20261219)
@@ -122,13 +124,15 @@ def main(argv=None):
     os.makedirs(a.out_dir, exist_ok=True)
     import langrobot_formation.multi_robot_assembly as mra
     world = os.path.join(share('ackermann_simulation'), 'worlds/warehouse.sdf')
+    src = os.path.dirname(os.path.realpath(mra.__file__))
     commit = a.commit or subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True,
-                                        cwd=os.path.dirname(os.path.realpath(mra.__file__))).stdout.strip()
-    dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no'], capture_output=True, text=True,
-                           cwd=os.path.dirname(os.path.realpath(mra.__file__))).stdout.split('\n')
+                                        cwd=src).stdout.strip()
+    dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no'],
+                           capture_output=True, text=True, cwd=src).stdout.split('\n')
     with open(mra.__file__, 'rb') as fh:
         planner_sha = hashlib.sha256(fh.read()).hexdigest()
-    jobs = [(f, s, d, c, a.base_seed, a.samples) for d in range(-1, a.draws) for s in a.layouts for f in a.formations
+    jobs = [(f, s, d, c, a.base_seed, a.samples)
+            for d in range(-1, a.draws) for s in a.layouts for f in a.formations
             for c in range(a.candidates if d >= 0 else 1)]
     results, t0 = [], time.time()
     init = (world, share('langrobot_bringup'), a.planning_margin)

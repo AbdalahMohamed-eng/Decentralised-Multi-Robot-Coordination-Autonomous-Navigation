@@ -1,9 +1,9 @@
 """Plan from several independent averages of the start poses and keep the shortest feasible plan (ROS-free).
 
-Why: the path search is discrete, so a few millimetres in a start pose can select other paths and change the
-makespan by tens of seconds (docs/formation/OFFLINE_SPREAD.md). A larger safety distance does not cure that and
-makes formations infeasible. Every candidate passes the same collision and footprint checks, so choosing among
-them never trades safety for time."""
+Why: the path search is discrete, so a few millimetres in a start pose can select other paths and change
+the makespan by tens of seconds (docs/formation/OFFLINE_SPREAD.md). A larger safety distance does not cure
+that and makes formations infeasible. Every candidate passes the same collision and footprint checks, so
+choosing among them never trades safety for time."""
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 
@@ -17,7 +17,8 @@ def _plan(job):
 
 def choose(results):
     """Index of the best (report, tried): assemblable with the shortest makespan, else the first."""
-    ok = [(r.metrics['planned_makespan_s'], i) for i, (r, _) in enumerate(results) if r.level == fc.ASSEMBLABLE]
+    ok = [(r.metrics['planned_makespan_s'], i) for i, (r, _) in enumerate(results)
+          if r.level == fc.ASSEMBLABLE]
     return min(ok)[1] if ok else 0
 
 

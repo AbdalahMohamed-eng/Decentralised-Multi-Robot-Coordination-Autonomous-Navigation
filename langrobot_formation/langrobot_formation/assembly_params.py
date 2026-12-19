@@ -1,8 +1,9 @@
-"""The one place for the user parameters, limits and experiment constants of the formation assembly (ROS-free).
+"""The one place for the user parameters, limits and experiment constants of the formation assembly
+(ROS-free).
 
 Everything that accepts a formation, a robot count or a spacing from a user goes through ``AssemblyRequest``.
-A value outside its range raises ``ParameterError`` (the request is wrong); a valid request that does not fit in
-the warehouse is NOT an error here: the planner reports it as INFEASIBLE with the reason."""
+A value outside its range raises ``ParameterError`` (the request is wrong); a valid request that does not fit
+in the warehouse is NOT an error here: the planner reports it as INFEASIBLE with the reason."""
 import math
 import re
 from dataclasses import asdict, dataclass
@@ -10,7 +11,8 @@ from dataclasses import asdict, dataclass
 # --- user parameters
 DEFAULT_ROBOTS, MIN_ROBOTS, MAX_ROBOTS = 7, 2, 7       # robots.yaml holds 7 identities
 DEFAULT_SPACING_M, MAX_SPACING_M = 0.8, 10.0
-DISC_RADIUS_M, MIN_ROBOT_GAP_M = 0.115, 0.30           # planner footprint disc, smallest gap between two discs
+# planner footprint disc, smallest gap between two discs
+DISC_RADIUS_M, MIN_ROBOT_GAP_M = 0.115, 0.30
 MIN_SPACING_M = round(2 * DISC_RADIUS_M + MIN_ROBOT_GAP_M, 3)      # 0.53: two robots side by side
 LAYOUTS, DEFAULT_LAYOUT = (1, 2, 3, 4, 5), 2
 MAX_SEED = 2 ** 31 - 1
@@ -18,7 +20,8 @@ MAX_SEED = 2 ** 31 - 1
 HOLD_S = 10.0                                          # every robot in tolerance for this long
 POSITION_TOLERANCE_M = 0.15                            # = swarm_warehouse.yaml assembly.position_tolerance
 YAW_TOLERANCE_RAD = 0.25                               # drivable formations (assembly.yaw_tolerance)
-STATIC_YAW_TOLERANCE_RAD = 0.6                         # static formations (swarm_mission static_yaw_tolerance)
+# static formations (swarm_mission static_yaw_tolerance)
+STATIC_YAW_TOLERANCE_RAD = 0.6
 
 # formation -> (robot counts its geometry supports, why not fewer)
 SUPPORTED_ROBOTS = {
@@ -42,7 +45,8 @@ class ParameterError(ValueError):
 def _number(name, value, kind):
     ok = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
     if not ok or (kind is int and value != int(value)):
-        raise ParameterError(f'{name} must be {"a whole number" if kind is int else "a number"}, got {value!r}')
+        what = 'a whole number' if kind is int else 'a number'
+        raise ParameterError(f'{name} must be {what}, got {value!r}')
     return kind(value)
 
 
@@ -77,8 +81,10 @@ class AssemblyRequest:
             raise ParameterError(f'seed = {self.seed} is outside 0..{MAX_SEED}')
 
     def catalogue_params(self):
-        """Parameters of formation_catalog.build. ``spacing`` is the distance between neighbouring robots in every
-        formation; on a circle that fixes the radius. two_teams keeps the catalogue gap (1.6 m) between teams."""
+        """Parameters of formation_catalog.build.
+
+        ``spacing`` is the distance between neighbouring robots in every formation; on a circle that fixes
+        the radius. two_teams keeps the catalogue gap (1.6 m) between teams."""
         if self.formation == 'circle':
             return {'radius': round(self.spacing / (2.0 * math.sin(math.pi / self.robots)), 4)}
         out = {'spacing': float(self.spacing)}

@@ -34,20 +34,26 @@ def build_parser():
                    help=f'number of robots, {ap.MIN_ROBOTS}..{ap.MAX_ROBOTS}; some formations need more than '
                         f'{ap.MIN_ROBOTS} (default {ap.DEFAULT_ROBOTS})')
     p.add_argument('--spacing', type=float, default=ap.DEFAULT_SPACING_M, metavar='METRES',
-                   help=f'distance between neighbouring robots, above 0 and up to {ap.MAX_SPACING_M:g}; below '
-                        f'{ap.MIN_SPACING_M} is physically impossible (default {ap.DEFAULT_SPACING_M})')
+                   help=f'distance between neighbouring robots, above 0 and up to {ap.MAX_SPACING_M:g}; '
+                        f'below {ap.MIN_SPACING_M} is physically impossible '
+                        f'(default {ap.DEFAULT_SPACING_M})')
     p.add_argument('--layout', type=int, default=ap.DEFAULT_LAYOUT, metavar='L',
-                   help=f'scattered start layout, {ap.LAYOUTS[0]}..{ap.LAYOUTS[-1]} (default {ap.DEFAULT_LAYOUT})')
+                   help=f'scattered start layout, {ap.LAYOUTS[0]}..{ap.LAYOUTS[-1]} '
+                        f'(default {ap.DEFAULT_LAYOUT})')
     p.add_argument('--seed', type=int, default=None, metavar='INT',
                    help=f'positioning-noise seed, 0..{ap.MAX_SEED} (default: random, printed and logged)')
     g = p.add_mutually_exclusive_group()
-    g.add_argument('--gui', dest='gui', action='store_true', default=True, help='open Gazebo and RViz (default)')
+    g.add_argument('--gui', dest='gui', action='store_true', default=True,
+                   help='open Gazebo and RViz (default)')
     g.add_argument('--headless', dest='gui', action='store_false', help='no windows and no screenshots')
     m = p.add_mutually_exclusive_group()
     m.add_argument('--offline-only', action='store_true', help='plan and print the schedule, start nothing')
-    m.add_argument('--dry-run', action='store_true', help='check the arguments and print the configuration only')
-    p.add_argument('--draws', type=int, default=5, metavar='N', help='--offline-only: noisy plans, 0..50 (default 5)')
-    p.add_argument('--out', default='~/.ros/langrobot_assembly', metavar='DIR', help='results (default %(default)s)')
+    m.add_argument('--dry-run', action='store_true',
+                   help='check the arguments and print the configuration only')
+    p.add_argument('--draws', type=int, default=5, metavar='N',
+                   help='--offline-only: noisy plans, 0..50 (default 5)')
+    p.add_argument('--out', default='~/.ros/langrobot_assembly', metavar='DIR',
+                   help='results (default %(default)s)')
     return p
 
 
@@ -144,8 +150,8 @@ def print_spread(req, files, draws):
 def session_command(req, gui, robots_file, swarm_file):
     """(launch arguments, probe command) for sim_run.sh."""
     show = 'true' if gui else 'false'
-    launch = (f'langrobot_bringup swarm_sim.launch.py environment:=warehouse seed:={req.layout} explore:=false '
-              f'gui:={show} rviz:={show} noise_seed:={req.seed} robots_config:={robots_file} '
+    launch = (f'langrobot_bringup swarm_sim.launch.py environment:=warehouse seed:={req.layout} '
+              f'explore:=false gui:={show} rviz:={show} noise_seed:={req.seed} robots_config:={robots_file} '
               f'swarm_config:={swarm_file}')
     return launch, (f'timeout {SESSION_TIMEOUT_S} python3 -u probe.py uf_assemble '
                     f'warehouse:{req.formation}:{req.layout}')
@@ -185,14 +191,21 @@ def _scripts_dir(config_dir=None):
               os.path.join(share('langrobot_bringup'), 'scripts', 'validation')):
         if os.path.exists(os.path.join(d, 'sim_run.sh')):
             return os.path.normpath(d)
-    raise FileNotFoundError('langrobot_bringup/scripts/validation/sim_run.sh not found (build with --symlink-install)')
+    raise FileNotFoundError('langrobot_bringup/scripts/validation/sim_run.sh not found '
+                            '(build with --symlink-install)')
 
 
 def main(argv=None):
     req, opt = parse(argv)
     if req.seed is None:
-        req = ap.AssemblyRequest(req.formation, req.robots, req.spacing, req.layout, secrets.randbelow(ap.MAX_SEED))
-    mode = 'dry run' if opt.dry_run else 'offline only' if opt.offline_only else 'gui' if opt.gui else 'headless'
+        req = ap.AssemblyRequest(req.formation, req.robots, req.spacing, req.layout,
+                                 secrets.randbelow(ap.MAX_SEED))
+    if opt.dry_run:
+        mode = 'dry run'
+    elif opt.offline_only:
+        mode = 'offline only'
+    else:
+        mode = 'gui' if opt.gui else 'headless'
     print(json.dumps(dict(req.to_dict(), mode=mode)))
     if opt.dry_run:
         return EXIT_OK

@@ -1,6 +1,8 @@
-"""The assemble CLI as a launch file; same arguments, defaults and checks (langrobot_formation/assembly_params.py).
+"""The assemble CLI as a launch file; same arguments, defaults and checks
+(langrobot_formation/assembly_params.py).
 
-  ros2 launch langrobot_bringup assemble.launch.py formation:=diamond spacing:=0.8 robots:=7 layout:=2 gui:=true"""
+  ros2 launch langrobot_bringup assemble.launch.py formation:=diamond spacing:=0.8 robots:=7 \
+      layout:=2 gui:=true"""
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, OpaqueFunction
 from launch.substitutions import LaunchConfiguration
@@ -29,5 +31,5 @@ def _run(context):
 
 
 def generate_launch_description():
-    return LaunchDescription([DeclareLaunchArgument(k, default_value=d, description=h) for k, (d, h) in ARGS.items()]
-                             + [OpaqueFunction(function=_run)])
+    args = [DeclareLaunchArgument(k, default_value=d, description=h) for k, (d, h) in ARGS.items()]
+    return LaunchDescription(args + [OpaqueFunction(function=_run)])

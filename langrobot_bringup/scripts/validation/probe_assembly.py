@@ -280,8 +280,8 @@ def sc_assemble(n, args):
     with open(os.path.join(b, 'config/swarm_warehouse.yaml')) as fh:
         cfg = yaml.safe_load(fh)
     cfg['num_followers'] = len(ROBOTS) - 1
-    planner = ae.OfflinePlanner(cfg, world,
-                                os.environ.get('ASSEMBLY_ROBOTS_FILE') or os.path.join(b, 'config/robots.yaml'))
+    robots_file = os.environ.get('ASSEMBLY_ROBOTS_FILE') or os.path.join(b, 'config/robots.yaml')
+    planner = ae.OfflinePlanner(cfg, world, robots_file)
     layout = planner.layout(seed, world)
     observed = {r: n.gt[r] for r in ROBOTS}
     res['layout'] = {

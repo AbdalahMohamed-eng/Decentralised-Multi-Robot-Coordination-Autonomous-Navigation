@@ -54,7 +54,8 @@ def test_limits_match_the_warehouse_configuration():
     import os
 
     import yaml
-    path = os.path.join(os.path.dirname(__file__), '..', '..', 'langrobot_bringup', 'config', 'swarm_warehouse.yaml')
+    path = os.path.join(os.path.dirname(__file__), '..', '..', 'langrobot_bringup', 'config',
+                        'swarm_warehouse.yaml')
     with open(path) as fh:
         a = yaml.safe_load(fh)['assembly']
     assert (a['position_tolerance'], a['yaw_tolerance']) == (ap.POSITION_TOLERANCE_M, ap.YAW_TOLERANCE_RAD)
@@ -68,12 +69,14 @@ def test_end_states():
     assert ap.end_state(dict(ok, violation=True)) == 'SAFETY_FAILURE'
     frozen = {'status': 'FAILED', 'reason': 'plan state FROZEN: separation 0.31 m between a and b (< 0.38 m)'}
     assert ap.end_state({'ready': True, 'assembly': frozen}) == 'SAFETY_FAILURE'
-    assert ap.end_state({'ready': True, 'assembly': {'status': 'FAILED', 'reason': 'TIMEOUT'}}) == 'ASSEMBLY_FAILED'
+    timeout = {'status': 'FAILED', 'reason': 'TIMEOUT'}
+    assert ap.end_state({'ready': True, 'assembly': timeout}) == 'ASSEMBLY_FAILED'
 
 
 def test_offline_spread_uses_the_mission_planner_input():
     import os
-    path = os.path.join(os.path.dirname(__file__), '..', '..', 'langrobot_bringup', 'config', 'swarm_warehouse.yaml')
+    path = os.path.join(os.path.dirname(__file__), '..', '..', 'langrobot_bringup', 'config',
+                        'swarm_warehouse.yaml')
     assert cli.mission_input(path) == (10, 2)       # assembly.planning: pose_samples, candidates
 
 

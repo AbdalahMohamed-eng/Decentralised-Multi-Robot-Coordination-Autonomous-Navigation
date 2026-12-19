@@ -332,12 +332,12 @@ def generate_launch_description():
     pkg = get_package_share_directory('langrobot_bringup')
     sim_pkg = get_package_share_directory('ackermann_simulation')
     gui = LaunchConfiguration('gui')
+    gui_config_arg = PythonExpression(["'--gui-config ' + '", LaunchConfiguration('gui_config'),
+                                       "' if '", LaunchConfiguration('gui_config'), "' else ''"])
     gazebo = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(os.path.join(get_package_share_directory('ros_gz_sim'), 'launch',
                                                    'gz_sim.launch.py')),
-        launch_arguments={'gz_args': [' -r -v 1 ', LaunchConfiguration('gz_extra'), ' ',
-                                      PythonExpression(["'--gui-config ' + '", LaunchConfiguration('gui_config'),
-                                                        "' if '", LaunchConfiguration('gui_config'), "' else ''"]),
+        launch_arguments={'gz_args': [' -r -v 1 ', LaunchConfiguration('gz_extra'), ' ', gui_config_arg,
                                       ' ', LaunchConfiguration('world')],
                           'on_exit_shutdown': 'true'}.items(),
         condition=IfCondition(gui))
@@ -352,9 +352,11 @@ def generate_launch_description():
         DeclareLaunchArgument('formation_config', default_value=os.path.join(pkg, 'config', 'formation.yaml')),
         DeclareLaunchArgument('gui', default_value='true', description='Gazebo GUI'),
         DeclareLaunchArgument('gz_extra', default_value='', description='extra gz sim args'),
-        DeclareLaunchArgument('gui_config', default_value='', description='Gazebo GUI config file (--gui-config)'),
+        DeclareLaunchArgument('gui_config', default_value='',
+                              description='Gazebo GUI config file (--gui-config)'),
         DeclareLaunchArgument('rviz_software_gl', default_value='false',
-                              description='run RViz with LIBGL_ALWAYS_SOFTWARE=1 (clean xwd screenshots under XWayland)'),
+                              description='run RViz with LIBGL_ALWAYS_SOFTWARE=1 '
+                                          '(clean xwd screenshots under XWayland)'),
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('nav', default_value='true', description='start Nav2 for the leader'),
         DeclareLaunchArgument('metrics', default_value='true'),
