@@ -1,7 +1,8 @@
 # Formation assembly: report data (2026-12-19)
 
 Self-contained tables for the report. Labels are kept: PLANNED = offline planner, not executed;
-GAZEBO-EXECUTED = simulated run, not verified by the owner; nothing is real-robot evidence. Every number comes
+GAZEBO-EXECUTED = simulated run; the 8 runs were checked by the owner on 2026-12-19 from the Gazebo and RViz
+screenshots; nothing is real-robot evidence. Every number comes
 from the files named next to it (repo `feature/formation-assembly`, run folders under
 `~/ackermann_ws/validation_logs/20261219/formation_cli_seed2_l2/`).
 
@@ -11,7 +12,7 @@ Short answer: **on the test layout 2 there is no clear winner** among two_teams,
 circle and v; cross, wedge and diamond are slower. Across the five layouts, v has the lowest median on layouts 1, 3
 and 4, but its range overlaps the second-best formation on every layout.
 
-| Layout 2 | PLANNED median [min-max] (offline, 10 noisy draws, as the mission plans) | GAZEBO-EXECUTED assembled from request (one run, not verified) |
+| Layout 2 | PLANNED median [min-max] (offline, 10 noisy draws, as the mission plans) | GAZEBO-EXECUTED assembled from request (one run; checked by the owner 2026-12-19) |
 |---|---|---|
 | two_teams | 70.4 s [68.9-74.2] | 78.3 s |
 | double_column | 70.5 s [69.0-74.2] | 76.8 s |
@@ -103,7 +104,7 @@ Pairs compared: 37; spread smaller in 29, larger in 8, equal in 0; median change
 | 5 | v | 10.0 | 4.9 | -5.1 | 67.6 | 66.2 | 0 -> 0 |
 | 5 | wedge | 17.4 | 12.0 | -5.4 | 76.8 | 66.2 | 0 -> 0 |
 
-## 3. Gazebo runs (GAZEBO-EXECUTED, not verified)
+## 3. Gazebo runs (GAZEBO-EXECUTED, checked by the owner 2026-12-19)
 
 | formation | end state | offline exact [s] | online plan [s] | offline range [s] | in range | planning delay [s] | moving [s] | assembled from request [s] | min footprint gap [m] | min obstacle gap [m] | collisions | RTF | wall [min] |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|

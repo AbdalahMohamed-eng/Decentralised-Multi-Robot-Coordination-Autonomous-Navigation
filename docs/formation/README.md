@@ -14,7 +14,7 @@ Short answer: **on the test layout 2 there is no clear winner** among two_teams,
 circle and v; cross, wedge and diamond are slower. Across the five layouts, v has the lowest median on layouts 1, 3
 and 4, but its range overlaps the second-best formation on every layout.
 
-| Layout 2 | PLANNED median [min-max] (offline, 10 noisy draws, as the mission plans) | GAZEBO-EXECUTED assembled from request (one run, not verified) |
+| Layout 2 | PLANNED median [min-max] (offline, 10 noisy draws, as the mission plans) | GAZEBO-EXECUTED assembled from request (one run; checked by the owner 2026-12-19) |
 |---|---|---|
 | two_teams | 70.4 s [68.9-74.2] | 78.3 s |
 | double_column | 70.5 s [69.0-74.2] | 76.8 s |

@@ -155,9 +155,10 @@ Evidence (pilot G, `sessions/circle_a1_uf_assemble_warehouse_circle_2_s2/`, `res
   but the status is not goal-specific and 4 m is short; treated as UNRELIABLE until re-run with the new nav session.
 - Assembly numbers (planned, executed, gaps, passes) are unaffected.
 
-## 11. Formation assembly, one run per formation via the `assemble` CLI (2026-12-19, GAZEBO-EXECUTED, NOT verified)
+## 11. Formation assembly, one run per formation via the `assemble` CLI (2026-12-19, GAZEBO-EXECUTED, verified by the owner)
 
-Label: **GAZEBO-EXECUTED, not verified** (the owner verifies from the Gazebo and RViz screenshots). Simulated, not
+Label: **GAZEBO-EXECUTED, checked by the owner on 2026-12-19 from the Gazebo and RViz screenshots: all 8 assembled runs look right** (code at commit 16a6141; later commits
+are not verified in Gazebo). Simulated, not
 real-world. One run per formation = one noise draw; no ranking is claimed from it (see docs/formation/OFFLINE_SPREAD.md).
 
 - Code: commit `16a6141` (clean tree, recorded in every `request.json` before launch), branch `feature/formation-assembly`,

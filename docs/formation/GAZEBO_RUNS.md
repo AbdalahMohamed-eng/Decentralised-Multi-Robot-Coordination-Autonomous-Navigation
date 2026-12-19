@@ -1,6 +1,7 @@
 # Gazebo runs: one assembly per formation
 
-**Label: GAZEBO-EXECUTED (not verified: the owner checks the screenshots).**
+**Label: GAZEBO-EXECUTED, checked by the owner on 2026-12-19 from the Gazebo and RViz screenshots: all 8 assembled runs look right** (code at commit 16a6141; later commits are not verified in Gazebo).
+The table generator (`gazebo_runs_report.py`) writes the unverified label; this line records the owner's check.
 
 One run per formation is one random draw of the positioning noise: no ranking is claimed from these runs; the ranking uses the offline medians with their spread (OFFLINE_SPREAD.md). Simulated, not real-world.
 
@@ -53,7 +54,7 @@ Offline range compared against: `results/formation/offline_spread_after.json`.
   simulation, so nothing was launched. The runs were repeated 14:11-15:29 on the same commit (rows above).
 - Screenshots stay outside git (30 MB) in the run folders; SHA-256: `results/formation/gazebo_screens_sha256.txt`.
 
-## Screenshot check (my reading of the images; the owner verifies)
+## Screenshot check (Claude's reading of the images, before the owner's check of 2026-12-19)
 
 - column: Gazebo start ~6 small robots distinguishable (tiny at default view); Gazebo end 5 of 7 visible, rear 2 below the image edge; RViz start/end: Displays panel takes half the window, the map view is cropped (column runs off the right edge).
 - two_teams: Gazebo end 4 of 7 visible (front team + 1), the rest below the image edge; manifest noise_seed null (probe param read failed), launch.log shows "noise seed 2".
