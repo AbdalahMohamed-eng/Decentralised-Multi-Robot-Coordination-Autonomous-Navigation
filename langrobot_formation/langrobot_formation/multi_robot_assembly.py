@@ -16,7 +16,8 @@ arcs, forward + reverse, two-disc footprint) and PathTracker (pure pursuit with 
                  first, so approach lanes are passed before the slots behind them are occupied).
                  Each robot gets the SMALLEST start delay such that its whole timeline
                  (wait at start -> drive -> stay at the slot forever) keeps every footprint disc
-                 at least ``min_disc_distance`` from every disc of every already-scheduled robot
+                 at least ``reserve_distance`` (= min_disc_distance + planning_margin) from every
+                 disc of every already-scheduled robot
                  at every sampled time (dt), and from the start poses of robots not yet scheduled.
                  Robots without conflicts get delay 0 and move at the same time.
 5. EXECUTION     a common schedule clock tau. Each robot tracks its reference arc length
@@ -51,10 +52,21 @@ class MultiParams:
     ahead_tolerance: float = 0.03     # [m] never run ahead of the schedule by more than this
     lag_soft: float = 0.10            # [m] clock slows down beyond this lag
     lag_hard: float = 0.25            # [m] clock stops at this lag
+    planning_margin: float = 0.0      # [m] extra distance used ONLY by the start-delay search (planning_margin_m)
+
+    def __post_init__(self):
+        if not 0.0 <= self.planning_margin <= 0.5:
+            raise ValueError(f'planning_margin = {self.planning_margin} m is outside 0..0.5 m')
 
     @property
     def min_disc_distance(self):
+        """Safety distance between footprint discs of two robots [m]; plans below it are refused."""
         return 2 * self.disc_radius + self.robot_gap
+
+    @property
+    def reserve_distance(self):
+        """Distance the start-delay search keeps: the safety distance plus ``planning_margin``."""
+        return self.min_disc_distance + self.planning_margin
 
 
 # ---------------------------------------------------------------------------- 1. assignment
@@ -271,7 +283,7 @@ def schedule(starts, assignment, paths, p):
                 other = _timeline(own[o], start_discs[o], sched[o], n)
                 m = float(_min_disc_distance(mine, other).min())
                 sep = min(sep, m)
-                if m < p.min_disc_distance:
+                if m < p.reserve_distance:
                     ok = False
                     break
             if ok:
@@ -280,7 +292,7 @@ def schedule(starts, assignment, paths, p):
                         continue
                     m = float(_min_disc_distance(mine, np.repeat(start_discs[o], n, axis=0)).min())
                     sep = min(sep, m)
-                    if m < p.min_disc_distance:
+                    if m < p.reserve_distance:
                         ok = False
                         break
             if ok:

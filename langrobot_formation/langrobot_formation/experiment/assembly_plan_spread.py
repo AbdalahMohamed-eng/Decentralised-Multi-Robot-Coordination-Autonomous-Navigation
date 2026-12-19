@@ -66,13 +66,17 @@ def summarise_pair(formation, layout, exact, draws):
     return dict(row, **{k: None if v is None else round(v, 2) for k, v in stats.items()})
 
 
-def _setup(world, bringup):
+def _setup(world, bringup, planning_margin=0.0):
+    from dataclasses import replace
+
     import yaml
 
     from langrobot_formation import assembly_experiment as ae
     with open(os.path.join(bringup, 'config/swarm_warehouse.yaml')) as fh:
         cfg = yaml.safe_load(fh)
     planner = ae.OfflinePlanner(cfg, world, os.path.join(bringup, 'config/robots.yaml'))
+    if planning_margin:
+        planner.mp = replace(planner.mp, planning_margin=planning_margin)
     _STATE.update(planner=planner, layouts={s: planner.layout(s, world) for s in LAYOUTS})
 
 
@@ -104,6 +108,8 @@ def main(argv=None):
     ap.add_argument('--samples', type=int, default=1, help='pose readings averaged before planning')
     ap.add_argument('--candidates', type=int, default=1,
                     help='independent plans per draw; the shortest is kept (rows), the first alone is in rows_first')
+    ap.add_argument('--planning-margin', type=float, default=0.0,
+                    help='extra distance [m] for the start-delay search only (safety checks unchanged)')
     ap.add_argument('--base-seed', type=int, default=20261219)
     ap.add_argument('--workers', type=int, default=max(1, (os.cpu_count() or 3) - 2))
     ap.add_argument('--formations', nargs='+', default=[*FORMATIONS, OLD_CIRCLE])
@@ -118,12 +124,15 @@ def main(argv=None):
     world = os.path.join(share('ackermann_simulation'), 'worlds/warehouse.sdf')
     commit = a.commit or subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True,
                                         cwd=os.path.dirname(os.path.realpath(mra.__file__))).stdout.strip()
+    dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=no'], capture_output=True, text=True,
+                           cwd=os.path.dirname(os.path.realpath(mra.__file__))).stdout.split('\n')
     with open(mra.__file__, 'rb') as fh:
         planner_sha = hashlib.sha256(fh.read()).hexdigest()
     jobs = [(f, s, d, c, a.base_seed, a.samples) for d in range(-1, a.draws) for s in a.layouts for f in a.formations
             for c in range(a.candidates if d >= 0 else 1)]
     results, t0 = [], time.time()
-    with Pool(a.workers, _setup, (world, share('langrobot_bringup'))) as pool, open(stem + '.partial.jsonl', 'x') as fh:
+    init = (world, share('langrobot_bringup'), a.planning_margin)
+    with Pool(a.workers, _setup, init) as pool, open(stem + '.partial.jsonl', 'x') as fh:
         for r in pool.imap_unordered(_job, jobs):
             results.append(r)
             fh.write(json.dumps(r) + '\n')
@@ -135,8 +144,11 @@ def main(argv=None):
                                                        for d in range(a.draws)])
                 for s in a.layouts for f in a.formations]
     rows = table(a.candidates)
-    doc = {'label': LABEL, 'tag': a.tag, 'base_seed': a.base_seed, 'draws': a.draws, 'samples': a.samples, 'candidates': a.candidates,
+    doc = {'label': LABEL, 'tag': a.tag, 'base_seed': a.base_seed, 'draws': a.draws, 'samples': a.samples,
+           'candidates': a.candidates,
+           'planning_margin_m': a.planning_margin,
            'sigma_xy_m': SIGMA_XY, 'sigma_yaw_rad': SIGMA_YAW, 'planner_commit': commit,
+           'git_dirty_files': [ln for ln in dirty if ln.strip()],
            'multi_robot_assembly_sha256': planner_sha, 'wall_s': round(time.time() - t0, 1), 'rows': rows,
            'rows_first': table(1),
            'plans': sorted(results, key=lambda r: (r['layout'], r['formation'], r['draw'], r['candidate']))}
