@@ -210,16 +210,14 @@ class SwarmMission(Node):
         self.plan_candidates = max(1, int(plan_cfg.get('candidates', 1)))
         self.pose_window = PoseWindow(int(plan_cfg.get('pose_samples', 10)) * self.plan_candidates,
                                       float(plan_cfg.get('pose_window_s', 1.0)) * self.plan_candidates)
-        # [(t, [(x, y) per robot])] window of the stand-still check (_column_still)
-        self.fv_samples = []
+        self.fv_samples = []           # [(t, [(x, y) per robot])] window of the stand-still check (_column_still)
         self.last_cmd_t = {}           # robot -> time of the last NON-zero FINAL command (supervisor output)
         if self.safety_enabled:        # read-only: the supervisors' output to the Ackermann controllers
             for r in self.robots:
                 self.create_subscription(TwistStamped, f'/{r}/cmd_vel_stamped',
                                          lambda m, r=r: self._on_final_cmd(r, m), 10)
         self.ft_fp = ffeas.FeasibilityParams(slot_clearance=float(a['plan_clearance']))
-        # 0.35 m reserved gap (disc distance 0.58 m)
-        self.ft_mp = ffeas.transition_multi_params(self.mp)
+        self.ft_mp = ffeas.transition_multi_params(self.mp)        # 0.35 m reserved gap (disc distance 0.58 m)
         # static formations: heading is formation quality, not collision safety; a robot whose heading cannot be
         # corrected in place is accepted up to this error IF the actual footprints keep the required gaps
         self.static_yaw_tol = float(a.get('static_yaw_tolerance', 0.6))
@@ -868,9 +866,8 @@ class SwarmMission(Node):
         return math.hypot(p[0] - sx, p[1] - sy), abs(wrap(p[2] - syaw))
 
     def _column_still(self):
-        """True once no robot has moved for settle_window seconds. Single samples cannot tell:
-        positioning noise (sigma 2 cm, filtered) makes a standing follower's estimate jump ~1 cm from
-        second to second. So:
+        """True once no robot has moved for settle_window seconds. Single samples cannot tell: positioning
+        noise (sigma 2 cm, filtered) makes a standing follower's estimate jump ~1 cm from second to second. So:
         _not_still() (final commands, leader odometry) must be clear, every pose fresh, and the speed fitted
         (least squares) to each robot's estimates over the whole window must not exceed settle_speed."""
         window = float(self.a.get('settle_window', 4.0))
@@ -889,8 +886,7 @@ class SwarmMission(Node):
             t = np.array([s[0] for s in self.fv_samples]) - self.fv_samples[0][0]
             xy = np.array([s[1] for s in self.fv_samples]).reshape(len(t), -1)
             speed = np.hypot(*np.polyfit(t, xy, 1)[0].reshape(-1, 2).T)
-            moving = [f'{self.who(r)} {v:.3f} m/s' for r, v in zip(self.robots, speed, strict=True)
-                      if v > limit]
+            moving = [f'{self.who(r)} {v:.3f} m/s' for r, v in zip(self.robots, speed) if v > limit]
             if not moving:
                 return True
         if now - self.t_sub > 30.0:
@@ -1638,10 +1634,8 @@ class SwarmMission(Node):
         return ''
 
     def _planner_starts(self):
-        """([{robot id: start pose}], record): one start set per plan candidate.
-
-        While every robot stands still each pose is the average of its own second of readings; otherwise
-        (preview only) one set with the newest poses."""
+        """([{robot id: start pose}], record): one start set per plan candidate. While every robot stands still each
+        pose is the average of its own second of readings; otherwise (preview only) one set with the newest poses."""
         now, moving = self.now(), bool(self._not_still())
         sets = {}
         for r in self.robots:
@@ -1649,8 +1643,7 @@ class SwarmMission(Node):
             sets[self.rid(r)] = split_sets(got, self.plan_candidates) if got else [[self.world_pose(r)]]
         k = min(len(s) for s in sets.values())
         starts = [{i: average_pose(s[j]) for i, s in sets.items()} for j in range(k)]
-        poses = [{i: [round(v, 4) for v in p] for i, p in st.items()} for st in starts]
-        return starts, {'poses_world': poses,
+        return starts, {'poses_world': [{i: [round(v, 4) for v in p] for i, p in st.items()} for st in starts],
                         'readings': [{i: len(s[j]) for i, s in sets.items()} for j in range(k)]}
 
     def _on_configure(self, req, res):

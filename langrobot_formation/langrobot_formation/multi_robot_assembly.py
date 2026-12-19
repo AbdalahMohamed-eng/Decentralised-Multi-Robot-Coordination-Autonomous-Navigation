@@ -52,8 +52,7 @@ class MultiParams:
     ahead_tolerance: float = 0.03     # [m] never run ahead of the schedule by more than this
     lag_soft: float = 0.10            # [m] clock slows down beyond this lag
     lag_hard: float = 0.25            # [m] clock stops at this lag
-    # [m] extra distance used ONLY by the start-delay search (planning_margin_m)
-    planning_margin: float = 0.0
+    planning_margin: float = 0.0      # [m] extra distance used ONLY by the start-delay search (planning_margin_m)
 
     def __post_init__(self):
         if not 0.0 <= self.planning_margin <= 0.5:

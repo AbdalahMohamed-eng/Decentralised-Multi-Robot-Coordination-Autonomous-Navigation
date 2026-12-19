@@ -1,6 +1,4 @@
-"""Table of assemble-CLI Gazebo runs (GAZEBO-EXECUTED, not verified).
-
-Every number is read from the run folders.
+"""Table of assemble-CLI Gazebo runs (GAZEBO-EXECUTED, not verified). Every number is read from the run folders.
 
   python3 -m langrobot_formation.experiment.gazebo_runs_report RUN_DIR [RUN_DIR ...] \
       --spread results/formation/offline_spread_after.json --csv results/formation/gazebo_runs.csv \
@@ -17,9 +15,8 @@ from langrobot_formation.assembly_experiment import seed_from_launch_log
 from langrobot_formation.assembly_params import end_state
 
 LABEL = 'GAZEBO-EXECUTED (not verified: the owner checks the screenshots)'
-COLUMNS = ('formation', 'layout', 'robots', 'spacing_m', 'commit', 'dirty_files', 'noise_seed',
-           'noise_seed_source', 'end_state', 'priority_rule', 'assignment', 'offline_exact_makespan_s',
-           'online_plan_makespan_s',
+COLUMNS = ('formation', 'layout', 'robots', 'spacing_m', 'commit', 'dirty_files', 'noise_seed', 'noise_seed_source',
+           'end_state', 'priority_rule', 'assignment', 'offline_exact_makespan_s', 'online_plan_makespan_s',
            'online_candidates_makespan_s', 'planning_delay_s', 'moving_time_s', 'assembled_from_request_s',
            'min_footprint_gap_m', 'min_obstacle_gap_m', 'collisions', 'contacts', 'realtime_factor',
            'session_wall_min', 'offline_spread_min_s', 'offline_spread_max_s', 'online_plan_in_offline_range',
@@ -78,8 +75,7 @@ def run_row(run_dir: str, spread: dict) -> dict:
     if plan and not plan.get('assemblable'):
         state = 'INFEASIBLE'
     elif not os.path.exists(os.path.join(run_dir, 'session', 'launch.log')):
-        # e.g. the simulation lock was held by another session: nothing was launched
-        state = 'NOT_STARTED'
+        state = 'NOT_STARTED'          # e.g. the simulation lock was held by another session: nothing was launched
     else:
         state = end_state(res)
     seed, seed_src = noise_seed(run_dir, man)
@@ -99,10 +95,8 @@ def run_row(run_dir: str, spread: dict) -> dict:
         'offline_exact_makespan_s': plan.get('planned_makespan_s'), 'online_plan_makespan_s': online,
         'online_candidates_makespan_s': json.dumps(cand) if cand is not None else '',
         'planning_delay_s': a.get('planning_latency_s'), 'moving_time_s': a.get('executing_to_assembled_s'),
-        'assembled_from_request_s': a.get('assembled_at_s'),
-        'min_footprint_gap_m': a.get('min_footprint_gap_m'),
-        'min_obstacle_gap_m': a.get('min_obstacle_gap_m'),
-        'collisions': len(a.get('collisions', [])) if a else '',
+        'assembled_from_request_s': a.get('assembled_at_s'), 'min_footprint_gap_m': a.get('min_footprint_gap_m'),
+        'min_obstacle_gap_m': a.get('min_obstacle_gap_m'), 'collisions': len(a.get('collisions', [])) if a else '',
         'contacts': len(a.get('contacts', [])) if a else '',
         'realtime_factor': _get(res, 'realtime_factor', 'rtf_overall'),
         'session_wall_min': round(res['wall_total_s'] / 60, 1) if res and res.get('wall_total_s') else '',
@@ -118,21 +112,18 @@ def markdown(rows: list, spread_path: Optional[str]) -> str:
     def f(v):
         return '-' if v in (None, '') else str(v)
     out = ['# Gazebo runs: one assembly per formation', '', f'**Label: {LABEL}.**', '',
-           'One run per formation is one random draw of the positioning noise: '
-           'no ranking is claimed from these runs; '
-           'the ranking uses the offline medians with their spread (OFFLINE_SPREAD.md). '
+           'One run per formation is one random draw of the positioning noise: no ranking is claimed from these '
+           'runs; the ranking uses the offline medians with their spread (OFFLINE_SPREAD.md). '
            'Simulated, not real-world.', '',
            f"Offline range compared against: `{spread_path or 'none'}`.", '',
-           '| formation | end state | offline exact [s] | online plan [s] | offline range [s] | in range '
-           '| planning delay [s] | moving [s] | assembled from request [s] | min footprint gap [m] '
-           '| min obstacle gap [m] | collisions | RTF | wall [min] |', '|' + '---|' * 14]
+           '| formation | end state | offline exact [s] | online plan [s] | offline range [s] | in range | planning '
+           'delay [s] | moving [s] | assembled from request [s] | min footprint gap [m] | min obstacle gap [m] '
+           '| collisions | RTF | wall [min] |', '|' + '---|' * 14]
     for r in rows:
-        lo, hi = r['offline_spread_min_s'], r['offline_spread_max_s']
-        rng = '-' if lo is None else f'{lo}-{hi}'
+        rng = '-' if r['offline_spread_min_s'] is None else f"{r['offline_spread_min_s']}-{r['offline_spread_max_s']}"
         out.append(f"| {r['formation']} | {r['end_state']} | {f(r['offline_exact_makespan_s'])} "
                    f"| {f(r['online_plan_makespan_s'])} | {rng} | {r['online_plan_in_offline_range']} "
-                   f"| {f(r['planning_delay_s'])} | {f(r['moving_time_s'])} "
-                   f"| {f(r['assembled_from_request_s'])} "
+                   f"| {f(r['planning_delay_s'])} | {f(r['moving_time_s'])} | {f(r['assembled_from_request_s'])} "
                    f"| {f(r['min_footprint_gap_m'])} | {f(r['min_obstacle_gap_m'])} | {f(r['collisions'])} "
                    f"| {f(r['realtime_factor'])} | {f(r['session_wall_min'])} |")
     out += ['', '## Per run', '']
@@ -141,8 +132,7 @@ def markdown(rows: list, spread_path: Optional[str]) -> str:
                    f"{r['dirty_files']}), noise seed {r['noise_seed']} ({r['noise_seed_source']}), "
                    f"priority rule {f(r['priority_rule'])}, "
                    f"assignment {f(r['assignment'])}, candidates {f(r['online_candidates_makespan_s'])}. "
-                   f"Run folder `{r['run_dir']}`"
-                   + (f"; screenshots `{r['screens']}`" if r['screens'] else '')
+                   f"Run folder `{r['run_dir']}`" + (f"; screenshots `{r['screens']}`" if r['screens'] else '')
                    + (f". Reason: {r['reason']}" if r['reason'] else '') + '.')
     return '\n'.join(out) + '\n'
 
@@ -150,8 +140,7 @@ def markdown(rows: list, spread_path: Optional[str]) -> str:
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('runs', nargs='+')
-    ap.add_argument('--spread', default=None,
-                    help='offline_spread_<tag>.json to compare the online plan with')
+    ap.add_argument('--spread', default=None, help='offline_spread_<tag>.json to compare the online plan with')
     ap.add_argument('--csv', required=True)
     ap.add_argument('--md', required=True)
     a = ap.parse_args(argv)

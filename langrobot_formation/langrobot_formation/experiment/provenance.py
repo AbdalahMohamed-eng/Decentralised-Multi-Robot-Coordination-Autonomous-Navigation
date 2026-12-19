@@ -24,8 +24,7 @@ def code_provenance(pkg_dir: 'str | None' = None) -> dict:
     """{'commit', 'branch', 'dirty_files', 'code_sha256'} of the langrobot_formation sources in use."""
     pkg = os.path.realpath(pkg_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     status = _git(pkg, 'status', '--porcelain', '--untracked-files=no')
-    return {'commit': _git(pkg, 'rev-parse', 'HEAD'),
-            'branch': _git(pkg, 'rev-parse', '--abbrev-ref', 'HEAD'),
+    return {'commit': _git(pkg, 'rev-parse', 'HEAD'), 'branch': _git(pkg, 'rev-parse', '--abbrev-ref', 'HEAD'),
             'dirty_files': [ln for ln in status.splitlines() if ln.strip()],
             'code_sha256': {f: sha256_file(os.path.join(pkg, f)) for f in FILES
                             if os.path.exists(os.path.join(pkg, f))}}

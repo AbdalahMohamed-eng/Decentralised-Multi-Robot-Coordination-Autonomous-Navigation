@@ -7,7 +7,6 @@ The first file is the reference (BEFORE); each later file is compared with it pa
 import argparse
 import json
 import os
-from itertools import pairwise
 from typing import Optional
 
 Row = dict
@@ -29,14 +28,12 @@ def variant_name(doc: dict, rows_key: str = 'rows') -> str:
 
 
 def limit_draws(doc: dict, n: int) -> dict:
-    """The same run summarised over its first ``n`` draws only.
-
-    Draw d has the same noise in every run with the same base seed, so two runs cut to the same n are
-    compared on identical inputs."""
+    """The same run summarised over its first ``n`` draws only (draw d has the same noise in every run with the
+    same base seed, so two runs cut to the same n are compared on identical inputs)."""
     from langrobot_formation.experiment.assembly_plan_spread import best_of, summarise_pair
     if n >= doc['draws']:
         return doc
-    by: dict[tuple, list] = {}
+    by = {}
     for p in doc['plans']:
         by.setdefault((p['formation'], p['layout']), []).append(p)
 
@@ -44,8 +41,7 @@ def limit_draws(doc: dict, n: int) -> dict:
         out = []
         for (f, lay), plans in sorted(by.items(), key=lambda kv: (kv[0][1], kv[0][0])):
             exact = next(p for p in plans if p['draw'] == -1)
-            draws = [best_of([p for p in plans if p['draw'] == d and p.get('candidate', 0) < k])
-                     for d in range(n)]
+            draws = [best_of([p for p in plans if p['draw'] == d and p.get('candidate', 0) < k]) for d in range(n)]
             out.append(summarise_pair(f, lay, exact, draws))
         return out
     return dict(doc, draws=n, rows=table(doc['candidates']), rows_first=table(1))
@@ -63,12 +59,11 @@ def ranking(rows: list, layout: int) -> list:
 
 
 def pair_table(rows: list) -> list:
-    out = ['| layout | formation | status | exact [s] | min | p25 | median | p75 | max | std '
-           '| spread (max-min) | infeasible draws | reason |', '|' + '---|' * 13]
+    out = ['| layout | formation | status | exact [s] | min | p25 | median | p75 | max | std | spread (max-min) '
+           '| infeasible draws | reason |', '|' + '---|' * 13]
     for r in sorted(rows, key=_key):
-        out.append(f"| {r['layout']} | {r['formation']} | {r['status']} | {_fmt(r['exact_s'])} "
-                   f"| {_fmt(r['min_s'])} | {_fmt(r['p25_s'])} | {_fmt(r['median_s'])} "
-                   f"| {_fmt(r['p75_s'])} | {_fmt(r['max_s'])} "
+        out.append(f"| {r['layout']} | {r['formation']} | {r['status']} | {_fmt(r['exact_s'])} | {_fmt(r['min_s'])} "
+                   f"| {_fmt(r['p25_s'])} | {_fmt(r['median_s'])} | {_fmt(r['p75_s'])} | {_fmt(r['max_s'])} "
                    f"| {_fmt(r['std_s'])} | {_fmt(r['spread_s'])} | {r['n_infeasible_draws']}/{r['n_draws']} "
                    f"| {r['reason'] or ''} |")
     return out
@@ -77,8 +72,8 @@ def pair_table(rows: list) -> list:
 def compare_table(ref: list, other: list) -> list:
     """Per pair: spread and median of the reference and the other variant, and the change."""
     by = {_key(r): r for r in other}
-    out = ['| layout | formation | spread BEFORE [s] | spread AFTER [s] | change [s] | median BEFORE '
-           '| median AFTER | infeasible draws BEFORE -> AFTER |', '|' + '---|' * 8]
+    out = ['| layout | formation | spread BEFORE [s] | spread AFTER [s] | change [s] | median BEFORE | median AFTER '
+           '| infeasible draws BEFORE -> AFTER |', '|' + '---|' * 8]
     for r in sorted(ref, key=_key):
         o = by.get(_key(r))
         if o is None:
@@ -91,30 +86,26 @@ def compare_table(ref: list, other: list) -> list:
 
 
 def summary(ref: list, other: list) -> dict:
-    """Counts over pairs present and ASSEMBLABLE in both.
-
-    Spread smaller / larger / equal, and the pairs that became infeasible."""
+    """Counts over pairs present and ASSEMBLABLE in both: spread smaller / larger / equal, newly infeasible."""
     by = {_key(r): r for r in other}
-    counts = {'pairs': 0, 'smaller': 0, 'larger': 0, 'equal': 0}
-    newly_infeasible: list[str] = []
+    s = {'pairs': 0, 'smaller': 0, 'larger': 0, 'equal': 0, 'newly_infeasible': [], 'median_change_of_spread_s': None}
     changes = []
     for r in ref:
         o = by.get(_key(r))
         if o is None:
             continue
         if r['status'] == 'ASSEMBLABLE' and o['status'] != 'ASSEMBLABLE':
-            newly_infeasible.append(f"{r['formation']}@L{r['layout']}")
+            s['newly_infeasible'].append(f"{r['formation']}@L{r['layout']}")
         if r['spread_s'] is None or o['spread_s'] is None:
             continue
-        counts['pairs'] += 1
+        s['pairs'] += 1
         d = round(o['spread_s'] - r['spread_s'], 2)
         changes.append(d)
-        counts['smaller' if d < 0 else 'larger' if d > 0 else 'equal'] += 1
-    median = None
+        s['smaller' if d < 0 else 'larger' if d > 0 else 'equal'] += 1
     if changes:
-        c, h = sorted(changes), len(changes) // 2
-        median = c[h] if len(c) % 2 else (c[h - 1] + c[h]) / 2
-    return dict(counts, newly_infeasible=newly_infeasible, median_change_of_spread_s=median)
+        c = sorted(changes)
+        s['median_change_of_spread_s'] = c[len(c) // 2] if len(c) % 2 else (c[len(c) // 2 - 1] + c[len(c) // 2]) / 2
+    return s
 
 
 def ranking_lines(rows: list, layouts: list) -> list:
@@ -124,12 +115,11 @@ def ranking_lines(rows: list, layouts: list) -> list:
         bad = sorted(r['formation'] for r in rows if r['layout'] == lay and r['status'] != 'ASSEMBLABLE')
         txt = ', '.join(f"{i + 1}. {r['formation']} {r['median_s']:.1f} s [{r['min_s']:.1f}-{r['max_s']:.1f}]"
                         for i, r in enumerate(rk))
-        tied = [f"{a['formation']}/{b['formation']}" for a, b in pairwise(rk) if overlaps(a, b)]
-        infeasible = f'; INFEASIBLE: {", ".join(bad)}' if bad else ''
-        out.append(f'- Layout {lay}: {txt or "none assemblable"}' + infeasible)
+        tied = [f"{a['formation']}/{b['formation']}" for a, b in zip(rk, rk[1:]) if overlaps(a, b)]
+        out.append(f'- Layout {lay}: {txt or "none assemblable"}' + (f'; INFEASIBLE: {", ".join(bad)}' if bad else ''))
         if rk and len(rk) > 1 and overlaps(rk[0], rk[1]):
-            out.append(f"  - No clear winner: {rk[0]['formation']} and {rk[1]['formation']} overlap "
-                       f"within their min-max range. Overlapping neighbours: {', '.join(tied)}.")
+            out.append(f"  - No clear winner: {rk[0]['formation']} and {rk[1]['formation']} overlap within their "
+                       f"min-max range. Overlapping neighbours: {', '.join(tied)}.")
         elif tied:
             out.append(f"  - {rk[0]['formation']} is ahead of every other formation's range; overlapping "
                        f"neighbours further down: {', '.join(tied)}.")
@@ -142,21 +132,19 @@ def render(docs: list, paths: list) -> str:
              f"**Label: {ref['label']}.** Nothing here ran in Gazebo. Generated by "
              '`python3 -m langrobot_formation.experiment.spread_report` from the files listed below.', '',
              '## Method', '',
-             "- Planner: `assembly_experiment.OfflinePlanner.plan` (the mission's `find_assembly`), "
-             "warehouse, 7 robots, spacing 0.8 m (circle: neighbour distance 0.8 m), "
-             "rendezvous from swarm_warehouse.yaml.",
+             "- Planner: `assembly_experiment.OfflinePlanner.plan` (the mission's `find_assembly`), warehouse, "
+             "7 robots, spacing 0.8 m (circle: neighbour distance 0.8 m), rendezvous from swarm_warehouse.yaml.",
              f"- Noise: every reading = spawn pose + N(0, {ref['sigma_xy_m']} m) in x and y, N(0, "
              f"{ref['sigma_yaw_rad']} rad) in yaw (sim_positioning defaults). {ref['draws']} draws per pair, "
              f"base seed {ref['base_seed']}; the same draw is used for every formation of a layout.",
-             '- The raw 2 cm is pessimistic: the mission reads a low-pass filtered fix '
-             '(alpha 0.2, stationary std about 0.7 cm; CODE_REVIEW.md finding h).',
+             '- The raw 2 cm is pessimistic: the mission reads a low-pass filtered fix (alpha 0.2, stationary '
+             'std about 0.7 cm; CODE_REVIEW.md finding h).',
              "- 'exact' = plan from the exact spawn poses (the old single 'planned' number).", '']
     lines += ['## Result files', '']
-    for d, p in zip(docs, paths, strict=True):
+    for d, p in zip(docs, paths):
         lines.append(f"- `{p}`: {variant_name(d)}; commit {d['planner_commit'][:10]}, dirty files "
                      f"{len(d.get('git_dirty_files', [])) if 'git_dirty_files' in d else 'not recorded'}, "
-                     f"multi_robot_assembly sha256 {d['multi_robot_assembly_sha256'][:12]}, "
-                     f"wall {d['wall_s']:.0f} s")
+                     f"multi_robot_assembly sha256 {d['multi_robot_assembly_sha256'][:12]}, wall {d['wall_s']:.0f} s")
     variants = []
     for d in docs:
         variants.append((variant_name(d), d['rows'], d))
@@ -169,8 +157,7 @@ def render(docs: list, paths: list) -> str:
         s = summary(variants[0][1], rows)
         lines += [f'### {name}', '',
                   f"Pairs compared: {s['pairs']}; spread smaller in {s['smaller']}, larger in {s['larger']}, "
-                  f"equal in {s['equal']}; "
-                  f"median change of the spread {_fmt(s['median_change_of_spread_s'])} s; "
+                  f"equal in {s['equal']}; median change of the spread {_fmt(s['median_change_of_spread_s'])} s; "
                   f"newly infeasible: {', '.join(s['newly_infeasible']) or 'none'}.", '']
         lines += compare_table(variants[0][1], rows) + ['']
     lines += ['## Ranking per layout by median (PLANNED)', '']

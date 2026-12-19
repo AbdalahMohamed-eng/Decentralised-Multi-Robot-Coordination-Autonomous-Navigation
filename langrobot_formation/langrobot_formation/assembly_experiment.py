@@ -171,9 +171,7 @@ class OfflinePlanner:
         return layout_from_poses(seed, poses, self.namespaces)
 
     def plan(self, formation, layout, params=None):
-        """-> dict with label PLANNED; level / reason are the planner's own.
-
-        ``params``: catalogue parameters."""
+        """-> dict with label PLANNED; level / reason are the planner's own. ``params``: catalogue parameters."""
         from langrobot_formation import formation_catalog as fc
         from langrobot_formation.multi_robot_assembly import schedule_record
 
