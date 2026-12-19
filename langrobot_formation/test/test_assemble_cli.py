@@ -69,3 +69,16 @@ def test_end_states():
     frozen = {'status': 'FAILED', 'reason': 'plan state FROZEN: separation 0.31 m between a and b (< 0.38 m)'}
     assert ap.end_state({'ready': True, 'assembly': frozen}) == 'SAFETY_FAILURE'
     assert ap.end_state({'ready': True, 'assembly': {'status': 'FAILED', 'reason': 'TIMEOUT'}}) == 'ASSEMBLY_FAILED'
+
+
+def test_offline_spread_uses_the_mission_planner_input():
+    import os
+    path = os.path.join(os.path.dirname(__file__), '..', '..', 'langrobot_bringup', 'config', 'swarm_warehouse.yaml')
+    assert cli.mission_input(path) == (10, 2)       # assembly.planning: pose_samples, candidates
+
+
+def test_code_provenance_is_taken_from_this_checkout():
+    from langrobot_formation.experiment.provenance import code_provenance
+    p = code_provenance()
+    assert len(p['commit']) == 40 and isinstance(p['dirty_files'], list)
+    assert len(p['code_sha256']['multi_robot_assembly.py']) == 64

@@ -96,10 +96,23 @@ def plan_offline(req, robots_file, swarm_file, world, poses=None):
     return planner.plan(req.formation, layout, req.catalogue_params())
 
 
+def mission_input(swarm_file):
+    """(pose readings averaged, plan candidates) the mission uses (assembly.planning in the swarm config)."""
+    import yaml
+    with open(swarm_file) as fh:
+        plan_cfg = (yaml.safe_load(fh).get('assembly', {}) or {}).get('planning', {}) or {}
+    return max(1, int(plan_cfg.get('pose_samples', 1))), max(1, int(plan_cfg.get('candidates', 1)))
+
+
 def _noisy_plan(job):
-    from langrobot_formation.experiment.assembly_plan_spread import noisy_poses
+    """The plan the mission would keep for one noisy draw: like the mission, every candidate averages its own
+    readings and the shortest feasible candidate wins."""
+    from langrobot_formation.experiment.assembly_plan_spread import best_of, noisy_poses
     req, files, draw = job
-    return plan_offline(req, *files, poses=lambda p: noisy_poses(p, req.seed, req.layout, draw))
+    samples, candidates = mission_input(files[1])
+    plans = [plan_offline(req, *files, poses=lambda p, c=c: noisy_poses(
+        p, req.seed, req.layout, draw if c == 0 else f'{draw}/{c}', samples)) for c in range(candidates)]
+    return best_of(plans)
 
 
 def print_plan(plan, out=print):
@@ -121,7 +134,9 @@ def print_spread(req, files, draws):
     if r['status'] == 'INFEASIBLE':
         print(f'PLANNED spread: all {draws} noisy plans are infeasible: {r["reason"]}')
     else:
-        print(f'PLANNED spread over {draws} noisy start poses (seed {req.seed}): {r["min_s"]}-{r["max_s"]} s, '
+        samples, candidates = mission_input(files[1])
+        print(f'PLANNED spread over {draws} noisy start poses (seed {req.seed}; {samples} readings averaged, '
+              f'best of {candidates} plans, as the mission): {r["min_s"]}-{r["max_s"]} s, '
               f'median {r["median_s"]} s, {r["n_infeasible_draws"]} infeasible')
 
 
@@ -188,10 +203,12 @@ def main(argv=None):
     os.makedirs(run_dir)
     world = os.path.join(share('ackermann_simulation'), 'worlds', 'warehouse.sdf')
     files = (*write_configs(req, share('langrobot_bringup'), run_dir), world)
+    from langrobot_formation.experiment.provenance import code_provenance
+    code = code_provenance()           # before anything is launched: the code this run executes
     plan = plan_offline(req, *files)
     with open(os.path.join(run_dir, 'request.json'), 'x') as fh:
-        json.dump(dict(req.to_dict(), mode=mode, command=sys.argv if argv is None else list(argv), plan=plan), fh,
-                  indent=1)
+        json.dump(dict(req.to_dict(), mode=mode, command=sys.argv if argv is None else list(argv),
+                       code_at_request=code, plan=plan), fh, indent=1)
     if not plan['assemblable']:
         print(f'INFEASIBLE (planned, offline): {plan["reason"]}')
         return EXIT_INFEASIBLE
