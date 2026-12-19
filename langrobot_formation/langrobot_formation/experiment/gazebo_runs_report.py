@@ -47,7 +47,9 @@ def spread_rows(path: Optional[str]) -> dict:
 def in_range(value: Optional[float], row: Optional[dict]) -> str:
     if value is None or not row or row.get('min_s') is None:
         return 'n/a'
-    return 'inside' if row['min_s'] <= value <= row['max_s'] else 'outside'
+    if value < row['min_s']:
+        return 'below'
+    return 'above' if value > row['max_s'] else 'inside'
 
 
 def noise_seed(run_dir: str, manifest: dict) -> 'tuple[Optional[int], str]':
@@ -72,8 +74,8 @@ def run_row(run_dir: str, spread: dict) -> dict:
     m = _get(a, 'plan', 'metrics', default={}) or {}
     if plan and not plan.get('assemblable'):
         state = 'INFEASIBLE'
-    elif not os.path.isdir(os.path.join(run_dir, 'session')):
-        state = 'NOT_STARTED'          # e.g. the simulation lock was held by another session: no simulation ran
+    elif not os.path.exists(os.path.join(run_dir, 'session', 'launch.log')):
+        state = 'NOT_STARTED'          # e.g. the simulation lock was held by another session: nothing was launched
     else:
         state = end_state(res)
     seed, seed_src = noise_seed(run_dir, man)

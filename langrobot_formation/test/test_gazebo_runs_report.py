@@ -29,15 +29,18 @@ def test_assembled_run_is_compared_with_the_offline_range(tmp_path):
         'ready': True, 'wall_total_s': 600, 'realtime_factor': {'rtf_overall': 0.2},
         'assembly': {'status': 'ASSEMBLED', 'collisions': [], 'contacts': [], 'planning_latency_s': 9.5,
                      'executing_to_assembled_s': 80.0, 'assembled_at_s': 89.5, 'plan': {'metrics': metrics}}})
+    open(os.path.join(d, 'session', 'launch.log'), 'w').close()
     r = gr.run_row(d, {('v', 2): {'min_s': 64.6, 'max_s': 82.2}})
-    assert r['end_state'] == 'ASSEMBLED' and r['online_plan_in_offline_range'] == 'outside'
+    assert r['end_state'] == 'ASSEMBLED' and r['online_plan_in_offline_range'] == 'above'
     assert json.loads(r['poses_used']) == {'1': [0.01, 0, 0]} and r['session_wall_min'] == 10.0
-    assert '| v | ASSEMBLED | 69.1 | 90.0 | 64.6-82.2 | outside |' in gr.markdown([r], None)
+    assert '| v | ASSEMBLED | 69.1 | 90.0 | 64.6-82.2 | above |' in gr.markdown([r], None)
 
 
 def test_lock_refused_request_is_not_started(tmp_path):
     d = str(tmp_path / 'cross')
     _write(os.path.join(d, 'request.json'), {'formation': 'cross', 'layout': 2, 'plan': {'assemblable': True}})
+    assert gr.run_row(d, {})['end_state'] == 'NOT_STARTED'
+    os.makedirs(os.path.join(d, 'session'))              # sim_run.sh creates the folder before it takes the lock
     assert gr.run_row(d, {})['end_state'] == 'NOT_STARTED'
 
 
