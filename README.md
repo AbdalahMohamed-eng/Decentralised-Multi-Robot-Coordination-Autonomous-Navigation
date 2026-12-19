@@ -6,6 +6,10 @@ https://github.com/user-attachments/assets/e6bd4e8a-4d1e-4b4b-9aa2-46936400d83f
 
 ---
 
+
+> **LangRobot formation assembly (simulation):** seven robots assemble a user-chosen formation from scattered
+> starts. How to run it, parameters, results and limitations: [docs/formation/README.md](docs/formation/README.md).
+
 ## Features
 
 - **Custom `ros2_control` Hardware Interface** — Serial (UART) for drive motors, encoders & IMU; I2C for steering servo.

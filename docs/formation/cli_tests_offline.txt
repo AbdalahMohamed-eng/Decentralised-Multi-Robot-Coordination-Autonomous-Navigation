@@ -77,3 +77,81 @@ $ ros2 run langrobot_formation assemble --formation row --offline-only --draws 0
 INFEASIBLE (planned, offline): slot 6 at (0.00, -2.40): obstacle clearance 0.21 m < required 0.27 m
 [ros2run]: Process exited with failure 3
 [exit 3]
+
+# --offline-only and --help, 2026-12-19T17:23:15+02:00, commit 2abff91
+
+$ ros2 run langrobot_formation assemble --formation column --offline-only --draws 3 --seed 2 --out /tmp/claude-1000/s/250528104817/scratchpad/cli
+{"formation": "column", "robots": 7, "spacing": 0.8, "layout": 2, "seed": 2, "catalogue_params": {"spacing": 0.8}, "mode": "offline only"}
+PLANNED (offline, exact start poses, not executed): 81.1 s, can be driven after assembly
+  robot  slot  start delay [s]  drive time [s]
+      1     0              0.0            68.7
+      3     1             12.5            56.7
+      4     2             23.5            45.7
+      6     3             36.0            43.4
+      5     4             40.0            41.0
+      2     5             35.0            46.0
+      7     6             46.0            35.1
+PLANNED spread over 3 noisy start poses (seed 2; 10 readings averaged, best of 2 plans, as the mission): 67.9-91.1 s, median 71.5 s, 0 infeasible
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --formation v --offline-only --draws 3 --seed 2 --out /tmp/claude-1000/s/250528104817/scratchpad/cli
+{"formation": "v", "robots": 7, "spacing": 0.8, "layout": 2, "seed": 2, "catalogue_params": {"spacing": 0.8}, "mode": "offline only"}
+PLANNED (offline, exact start poses, not executed): 69.1 s, cannot be driven after assembly
+  robot  slot  start delay [s]  drive time [s]
+      1     0              0.0            68.7
+      6     1              0.0            38.2
+      3     2             12.5            56.6
+      4     3             20.5            43.6
+      5     4             14.5            18.2
+      2     5             26.5            37.9
+      7     6             34.0            29.1
+PLANNED spread over 3 noisy start poses (seed 2; 10 readings averaged, best of 2 plans, as the mission): 67.5-70.8 s, median 70.5 s, 0 infeasible
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --formation diamond --offline-only --draws 3 --seed 2 --out /tmp/claude-1000/s/250528104817/scratchpad/cli
+{"formation": "diamond", "robots": 7, "spacing": 0.8, "layout": 2, "seed": 2, "catalogue_params": {"spacing": 0.8}, "mode": "offline only"}
+PLANNED (offline, exact start poses, not executed): 68.7 s, cannot be driven after assembly
+  robot  slot  start delay [s]  drive time [s]
+      1     0              0.0            68.7
+      4     1             26.0            42.4
+      3     2             15.0            53.5
+      6     3             23.0            45.5
+      2     4             26.5            42.0
+      5     5             29.0            38.6
+      7     6             28.0            40.5
+PLANNED spread over 3 noisy start poses (seed 2; 10 readings averaged, best of 2 plans, as the mission): 85.6-94.8 s, median 90.0 s, 0 infeasible
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --help
+usage: assemble [-h] --formation NAME [--robots N] [--spacing METRES]
+                [--layout L] [--seed INT] [--gui | --headless]
+                [--offline-only | --dry-run] [--draws N] [--out DIR]
+
+Assemble the robots into a formation in the warehouse simulation.
+
+Examples
+  assemble --formation diamond                              Gazebo + RViz, 7 robots, 0.8 m apart, layout 2
+  assemble --formation wedge --layout 4 --offline-only      plan only: predicted schedule and its spread
+  assemble --formation column --robots 5 --spacing 1.0 --headless --seed 11
+  assemble --formation v --dry-run                          check the arguments, print the configuration
+
+Exit codes: 0 done / assembled, 1 session failed, 2 wrong arguments, 3 INFEASIBLE (nothing was started).
+
+options:
+  -h, --help        show this help message and exit
+  --formation NAME  one of: column, row, two_teams, double_column, v, wedge,
+                    circle, diamond, cross
+  --robots N        number of robots, 2..7; some formations need more than 2
+                    (default 7)
+  --spacing METRES  distance between neighbouring robots, above 0 and up to
+                    10; below 0.53 is physically impossible (default 0.8)
+  --layout L        scattered start layout, 1..5 (default 2)
+  --seed INT        positioning-noise seed, 0..2147483647 (default: random,
+                    printed and logged)
+  --gui             open Gazebo and RViz (default)
+  --headless        no windows and no screenshots
+  --offline-only    plan and print the schedule, start nothing
+  --dry-run         check the arguments and print the configuration only
+  --draws N         --offline-only: noisy plans, 0..50 (default 5)
+  --out DIR         results (default ~/.ros/langrobot_assembly)
+[exit 0]

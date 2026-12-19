@@ -154,3 +154,36 @@ Evidence (pilot G, `sessions/circle_a1_uf_assemble_warehouse_circle_2_s2/`, `res
 - Pilot A direct D-03 on column / two_teams: real drives of 4 m from the anchor with ground-truth error 0.18 / 0.24 m,
   but the status is not goal-specific and 4 m is short; treated as UNRELIABLE until re-run with the new nav session.
 - Assembly numbers (planned, executed, gaps, passes) are unaffected.
+
+## 11. Formation assembly, one run per formation via the `assemble` CLI (2026-12-19, GAZEBO-EXECUTED, NOT verified)
+
+Label: **GAZEBO-EXECUTED, not verified** (the owner verifies from the Gazebo and RViz screenshots). Simulated, not
+real-world. One run per formation = one noise draw; no ranking is claimed from it (see docs/formation/OFFLINE_SPREAD.md).
+
+- Code: commit `16a6141` (clean tree, recorded in every `request.json` before launch), branch `feature/formation-assembly`,
+  overlay `~/ackermann_ws/assembly_dev/ws` (symlink install). Gazebo Fortress, GUI + RViz open, layout 2, noise seed 2,
+  7 robots, spacing 0.8 m, hold 10 s, tolerance 0.15 m.
+- Command (one per formation, fresh simulation each, one at a time):
+  `OUT=~/ackermann_ws/validation_logs/20261219/formation_cli_seed2_l2 SEED=2 LAYOUT=2 scripts/formation_gazebo_runs.sh <formation>`
+  (= `scripts/assemble.sh --formation <f> --layout 2 --seed 2 --gui --out <OUT>`).
+- Evidence per run: `<OUT>/<stamp>_<formation>_n7_sp0.8_l2/session/{manifest.json,result.json,launch.log,probe.log}`;
+  `ros2 node list` and `ros2 topic hz /clock` at start / assembled are in `result.json` (`evidence_*`); screenshots
+  `session/screens/{start_scattered,assembled,end}/{gazebo,rviz}.png`, SHA-256 list `results/formation/gazebo_screens_sha256.txt`.
+- Table: `docs/formation/GAZEBO_RUNS.md`, `results/formation/gazebo_runs.csv`.
+
+| Formation | End state | Assembled from request [s] (sim) | Collisions | Screenshot note (my reading, to be checked) |
+|---|---|---|---|---|
+| row | INFEASIBLE (no session): slot 6 clearance 0.21 m < 0.27 m | - | - | - |
+| column | ASSEMBLED | 78.1 | 0 | Gazebo end: 5 of 7 in frame (rear 2 below the edge) |
+| two_teams | ASSEMBLED | 78.3 | 0 | Gazebo end: 4 of 7 in frame |
+| diamond | ASSEMBLED | 93.0 | 0 | 7 of 7 (last one at the edge) |
+| cross | ASSEMBLED | 81.3 | 0 | 7 of 7 (last one at the edge) |
+| double_column | ASSEMBLED | 76.8 | 0 | 7 of 7 |
+| v | ASSEMBLED | 75.8 | 0 | 7 of 7 |
+| wedge | ASSEMBLED | 79.5 | 0 | 7 of 7 |
+| circle | ASSEMBLED | 82.1 | 0 | 7 of 7 |
+
+RViz images use the default `swarm.rviz` (owner decision, 2246eeb): the Displays panel takes half the window and the
+formation is partly cropped. The first attempts of cross, double_column, v, wedge and circle (13:14-13:16) were
+NOT STARTED (the simulation lock was held by another session); their folders are kept and the runs were repeated
+14:11-15:29 on the same commit.
