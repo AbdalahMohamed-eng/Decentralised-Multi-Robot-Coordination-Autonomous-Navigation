@@ -1,0 +1,46 @@
+formation,layout,status,reason,n_draws,n_infeasible_draws,exact_s,min_s,p25_s,median_s,p75_s,max_s,std_s,spread_s
+column,1,ASSEMBLABLE,,10,0,73.7,66.4,69.75,70.5,71.97,75.4,2.7,9.0
+two_teams,1,ASSEMBLABLE,,10,0,65.1,60.1,63.2,66.0,68.22,70.8,3.37,10.7
+diamond,1,ASSEMBLABLE,,10,0,63.3,59.4,62.17,64.35,65.4,68.1,2.77,8.7
+cross,1,ASSEMBLABLE,,10,0,55.1,48.6,51.52,52.95,54.08,55.8,2.15,7.2
+double_column,1,ASSEMBLABLE,,10,0,53.4,47.6,49.73,50.8,51.08,54.3,1.74,6.7
+v,1,ASSEMBLABLE,,10,0,50.1,45.1,48.35,49.1,49.52,51.1,1.91,6.0
+wedge,1,INFEASIBLE,not plannable here: no path for robot 4 to slot 1 (priority nearest_first; slot numbers in priority order),10,10,,,,,,,,
+circle,1,INFEASIBLE,not plannable here: no path for robot 4 to slot 1 (priority nearest_first; slot numbers in priority order),10,10,,,,,,,,
+row,1,INFEASIBLE,"slot 6 at (0.00, -2.40): obstacle clearance 0.21 m < required 0.27 m",10,10,,,,,,,,
+column,2,ASSEMBLABLE,,10,0,81.1,69.6,70.45,70.9,71.97,74.2,1.3,4.6
+two_teams,2,ASSEMBLABLE,,10,0,84.4,68.9,70.0,70.4,71.88,74.2,1.55,5.3
+diamond,2,ASSEMBLABLE,,10,0,68.7,71.0,77.05,87.7,88.52,93.0,8.37,22.0
+cross,2,ASSEMBLABLE,,10,0,74.8,72.6,74.85,75.95,77.1,79.6,1.94,7.0
+double_column,2,ASSEMBLABLE,,10,0,69.4,69.0,70.2,70.45,71.72,74.2,1.85,5.2
+v,2,ASSEMBLABLE,,10,0,69.1,69.5,70.2,71.5,73.95,74.9,2.05,5.4
+wedge,2,ASSEMBLABLE,,10,0,73.4,74.3,77.3,78.3,80.03,81.9,2.54,7.6
+circle,2,ASSEMBLABLE,,10,0,68.7,69.5,69.93,71.1,71.6,73.7,1.48,4.2
+row,2,INFEASIBLE,"slot 6 at (0.00, -2.40): obstacle clearance 0.21 m < required 0.27 m",10,10,,,,,,,,
+column,3,ASSEMBLABLE,,10,0,86.6,76.3,80.08,82.0,83.35,85.9,2.8,9.6
+two_teams,3,ASSEMBLABLE,,10,0,91.3,63.9,65.5,67.9,70.0,84.8,6.39,20.9
+diamond,3,ASSEMBLABLE,,10,0,77.7,58.4,62.12,71.45,72.68,73.2,6.44,14.8
+cross,3,ASSEMBLABLE,,10,0,58.2,58.2,60.55,64.7,67.92,72.2,4.66,14.0
+double_column,3,ASSEMBLABLE,,10,0,61.2,59.4,60.92,61.7,62.0,63.2,1.03,3.8
+v,3,ASSEMBLABLE,,10,0,76.6,59.7,60.82,61.1,66.9,71.1,4.0,11.4
+wedge,3,ASSEMBLABLE,,10,0,66.2,58.7,64.2,64.5,66.55,68.2,2.68,9.5
+circle,3,ASSEMBLABLE,,10,0,73.0,63.0,69.93,72.2,72.5,72.9,3.06,9.9
+row,3,INFEASIBLE,"slot 6 at (0.00, -2.40): obstacle clearance 0.21 m < required 0.27 m",10,10,,,,,,,,
+column,4,ASSEMBLABLE,,10,0,108.6,100.6,108.25,110.15,110.6,111.8,3.29,11.2
+two_teams,4,ASSEMBLABLE,,10,0,83.5,77.2,84.88,85.6,88.77,90.3,3.79,13.1
+diamond,4,ASSEMBLABLE,,10,0,98.1,96.0,96.6,97.5,100.47,101.4,2.13,5.4
+cross,4,ASSEMBLABLE,,10,0,78.1,73.2,76.03,77.05,78.17,79.4,1.8,6.2
+double_column,4,ASSEMBLABLE,,10,0,88.4,76.2,77.75,78.8,85.72,91.6,5.4,15.4
+v,4,ASSEMBLABLE,,10,0,74.9,72.6,74.12,75.55,76.58,78.2,1.76,5.6
+wedge,4,ASSEMBLABLE,,10,0,86.7,83.6,85.35,87.9,88.88,90.5,2.38,6.9
+circle,4,INFEASIBLE,not plannable here: no path for robot 2 to slot 2 (priority nearest_first; slot numbers in priority order),10,10,,,,,,,,
+row,4,INFEASIBLE,"slot 6 at (0.00, -2.40): obstacle clearance 0.21 m < required 0.27 m",10,10,,,,,,,,
+column,5,ASSEMBLABLE,,10,0,68.2,71.0,72.58,74.35,75.42,79.0,2.47,8.0
+two_teams,5,ASSEMBLABLE,,10,0,68.2,65.0,67.4,68.2,70.88,77.1,3.64,12.1
+diamond,5,ASSEMBLABLE,,10,0,67.0,63.8,64.55,65.9,67.45,71.7,2.45,7.9
+cross,5,ASSEMBLABLE,,10,0,68.9,62.8,64.5,66.1,67.85,69.0,2.17,6.2
+double_column,5,ASSEMBLABLE,,10,0,77.8,69.1,72.75,73.35,74.0,78.7,2.42,9.6
+v,5,ASSEMBLABLE,,10,0,66.6,64.0,64.47,66.25,68.22,68.9,1.98,4.9
+wedge,5,ASSEMBLABLE,,10,0,76.8,63.1,64.4,66.15,68.05,75.1,3.6,12.0
+circle,5,ASSEMBLABLE,,10,0,72.8,63.3,65.97,68.2,68.7,71.7,2.52,8.4
+row,5,INFEASIBLE,"slot 6 at (0.00, -2.40): obstacle clearance 0.21 m < required 0.27 m",10,10,,,,,,,,

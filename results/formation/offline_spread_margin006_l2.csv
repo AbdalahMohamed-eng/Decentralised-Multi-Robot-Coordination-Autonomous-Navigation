@@ -1,0 +1,10 @@
+formation,layout,status,reason,n_draws,n_infeasible_draws,exact_s,min_s,p25_s,median_s,p75_s,max_s,std_s,spread_s
+column,2,INFEASIBLE,not plannable here: no path for robot 6 to slot 1 (priority nearest_first; slot numbers in priority order),20,20,,,,,,,,
+two_teams,2,INFEASIBLE,not plannable here: no path for robot 6 to slot 1 (priority nearest_first; slot numbers in priority order),20,20,,,,,,,,
+diamond,2,ASSEMBLABLE,not plannable here: no path for robot 6 to slot 1 (priority nearest_first; slot numbers in priority order),20,16,,93.2,93.65,94.5,95.38,95.9,1.24,2.7
+cross,2,INFEASIBLE,not plannable here: no path for robot 6 to slot 1 (priority nearest_first; slot numbers in priority order),20,20,,,,,,,,
+double_column,2,INFEASIBLE,not plannable here: no path for robot 4 to slot 2 (priority nearest_first; slot numbers in priority order),20,20,,,,,,,,
+v,2,ASSEMBLABLE,not plannable here: no path for robot 3 to slot 4 (priority nearest_first; slot numbers in priority order),20,12,78.7,70.3,79.17,81.0,82.45,83.2,4.53,12.9
+wedge,2,ASSEMBLABLE,not plannable here: no path for robot 4 to slot 2 (priority nearest_first; slot numbers in priority order),20,19,,81.2,81.2,81.2,81.2,81.2,0.0,0.0
+circle,2,INFEASIBLE,not plannable here: no path for robot 4 to slot 2 (priority nearest_first; slot numbers in priority order),20,20,,,,,,,,
+row,2,INFEASIBLE,"slot 6 at (0.00, -2.40): obstacle clearance 0.21 m < required 0.27 m",20,20,,,,,,,,
