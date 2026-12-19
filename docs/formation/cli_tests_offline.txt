@@ -1,0 +1,79 @@
+# assemble CLI offline tests, 2026-12-19T10:07:54+02:00, commit 52f1443
+
+$ ros2 run langrobot_formation assemble --formation diamond --spacing -1
+error: spacing = -1 m is outside (0, 10] m (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation diamond --spacing 0
+error: spacing = 0 m is outside (0, 10] m (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation diamond --spacing 10.01
+error: spacing = 10.01 m is outside (0, 10] m (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation diamond --spacing 0.2
+error: spacing = 0.2 m is below the physical minimum 0.53 m (2 x 0.115 m robot disc + 0.30 m gap) (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation diamond --spacing abc
+error: argument --spacing: invalid float value: 'abc' (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation hexagon
+error: unknown formation 'hexagon'; valid: column, row, two_teams, double_column, v, wedge, circle, diamond, cross (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation column --robots 1
+error: robots = 1 is outside 2..7 (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation column --robots 8
+error: robots = 8 is outside 2..7 (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation cross --robots 4
+error: cross cannot be built with 4 robots: the centre and four arms need at least 5 robots (supported: 5..7) (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation v --layout 6
+error: layout = 6 is not one of 1, 2, 3, 4, 5 (--help shows every option)
+[ros2run]: Process exited with failure 2
+[exit 2]
+
+$ ros2 run langrobot_formation assemble --formation diamond --dry-run
+{"formation": "diamond", "robots": 7, "spacing": 0.8, "layout": 2, "seed": 494236465, "catalogue_params": {"spacing": 0.8}, "mode": "dry run"}
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --formation column --robots 5 --spacing 1.0 --seed 11 --headless --dry-run
+{"formation": "column", "robots": 5, "spacing": 1.0, "layout": 2, "seed": 11, "catalogue_params": {"spacing": 1.0}, "mode": "dry run"}
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --formation wedge --spacing 10 --layout 4 --dry-run
+{"formation": "wedge", "robots": 7, "spacing": 10.0, "layout": 4, "seed": 936131293, "catalogue_params": {"spacing": 10.0}, "mode": "dry run"}
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --formation two_teams --spacing 0.53 --dry-run
+{"formation": "two_teams", "robots": 7, "spacing": 0.53, "layout": 2, "seed": 602764943, "catalogue_params": {"spacing": 0.53}, "mode": "dry run"}
+[exit 0]
+
+$ ros2 run langrobot_formation assemble --formation column --spacing 10 --offline-only --draws 0 --seed 2 --out /tmp/claude-1000/s/250528104817/scratchpad/cli
+{"formation": "column", "robots": 7, "spacing": 10.0, "layout": 2, "seed": 2, "catalogue_params": {"spacing": 10.0}, "mode": "offline only"}
+INFEASIBLE (planned, offline): spacing = 10.0 m outside [0.5, 3.0]
+[ros2run]: Process exited with failure 3
+[exit 3]
+
+$ ros2 run langrobot_formation assemble --formation row --offline-only --draws 0 --seed 2 --out /tmp/claude-1000/s/250528104817/scratchpad/cli
+{"formation": "row", "robots": 7, "spacing": 0.8, "layout": 2, "seed": 2, "catalogue_params": {"spacing": 0.8}, "mode": "offline only"}
+INFEASIBLE (planned, offline): slot 6 at (0.00, -2.40): obstacle clearance 0.21 m < required 0.27 m
+[ros2run]: Process exited with failure 3
+[exit 3]
