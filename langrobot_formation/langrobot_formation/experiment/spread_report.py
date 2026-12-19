@@ -23,7 +23,28 @@ def _fmt(v: Optional[float], nd: int = 1) -> str:
 def variant_name(doc: dict, rows_key: str = 'rows') -> str:
     k = doc['candidates'] if rows_key == 'rows' else 1
     m = doc.get('planning_margin_m', 0.0) or 0.0
-    return f"{doc['tag']}: {doc['samples']} reading(s) averaged, best of {k}, margin {m:g} m"
+    return (f"{doc['tag']}: {doc['samples']} reading(s) averaged, best of {k}, margin {m:g} m, "
+            f"{doc['draws']} draws")
+
+
+def limit_draws(doc: dict, n: int) -> dict:
+    """The same run summarised over its first ``n`` draws only (draw d has the same noise in every run with the
+    same base seed, so two runs cut to the same n are compared on identical inputs)."""
+    from langrobot_formation.experiment.assembly_plan_spread import best_of, summarise_pair
+    if n >= doc['draws']:
+        return doc
+    by = {}
+    for p in doc['plans']:
+        by.setdefault((p['formation'], p['layout']), []).append(p)
+
+    def table(k):
+        out = []
+        for (f, lay), plans in sorted(by.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+            exact = next(p for p in plans if p['draw'] == -1)
+            draws = [best_of([p for p in plans if p['draw'] == d and p.get('candidate', 0) < k]) for d in range(n)]
+            out.append(summarise_pair(f, lay, exact, draws))
+        return out
+    return dict(doc, draws=n, rows=table(doc['candidates']), rows_first=table(1))
 
 
 def overlaps(a: Row, b: Row) -> bool:
@@ -152,11 +173,13 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('files', nargs='+', help='offline_spread_<tag>.json files; the first is the reference')
     ap.add_argument('--out', required=True)
+    ap.add_argument('--draws', type=int, default=None, help='use only the first N draws of every file')
     a = ap.parse_args(argv)
     docs = []
     for p in a.files:
         with open(p) as fh:
-            docs.append(json.load(fh))
+            d = json.load(fh)
+        docs.append(limit_draws(d, a.draws) if a.draws else d)
     with open(a.out, 'w') as fh:
         fh.write(render(docs, [os.path.relpath(p) for p in a.files]) + '\n')
     print(f'wrote {a.out}')

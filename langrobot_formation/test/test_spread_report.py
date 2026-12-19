@@ -31,3 +31,16 @@ def test_ranking_by_median_and_overlap_is_reported():
 
 def test_no_overlap_is_not_called_a_tie():
     assert not sr.overlaps(row('a', 1, 50, 52, 55), row('b', 1, 60, 62, 65))
+
+
+def test_limit_draws_uses_the_first_draws_and_the_best_candidate():
+    def plan(d, c, t, ok=True):
+        return {'formation': 'v', 'layout': 2, 'draw': d, 'candidate': c, 'assemblable': ok,
+                'planned_makespan_s': t, 'reason': '' if ok else 'no path'}
+    plans = [plan(-1, 0, 70.0)] + [plan(d, c, 60.0 + 10 * d + c) for d in range(3) for c in range(2)]
+    doc = {'draws': 3, 'candidates': 2, 'plans': plans, 'rows': [], 'rows_first': []}
+    cut = sr.limit_draws(doc, 2)
+    assert cut['draws'] == 2
+    assert (cut['rows'][0]['min_s'], cut['rows'][0]['max_s']) == (60.0, 70.0)          # best of the 2 candidates
+    assert (cut['rows_first'][0]['min_s'], cut['rows_first'][0]['max_s']) == (60.0, 70.0)
+    assert cut['rows'][0]['n_draws'] == 2
