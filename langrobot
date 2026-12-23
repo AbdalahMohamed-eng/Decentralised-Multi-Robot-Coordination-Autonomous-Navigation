@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# LangRobot from the terminal; ./langrobot --help. Finds ROS and this workspace itself, nothing has to be sourced before.
+source "$(dirname "$(readlink -f "$0")")/src/langrobot_bringup/scripts/env.sh" || exit 1
+case ${1:-} in
+  build)  langrobot_source --no-install || exit 1;;
+  list|-h|--help) ;;
+  doctor) langrobot_source 2>/dev/null || langrobot_source --no-install 2>/dev/null;;
+  *)      case " $* " in *" --help "*|*" -h "*|*" --dry-run "*) langrobot_source 2>/dev/null;; *) langrobot_source || exit 1;; esac;;
+esac
+PYTHONPATH="$LANGROBOT_ROOT/src/langrobot_cli:$LANGROBOT_ROOT/src/langrobot_formation:${PYTHONPATH:-}" exec python3 -m langrobot_cli.main "$@"
