@@ -157,7 +157,7 @@ drive into something that layer 4 sees.
 | path planning | Nav2 Smac Hybrid A*, Dubins curves | respects the turning radius, forward driving |
 | path following | Regulated Pure Pursuit (explorers), MPPI (leader of the column) | light enough for seven robots |
 | work sharing | frontiers with claims; Hungarian method for places | simple, checkable |
-| odometry filter | robot_localization | camera and physical robots |
+| `wheel_gyro_odometry` | langrobot_mapscale | camera robots: wheels, gyro and the direction of long walls, shared by the team |
 | motors | ros2_control, ackermann_steering_controller | the same in simulation and on the robot |
 
 ## 9. Swarm: central or decentralised?
@@ -183,4 +183,5 @@ the next step.
 ## 11. Decisions
 
 [0001](adr/0001-sensor-profiles-and-two-phase-exploration.md) sensors and phases · [0002](adr/0002-camera-robots-odometry-and-no-hall-division.md) camera robots ·
-[0003](adr/0003-leader-chooses-the-direction-of-the-division.md) direction of the division
+[0003](adr/0003-leader-chooses-the-direction-of-the-division.md) direction of the division ·
+[0004](adr/0004-odometry-of-camera-robots.md) odometry of camera robots

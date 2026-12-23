@@ -53,7 +53,8 @@ The robots drive themselves, but goals, reservations and the map come from **one
 ## Sensors
 
 `--sensor lidar` (default): 360 degrees, 12 m. `--sensor rgbd`: a depth camera, 87 degrees, 6 m. A camera robot cannot match scans reliably, so it drives
-on wheels and gyro ([ADR 0002](../adr/0002-camera-robots-odometry-and-no-hall-division.md)), and the team does not divide the hall but shares
+on wheels and gyro and corrects its heading with long straight walls ([ADR 0002](../adr/0002-camera-robots-odometry-and-no-hall-division.md),
+[ADR 0004](../adr/0004-odometry-of-camera-robots.md)), and the team does not divide the hall but shares
 frontiers. The ultrasonic safety sensors stay on in both cases.
 
 ## Use

@@ -165,7 +165,7 @@ def doctor(root):
     built = os.path.join(root, 'install', 'langrobot_mapscale', 'share', 'langrobot_mapscale', 'package.xml')
     line(os.path.isfile(built), 'this project is built', './langrobot build')
     cores = os.cpu_count() or 1
-    line(cores >= 8, f'{cores} processor cores (7 robots were run on 8)', 'use fewer robots')
+    print(f'{"ok" if cores >= 8 else "note":<9}{cores} processor cores; 7 robots were run on 8' + ('' if cores >= 8 else ': use fewer robots'))
     return OK if ok else FAILED
 
 
