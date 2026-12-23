@@ -1,0 +1,18 @@
+# Leader goals [x, y, yaw] in the map frame (= Gazebo world frame when the leader spawns at
+# the origin, the default). Scenarios are run in the order of docs/TEST_RESULTS.md: each one
+# starts where the previous one ended.
+scenarios:
+  straight:            # TEST B: 4 m straight ahead
+    goals: [[4.0, 0.0, 0.0]]
+  left_turn:           # TEST C: 90 deg left turn
+    goals: [[5.0, 3.0, 1.5708]]
+  left_turn_west:      # second left: heading west
+    goals: [[1.5, 3.5, 3.1416]]
+  right_turn:          # TEST D: 90 deg right turn (west -> north)
+    # (-3.5, 6.0) left too little room to finish the turn after the diagonal approach Smac
+    # chooses past the pillar at (-0.35, 4.72): the leader overshot and the run aborted.
+    goals: [[-3.5, 6.5, 1.5708]]
+  multi:               # TEST E: sequential goals (loop back towards the start)
+    goals: [[-5.5, 3.0, -1.5708], [-4.0, -1.0, 0.0], [0.5, -1.5, 0.0]]
+  obstacle:            # TEST H: drive through the area where an obstacle is spawned
+    goals: [[4.5, -1.5, 0.0]]

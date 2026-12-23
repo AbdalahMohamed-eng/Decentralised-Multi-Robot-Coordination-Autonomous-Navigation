@@ -1,0 +1,18 @@
+# LangRobot robot registry: the single source of truth for robot identity.
+#
+# id         permanent unique integer (1..255, fits FollowerState/LeaderState.robot_id), never
+#            derived from colour, namespace or list order
+# namespace  ROS namespace / Gazebo model name
+# role       'leader' (exactly one) or 'follower'
+# color      optional RGB for visual distinction only (Gazebo roof disc, RViz trail)
+#
+# Formation slot ORDER is not identity: in swarm mode slots are assigned at run time and
+# published with the IDs. Followers are listed by id; add robots by appending entries.
+robots:
+  - {id: 1, namespace: leader,     role: leader,   color: [0.90, 0.10, 0.10]}
+  - {id: 2, namespace: follower_1, role: follower, color: [0.10, 0.35, 1.00]}
+  - {id: 3, namespace: follower_2, role: follower, color: [0.10, 0.80, 0.20]}
+  - {id: 4, namespace: follower_3, role: follower, color: [1.00, 0.85, 0.00]}
+  - {id: 5, namespace: follower_4, role: follower, color: [0.00, 0.85, 0.85]}
+  - {id: 6, namespace: follower_5, role: follower, color: [0.85, 0.20, 0.85]}
+  - {id: 7, namespace: follower_6, role: follower, color: [1.00, 0.50, 0.00]}

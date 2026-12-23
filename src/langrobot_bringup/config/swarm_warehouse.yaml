@@ -1,0 +1,100 @@
+# LangRobot swarm mission in the WAREHOUSE world (ackermann_simulation/worlds/warehouse.sdf).
+# Same mission, exploration and recovery settings as swarm.yaml; only the world-specific
+# parts differ (prior-map bounds, the <include>d tugbot as a box, rendezvous, spawn region).
+# All coordinates are Gazebo WORLD coordinates unless stated otherwise.
+num_followers: 6
+
+prior_map:
+  # SIMULATION ONLY: obstacle grid rasterised from the world SDF (box/cylinder collisions).
+  # Used for spawn validity, assembly planning (followers have no sensors) and coverage evaluation.
+  # Never used by the exploration: the leader maps with LiDAR + SLAM Toolbox.
+  bounds: [-8.0, -6.7, 22.4, 8.6]      # depot interior (walls at x -7.8 / 22.2, y -6.5 / 8.4)
+  resolution: 0.05
+  extra_obstacles:                      # boxes [x, y, yaw, size_x, size_y] for <include>d meshes
+    - [2.75, 1.0, 0.0, 0.75, 0.55]      # Tugbot model (mesh collision, not in the SDF parser)
+
+deployment:
+  # The random seed is the launch argument `seed` (same seed -> same poses).
+  region: [-7.5, -6.2, 12.0, 8.1]       # western 2/3 of the depot (keeps assembly drives short);
+                                        # widen to x 22.0 for the whole hall
+  clearance: 0.45                       # min distance robot centre -> obstacle [m]
+  min_separation: 1.0                   # min centre distance between robots [m]
+  column_keepout: 0.6                   # no spawns within this distance of the assembly column
+
+assembly:
+  rendezvous: [0.0, 0.0, 0.0]           # leader slot (x, y, yaw); column runs back to x = -4.8
+  spacing: 0.8                          # must match formation.spacing
+  column_clearance: 0.5                 # the column + approach lane must have this clearance
+  plan_clearance: 0.265                 # disc radius 0.115 + margin 0.15 (planner footprint)
+  position_tolerance: 0.15              # [m] slot reached
+  yaw_tolerance: 0.25                   # [rad]
+  v_max: 0.35                           # SEQUENTIAL assembly speed [m/s] (one robot moves at a time)
+  robot_timeout: 240.0                  # [s sim] per robot before a replan
+  max_replans: 3
+  # Creep correction: a robot that ends outside the slot tolerance and cannot be re-planned between its
+  # neighbours is corrected by the whole formation driving slowly straight ahead (followers steer onto
+  # their slots). Only if every error is below these limits and the straight is clear in the prior map.
+  creep_distance: 1.6                   # [m]
+  creep_speed: 0.15                     # [m/s] leader
+  creep_max_position_error: 0.45        # [m]
+  creep_max_yaw_error: 0.8              # [rad]
+  teammate_radius: 0.42                 # parked teammates inflate the planning map by this
+  planning:                             # planner input: average of pose readings while the robots stand still
+    pose_samples: 10                    # readings per robot
+    pose_window_s: 1.0                  # [s] time they are spread over
+    candidates: 2                       # plans made from independent averages; the shortest is used
+  # SIMULTANEOUS assembly (assembly_mode:=simultaneous, default): all robots planned together,
+  # space-time reservation, common schedule clock (langrobot_formation/multi_robot_assembly.py).
+  simultaneous:
+    v_max: 0.30                        # [m/s] reference speed of the schedule
+    accel: 0.4                         # [m/s^2]
+    cusp_pause: 0.5                    # [s] stop at every forward/reverse change
+    robot_gap: 0.30                    # reserved free gap between footprint discs of two robots [m]
+    dt: 0.1                            # reservation time step [s]
+    delay_step: 0.5                    # start-delay search step [s]
+    max_delay: 400.0                   # [s]
+    lag_soft: 0.10                     # [m] schedule clock slows down when a robot lags more
+    lag_hard: 0.25                     # [m] schedule clock stops
+    runtime_min_disc_distance: 0.38    # [m] measured disc distance below this -> all robots hold
+    pose_timeout: 0.5                  # [s] stale pose -> all robots hold
+    stall_timeout: 25.0                # [s] clock stopped this long -> ASSEMBLY_RECOVERY (replan)
+    max_recoveries: 2
+    max_planning_attempts: 2
+    fallback_sequential: true          # after that: fall back to the sequential assembly
+
+exploration:
+  map_topic: /map
+  min_frontier_size: 0.5                # [m] of frontier length (smaller clusters ignored)
+  goal_clearance: 0.6                   # clearance of the goal cell itself
+  loop_margin: 0.3                      # from every goal a full R_min loop (left or right) must fit:
+  loop_max_unknown: 0.7                 #   no mapped obstacle within R_min + loop_margin of the loop
+                                        #   centre, at most 70% of the loop disk unexplored. The
+                                        #   forward-only leader is never parked facing a wall or in a
+                                        #   dead end with the column behind it.
+  min_goal_distance: 1.5                # [m] from the leader
+  corridor_clearance: 0.35              # every pose of the Nav2 plan needs this clearance
+  view_distance: 8.0                    # goal within this distance of the frontier, with line of sight
+  teammate_radius: 0.4
+  goal_timeout: 150.0                   # [s sim]
+  max_observations_per_frontier: 2     # SUCCESSFUL goals for a frontier that is still there afterwards
+                                        # (e.g. a room seen only through a narrow door) -> given up.
+                                        # Nav2 failures never mark a frontier as explored.
+  max_consecutive_failures: 8           # plan rejections + aborted goals in a row -> leader blocked
+  turn_radius: 0.8                     # = Smac minimum_turning_radius; goals outside both circles
+  completion_checks: 3                  # consecutive cycles without a valid goal -> complete
+  settle_time: 3.0                      # [s] wait after each goal for SLAM to update /map
+  map_save_path: ~/langrobot_maps/warehouse   # + _<timestamp>.yaml/.pgm
+
+recovery:                               # coordinated column backup when the leader is boxed in
+  enabled: true                         # false: a blocked leader ends the mission as STUCK
+  distance: 1.0                         # [m] reverse distance along the leader's DRIVEN path
+  min_distance: 0.4                     # [m] less driven path than this behind the tail -> unavailable
+  speed: 0.10                           # [m/s] common reverse progress
+  max_speed: 0.18                       # [m/s] per robot incl. catch-up
+  timeout: 30.0                         # [s] -> abort, all robots stop, STUCK
+  min_separation: 0.45                  # [m] any two robots closer -> abort
+  max_lateral_error: 0.20               # [m] off the driven path -> abort
+  max_along_error: 0.30                 # [m] off the common schedule -> abort
+  comm_timeout: 0.5                     # [s] any robot pose older -> abort (communication)
+  max_recoveries_in_row: 3              # recoveries without a successful goal in between -> STUCK
+  verify_timeout: 20.0                  # [s] formation must be HOLDING again after the backup
