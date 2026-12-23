@@ -1,0 +1,31 @@
+# Ultrasonic sensors and safety supervision (langrobot_formation/ultrasonic_safety).
+# SIMULATION starting values for experiments - not validated safe distances for real hardware.
+sensors:          # base_footprint frame; must match ackermann_description/urdf/ultrasonic.xacro
+  - {name: front,       x: 0.165, y: 0.0,    yaw: 0.0,     fov: 0.2618, min_range: 0.03, max_range: 2.5}
+  - {name: front_left,  x: 0.155, y: 0.055,  yaw: 0.5236,  fov: 0.2618, min_range: 0.03, max_range: 2.5}
+  - {name: front_right, x: 0.155, y: -0.055, yaw: -0.5236, fov: 0.2618, min_range: 0.03, max_range: 2.5}
+  # Rear: reverse motion is refused unless all five are healthy.
+  - {name: rear,             x: -0.175, y: 0.0,   yaw: 3.14159, fov: 0.5236, min_range: 0.03, max_range: 2.5}
+  - {name: rear_left,        x: -0.175, y: 0.06,  yaw: 3.14159, fov: 0.5236, min_range: 0.03, max_range: 2.5}
+  - {name: rear_right,       x: -0.175, y: -0.06, yaw: 3.14159, fov: 0.5236, min_range: 0.03, max_range: 2.5}
+  - {name: rear_outer_left,  x: -0.175, y: 0.09,  yaw: 2.49159, fov: 0.5236, min_range: 0.03, max_range: 2.5}
+  - {name: rear_outer_right, x: -0.175, y: -0.09, yaw: 3.79159, fov: 0.5236, min_range: 0.03, max_range: 2.5}
+
+defaults:         # every robot
+  half_width: 0.10        # body half width incl. wheels [m]
+  lateral_margin: 0.05    # swept-corridor margin [m]
+  front_overhang: 0.171   # base_footprint -> front bumper [m]
+  rear_overhang: 0.175    # base_footprint -> rear bumper [m]
+  max_reverse_speed: 0.25 # [m/s]
+  recover_readings: 8     # consecutive good readings before a failed sensor is trusted again
+  brake_decel: 1.0        # [m/s^2] assumed braking (controller decel limit is higher)
+  latency: 0.15           # sensor period 1/15 s + processing/communication [s]
+  stop_margin: 0.08       # distance kept to the obstacle after stopping [m]
+  detection_range: 1.5    # report OBSTACLE_DETECTED below this [m]
+  stale_timeout: 0.3      # reading older than this -> SENSOR_FAILURE [s]
+  release_time: 0.5       # path clear this long before an emergency stop is released [s]
+  release_distance: 0.30  # free path needed to release an emergency stop [m]; < follower gap 0.46 m
+  creep_speed: 0.03       # allowed speeds below this count as a stop [m/s]
+
+robots:           # per-robot overrides by PERMANENT ID (config/robots.yaml)
+  1: {brake_decel: 0.8}   # leader: MPPI/velocity smoother decelerate at 0.4 m/s^2 nominally

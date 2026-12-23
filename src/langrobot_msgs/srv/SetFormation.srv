@@ -1,0 +1,22 @@
+# Select a formation by number. Every numeric field: 0 = use the default for that formation.
+uint8 COLUMN=0
+uint8 GRID=1
+uint8 CIRCLE=2
+uint8 TWO_TEAMS=3
+uint8 THREE_ABREAST=4
+
+uint8 formation_id
+float32 spacing                # column, two teams [m]
+float32 lateral_spacing        # grid, three abreast [m]
+float32 longitudinal_spacing   # grid, three abreast [m]
+uint8 rows                     # grid
+uint8 cols                     # grid
+float32 radius                 # circle [m]
+float32 team_distance          # two teams [m]
+uint8 team_axis                # two teams: 0 longitudinal, 1 lateral
+bool center_robot              # circle
+bool dry_run                   # validate and report only: nothing moves
+---
+bool accepted                  # true: the transition will run (dry_run: the command is valid)
+string reason
+uint32 request_id

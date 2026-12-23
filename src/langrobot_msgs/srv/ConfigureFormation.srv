@@ -1,0 +1,47 @@
+# Universal formation configuration (formation_manager: /langrobot/configure_formation;
+# executed by swarm_mission: /langrobot/mission/configure_formation).
+# Formations with side lanes are STATIC ONLY (assembled and held, simulation only): never driven.
+# "Unset" values: floats 0 (except orientation_deg / anchor_ahead_m, see below), integers -1, empty arrays.
+uint8 PREVIEW=0          # generate, validate, (with the mission running) plan: NOTHING moves
+uint8 EXECUTE=1          # plan and assemble (stationary re-assembly); refused unless every precondition holds
+uint8 action
+string formation         # catalogue name or alias (formation_cli list), or a number 0-4 (SetFormation ids)
+
+float64 spacing                  # [m]
+float64 longitudinal_spacing     # [m]
+float64 lateral_spacing          # [m]
+float64 angle_deg                # [deg] V / inverted V / arrow arms
+float64 radius                   # [m] circle / semicircle
+float64 team_distance            # [m]
+float64 orientation_deg          # [deg] rotation about the leader slot (0 = facing the leader's heading)
+float64 scale                    # 0 = 1.0
+float64 min_clearance            # [m] centre distance; 0 = default 0.70
+int32 rows                       # -1 = default
+int32 columns
+int32 size                       # square
+int32 leader_slot                # -1 = 0 (front-most); static formations only
+int32 arm_front                  # cross
+int32 arm_rear
+int32 arm_left
+int32 arm_right
+int32 center_robot               # circle: -1 default, 0 no, 1 yes
+uint8[] team_sizes
+uint8[] empty_cells
+float64[] custom_x               # custom formation: one entry per robot [m], formation frame (x forward, y left)
+float64[] custom_y
+float64[] custom_yaw             # [rad]; empty = all 0
+string[] custom_teams            # empty = no teams
+float64 anchor_ahead_m           # transitions: -1 = automatic (0, 1, 2, 3, 4, 6 m ahead of the leader)
+uint32 request_id                # set by formation_manager when it forwards the request; clients leave 0
+---
+bool accepted                    # PREVIEW: the request is valid (see level); EXECUTE: execution starts
+uint32 request_id
+string level                     # GEOMETRY_INVALID | GEOMETRY_VALID | DRIVABLE (map-level result: FormationPlan)
+string reason
+bool drivable
+string drive_reason
+float64[] slot_x                 # formation frame, slot 0 = leader slot
+float64[] slot_y
+float64[] slot_yaw
+string[] slot_team
+string[] problems
