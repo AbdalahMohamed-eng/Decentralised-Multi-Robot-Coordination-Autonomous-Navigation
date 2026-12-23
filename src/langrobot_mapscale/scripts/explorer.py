@@ -27,6 +27,7 @@ from std_msgs.msg import String
 from scipy import ndimage
 
 from langrobot_formation.frontiers import OccGrid, effective_free, path_is_safe
+from arrival import Arrival, run_out
 from interrobot import teammate_ahead
 from logic import LIDAR_IN_BASE, creep_length, direction_seen, escape_direction, free_along, freer_side
 from measure import TrainCreep
@@ -64,6 +65,8 @@ class Explorer(Node):
         self.settle = float(d('settle_time', 3.0).value)
         self.goal_timeout = float(d('goal_timeout', 150.0).value)
         self.path_clearance = float(d('path_clearance', 0.28).value)
+        # run_out (sensor:=rgbd): a straight piece behind the goal, so that a forward camera arrives with the wanted heading (arrival.py)
+        self.run_out, self.arrival = bool(d('run_out', False).value), None
         self.use_reservation = bool(d('use_reservation', False).value)
         self.route_retries, self.stall_s, self.stall_m = 3, 25.0, 0.15
         self.map_msg, self.started, self.stopped = None, False, ''
@@ -134,6 +137,7 @@ class Explorer(Node):
         d = json.loads(msg.data)
         if d['robot'] == self.ns:
             self.my_pose = (d['x'], d['y'], d['yaw'])
+            self.watch_arrival()
         else:
             self.mates[d['robot']] = (d['x'], d['y'])
 
@@ -397,6 +401,10 @@ class Explorer(Node):
             self.reject(f'path too narrow or through unknown at ({bad[0]:.2f}, {bad[1]:.2f})')
             return
         self.path_msg = answer.result.path
+        beyond = run_out(self.goal, self.usable, self.mates.values()) if self.run_out else []
+        self.arrival = Arrival(self.goal, poses, bool(beyond))
+        self.path_msg.poses.extend(self.stamped(*q, self.goal[2]) for q in beyond)
+        poses += beyond
         if self.use_reservation:
             self.route_id = self.assignment['id']
             self.route_answer = None
@@ -467,7 +475,14 @@ class Explorer(Node):
                 return
             self.goal_handle, self.future = answer, answer.get_result_async()
         elif self.future.done():
-            result = STATUS.get(self.future.result().status, 'UNKNOWN')
+            result, why = STATUS.get(self.future.result().status, 'UNKNOWN'), ''
+            arrived = self.entry.get('arrived')
+            if arrived in ('line', 'passed'):               # stopped by watch_arrival, or the follower was done in the same moment
+                result = 'SUCCEEDED'
+            elif arrived:
+                result, why = 'ABORTED', 'circling: driven much farther than the path is long'
+            if result == 'SUCCEEDED' and self.pose() is not None:
+                self.entry['looks_past_deg'] = round(self.arrival.turned_deg(self.pose()), 1)
             if self.entry.get('slipping'):
                 why = 'wheels slipping: the scan does not follow the position'
                 self.record('ABORTED', why)
@@ -478,8 +493,8 @@ class Explorer(Node):
             mate = teammate_ahead(self.pose(), self.mates, NEAR_MATE_M) \
                 if result == 'ABORTED' or (result == 'CANCELED' and self.entry.get('stalled')) else None
             if mate is None:
-                self.record(result)
-                self.send_result(result)
+                self.record(result, why)
+                self.send_result(result, why)
             else:
                 name, (mx, my) = mate
                 why = f'parked conflict with {name} at [{mx:.2f}, {my:.2f}] (held next to it)'
@@ -515,6 +530,19 @@ class Explorer(Node):
                 elif now - self.progress[0] > self.stall_s:
                     self.entry['stalled'] = True
                     self.goal_handle.cancel_goal_async()
+
+    def usable(self, x, y):
+        """Known free with the clearance of a path: a run-out may go here."""
+        return path_is_safe(self.grid, self.clearance, [(x, y)], self.path_clearance, 0.0, self.free_like)[0]
+
+    def watch_arrival(self):
+        """At every own pose (5 Hz): stop the follower at the finish line, or when it only circles around the goal."""
+        if self.state != 'DRIVE' or self.goal_handle is None or self.arrival is None or 'arrived' in self.entry:
+            return
+        how = self.arrival.step(self.my_pose)
+        if how:
+            self.entry['arrived'] = how
+            self.goal_handle.cancel_goal_async()
 
     def slipping(self, now):
         """The wheels turn but the scan stays: the position is getting wrong (slip.py). Needs the raw scan (boot_mode scan_limited)."""

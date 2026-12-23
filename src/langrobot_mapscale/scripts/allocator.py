@@ -230,7 +230,7 @@ class Allocator(Node):
         """Failure handling, once per tick: take work back from robots that are lost or unfit, replace a lost leader's
         division (sector_division), and log every change."""
         self.health.start(now)
-        out = self.health.update(now)
+        out = self.health.update(now, self.poses)
         for e in self.health.take_events():
             self.note(event='robot_' + e['state'], robot=e['robot'])
             self.counts.setdefault('robot_health', []).append(dict(e, t=round(now, 1)))
@@ -311,7 +311,7 @@ class Allocator(Node):
         self.registry.release(robot)
         result = d['result']
         if claim.ident not in self.nudge_ids:
-            self.health.on_result(robot, result, self.now(), self.poses.get(robot))
+            self.health.on_result(robot, result, self.now(), self.poses.get(robot), self.poses)
         if self.strategy == 'sector_division' and result == 'BLOCKED':
             blocker = sector_division.blocker_of(d.get('reason', ''))
             if blocker is not None and blocker != robot:

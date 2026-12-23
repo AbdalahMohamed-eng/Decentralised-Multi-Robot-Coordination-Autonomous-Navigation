@@ -209,6 +209,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | settle_time | `3.0` |
 | goal_timeout | `150.0` |
 | path_clearance | `0.28` |
+| run_out | `False` |
 | use_reservation | `False` |
 | map_topic | `'/map'` |
 | nav_map | `False` |

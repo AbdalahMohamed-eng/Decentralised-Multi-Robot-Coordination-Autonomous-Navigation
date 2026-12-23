@@ -1009,6 +1009,28 @@ The leader chose the better direction in 10 of 15 halls. The difference is large
   too small: the standard deviation between repeats is 9 to 80 s.
 - fastsim has no real SLAM, planner or controller; how large the differences are in Gazebo is not known.
 
+## 5bd. First horizontal division in Gazebo, first run from the clean folder (n7_clean_auto1) — GAZEBO-EXECUTED, headless (not checked in RViz), NOT DONE (2026-12-23)
+Kind: FUNCTIONAL CHECK, not a measurement. Command: `./langrobot explore --direction auto --name n7_clean_auto1` in clean_dev (commit 9bb6db8, clean tree).
+Warehouse (depot), 7 robots, column 0.8 m, LiDAR, real_time_factor 0.2, limit 300 s. Run: validation_logs/20261223/sector_division/n7_clean_auto1.
+- The leader measured the hall and chose **horizontal** (shorter estimated time). Lanes, owners and goals inside the lanes worked.
+- Verdict of the script: NOT DONE, 7 of 9 checks. TIME_LIMIT at 301 s, 7 of 8 areas done; coverage 99.76 %, free IoU 0.97, 95 % after 170 s, 0 collisions,
+  1 near-collision (robot2, 0.098 m to an obstacle), TF lag pass.
+- Cause of the lost time: robots 3 and 4 stood boxed in between teammates in the start column (0.75 m apart). Five goals in a row were refused with "no
+  Nav2 path" (t = 80 to 107 s), then the rule "5 failures, rest 120 s" parked them until 227 and 238 s, although robot2 had left at about 105 s.
+  Corrected in health.py (the count starts again and the rest ends when a teammate beside the robot has moved), unit test only.
+- That the horizontal division is slower than the vertical one does not follow from this single run (vertical, n7_rel_r19: 194 s).
+
+## 5be. One camera robot, first run (n1_rgbd_w1) — GAZEBO-EXECUTED, headless (not checked in RViz), STOPPED (2026-12-23)
+Command: `DEV_BAG=1 ./langrobot explore --robots 1 --sensor rgbd --time 2000 --name n1_rgbd_w1` in clean_dev (commit e2875b7). Warehouse,
+real_time_factor 0.6. Stopped by hand after about 730 s simulated because the robot made no progress. No result, no coverage claim.
+- Position with the new odometry (ADR 0004), first 622 s, 92 m driven: error mean 0.09 m, largest 0.14 m; heading mean 0.7 deg.
+  The recordings before it (n4_rgbd_c8/c9, old filter) had 0.37 m mean, 1.15 m largest.
+- Fault 1: the robot circled around goals for 153 s and 112 s, and reached others up to 75 deg off the wanted heading (the camera sees 43 deg to each side).
+  Cause: `nav_team_map:=auto` is off for one robot, and with it the correction of the planner's turning radius: the path lengths of the run fit
+  curves of 0.40 m, the robot turns 0.60 m. planner_server alone with the correction, same map and goals: headings right (10 deg mean).
+- Fault 2: nothing noticed that a goal was missed; only the 150 s time limit ended it. New finish line (langrobot_mapscale/arrival.py).
+- Corrected with regression tests (test_launch_modes.py, test_arrival.py); the correction is NOT RUN in Gazebo at this point.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.

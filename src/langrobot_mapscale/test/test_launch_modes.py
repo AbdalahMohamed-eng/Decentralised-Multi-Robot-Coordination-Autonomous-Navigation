@@ -145,6 +145,18 @@ def test_planner_uses_the_maps_resolution_and_a_radius_the_robot_can_drive():
     assert logic.MATE_START_GAP >= mod.PLANNER_RADIUS_M + 0.2 - 1e-9
 
 
+@pytest.mark.parametrize('n', [1, 3])
+def test_every_team_size_gets_the_planner_with_the_real_turning_radius(monkeypatch, n):
+    """n1_rgbd_w1 2026-12-23: 'auto' switched it on only for more than one robot; the single robot circled around its goals."""
+    import yaml
+    seen = []
+    dump = yaml.safe_dump
+    monkeypatch.setattr(yaml, 'safe_dump', lambda d, *a, **k: (seen.append(str(d)), dump(d, *a, **k))[1])
+    build(mode='sim', **dict(TEAM, layout='formation:column:0.8@0,0,0', n=n))
+    nav = [t for t in seen if 'minimum_turning_radius' in t and 'bt_navigator' not in t]      # the generated files, not their source
+    assert nav and all("'minimum_turning_radius': 0.7" in t and "/map_nav" in t for t in nav)
+
+
 def test_loop_closures_with_an_uncertain_place_are_refused(monkeypatch):
     """n7_factory_w3 2026-12-22: false loop closure in a long aisle, robot1 0.76 m wrong. Only the strategy sector_division is changed."""
     import yaml
