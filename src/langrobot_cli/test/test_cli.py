@@ -49,9 +49,16 @@ def test_time_limit_follows_the_world_and_the_team():
     assert RunConfig(time_limit=500).limit_s == 500
 
 
+def test_many_camera_robots_get_a_slower_simulation():
+    """n7_rgbd_wedge_w1 2026-12-23: seven cameras at 0.2 x real time were too much for 8 cores."""
+    assert RunConfig(sensor='rgbd').real_time_factor < RunConfig().real_time_factor
+    assert RunConfig(sensor='rgbd', robots=2).real_time_factor == RunConfig(robots=2).real_time_factor
+
+
 def test_untested_choices_are_named():
     assert any('plant' in w for w in RunConfig(world='plant').warnings())
-    assert any('camera' in w for w in RunConfig(sensor='rgbd').warnings())
+    assert any('camera' in w for w in RunConfig(sensor='rgbd', world='factory').warnings())
+    assert RunConfig(sensor='rgbd', robots=1).warnings() == []
     assert RunConfig(direction='vertical').warnings() == []
 
 

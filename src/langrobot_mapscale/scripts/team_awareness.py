@@ -5,6 +5,8 @@
   /<robot>/scan            -> /<robot>/scan_filtered   (returns on teammates removed; for SLAM)
                                stage 1: 0.30 m disc around each published pose; stage 2: robot-sized scan clusters near one
   /<robot>/teammates_cloud    out      teammate footprints for this robot's Nav2 costmaps
+  /<robot>/team_grid          out      (parameter team_grid, default false) the same outlines as a grid drawn anew every time, 5 Hz (logic.team_grid),
+                               for robots whose sensor does not see all round
   <map_topic> -> /<robot>/map_nav      (parameter nav_map, default false) the merged map with the teammates' present
                                positions stamped in (logic.stamp_teammates), for the planner's static layer
   /team/nav_relax             in       JSON {robot, until}: no route around a parked teammate was found; small discs
@@ -25,7 +27,8 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import Header, String
 from tf2_ros import Buffer, TransformException, TransformListener
 
-from logic import filter_clusters, filter_ranges, free_rays, planner_grid, stamp_teammates
+from logic import (TEAM_GRID_RES, filter_clusters, filter_ranges, free_rays, outline_points, planner_grid,
+                   stamp_teammates, team_grid)
 
 LEN, WID = 0.34, 0.20
 PARKED_AFTER_S, PARKED_MOVE_M = 2.0, 0.10    # a teammate that moved less than this for so long is parked
@@ -59,6 +62,8 @@ class TeamAwareness(Node):
         self.create_subscription(LaserScan, f'/{self.ns}/scan', self.on_scan, qos_profile_sensor_data)
         self.still_since, self.me, self.relax_until = {}, None, -1.0      # robot -> (x, y, t) of its last real move
         self.nav_pub = None
+        self.grid_pub = self.create_publisher(OccupancyGrid, f'/{self.ns}/team_grid', LATCHED) \
+            if self.declare_parameter('team_grid', False).value else None
         if self.declare_parameter('nav_map', False).value:
             self.nav_pub = self.create_publisher(OccupancyGrid, f'/{self.ns}/map_nav', LATCHED)
             self.create_subscription(OccupancyGrid, str(self.declare_parameter('map_topic', '/map').value),
@@ -119,15 +124,16 @@ class TeamAwareness(Node):
             self.me = pose
             self.pose_pub.publish(String(data=json.dumps(
                 {'robot': self.ns, 'x': round(pose[0], 3), 'y': round(pose[1], 3), 'yaw': round(pose[2], 3)})))
-        pts = []
-        for x, y, yaw in self.others.values():
-            c, s = math.cos(yaw), math.sin(yaw)
-            for i in range(8):
-                for j in range(5):
-                    dx, dy = -LEN / 2 + i * LEN / 7, -WID / 2 + j * WID / 4
-                    pts.append((x + c * dx - s * dy, y + s * dx + c * dy, 0.1))
+        pts = [(x, y, 0.1) for mate in self.others.values() for x, y in outline_points(*mate, LEN, WID)]
         header = Header(stamp=self.get_clock().now().to_msg(), frame_id='map')
         self.cloud_pub.publish(point_cloud2.create_cloud_xyz32(header, pts))
+        if self.grid_pub is not None and self.me is not None:
+            data, (ox, oy) = team_grid(self.me, self.others.values(), LEN, WID)
+            grid = OccupancyGrid(header=header)
+            grid.info.resolution, grid.info.height, grid.info.width = TEAM_GRID_RES, *data.shape
+            grid.info.origin.position.x, grid.info.origin.position.y, grid.info.origin.orientation.w = ox, oy, 1.0
+            grid.data = array.array('b', data.tobytes())
+            self.grid_pub.publish(grid)
 
     def on_scan(self, scan):
         now = self.get_clock().now().nanoseconds * 1e-9

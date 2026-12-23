@@ -140,6 +140,7 @@ class Allocator(Node):
         self.xp.view_distance = min(self.xp.view_distance, sensor_range - 1.0)
         self.div_inside_view_m = min(self.div_inside_view_m, sensor_range - 1.0)
         # sector_division: drive at least this far per goal where the space allows it (alloc.rank min_hop)
+        self.curve_radius = float(d('curve_radius_m', 0.0).value)       # forward camera (launch: 0.7): count the loops (alloc.rank)
         self.div_min_hop_m = min(float(d('div_min_hop_m', sector_division.DEFAULT_MIN_HOP_M).value), sensor_range / 2)
         self.visit_blocked = {}                         # region id -> visits a teammate blocked (not counted as tries)
         self.visit_ids, self.visit_tries = {}, {}       # visit claim id -> (robot, region id); region id -> tries
@@ -515,7 +516,7 @@ class Allocator(Node):
             ranked = alloc.rank(fm, self.poses[robot], mates, self.xp, self.blacklist.active(robot, now),
                                 self.gain_weight, gains, prefer=prefer, outside=outside[robot],
                                 prefer_view=self.div_inside_view_m if prefer is not None else None, only=only,
-                                face=self.face, min_hop=self.div_min_hop_m if self.strategy == 'sector_division' else 0.0,
+                                face=self.face, curve_radius=self.curve_radius, min_hop=self.div_min_hop_m if self.strategy == 'sector_division' else 0.0,
                                 closer={i for i, k in enumerate(fm.keys) if tuple(k) in self.looked_at}
                                 if self.strategy == 'sector_division' else ())
             if prefer is not None and self.div_goal_strict:

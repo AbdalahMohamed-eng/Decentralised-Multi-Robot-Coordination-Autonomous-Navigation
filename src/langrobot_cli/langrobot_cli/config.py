@@ -85,6 +85,8 @@ class RunConfig:
     @property
     def real_time_factor(self) -> float:
         """Simulated seconds per real second this computer class keeps up with (measured; eval/division_go.sh)."""
+        if self.sensor == 'rgbd' and self.robots > 4:
+            return 0.15     # n7_rgbd_wedge_w1 (2026-12-23): at 0.2, with two recordings, the gyro data came late and every robot stopped
         return 0.6 if self.robots <= 2 else 0.35 if self.robots <= 4 else 0.2
 
     def size_parameter(self) -> float:
@@ -94,14 +96,15 @@ class RunConfig:
     def warnings(self) -> list:
         """True statements about what has not been shown for this choice; none of them stops the run."""
         out = []
-        if self.sensor == 'rgbd' and self.robots > 4:
-            out.append('more than 4 camera robots have never been run')
+        if self.sensor == 'rgbd' and self.world != 'warehouse':
+            out.append('camera robots have only been run in the warehouse')
         if self.world == 'plant':
             out.append('the plant has never been run in Gazebo; it is meant for the last test of a finished feature')
         if self.direction != 'vertical':
-            out.append(f'direction {self.direction} has not run in Gazebo yet, only offline (docs/features/direction-choice.md)')
-        if self.robots not in (2, 4, 7):
-            out.append(f'{self.robots} robot{"s" * (self.robots > 1)}: only 2, 4 and 7 have been run in Gazebo with this command')
+            out.append(f'direction {self.direction}: one Gazebo run so far, it did not finish in time (docs/features/direction-choice.md)')
+        ran = (1, 2, 4, 7) if self.sensor == 'rgbd' else (2, 4, 7)
+        if self.robots not in ran:
+            out.append(f'{self.robots} robot{"s" * (self.robots > 1)}: this team size has not been run in Gazebo with this sensor')
         if self.distance < 0.8:
             out.append('distances below 0.8 m have not been run in Gazebo')
         return out

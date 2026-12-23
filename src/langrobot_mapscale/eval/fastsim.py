@@ -203,6 +203,7 @@ class Sim:
         for kv in a.param:
             k, _, v = kv.partition('=')
             extra[k] = json.loads(v) if re.fullmatch(r'-?[\d.]+|true|false', v) else v
+        extra.setdefault('curve_radius_m', 0.7 if self.fov < 6.0 else 0.0)              # as the launch file
         self.allocator = bus.make(S['allocator'].Allocator, 'station', n_robots=n, out_dir=out, strategy=a.strategy,
                                   planning_map=True, abort_blacklists_frontier=True, blacklist_expiry_s=120.0, sensor_range=self.rmax,
                                   sensor_fov=self.fov, **extra)

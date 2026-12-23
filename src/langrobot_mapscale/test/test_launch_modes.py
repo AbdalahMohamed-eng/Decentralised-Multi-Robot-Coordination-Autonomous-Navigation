@@ -157,6 +157,27 @@ def test_every_team_size_gets_the_planner_with_the_real_turning_radius(monkeypat
     assert nav and all("'minimum_turning_radius': 0.7" in t and "/map_nav" in t for t in nav)
 
 
+@pytest.mark.parametrize('sensor, layers', [('lidar', ['static_layer', 'obstacle_layer', 'inflation_layer']),
+                                            ('rgbd', ['static_layer', 'inflation_layer'])])
+def test_a_forward_camera_plans_without_the_obstacle_memory(monkeypatch, sensor, layers):
+    """n1_rgbd_w2 2026-12-23: marks that a forward camera can never clear closed the only way out of an aisle."""
+    import yaml
+    seen = []
+    dump = yaml.safe_dump
+    monkeypatch.setattr(yaml, 'safe_dump', lambda d, *a, **k: (seen.append(d), dump(d, *a, **k))[1])
+    build(mode='sim', **dict(TEAM, sensor=sensor))
+    nav = [d for d in seen if isinstance(d, dict) and 'global_costmap' in d and 'bt_navigator' not in d]
+    assert nav
+    for d in nav:
+        assert d['global_costmap']['global_costmap']['ros__parameters']['plugins'] == layers
+        assert 'scan' in str(d['local_costmap'])                      # the collision check while driving keeps the sensor
+        loc = d['local_costmap']['local_costmap']['ros__parameters']
+        # n7_rgbd_wedge_w2: teammates that a camera no longer sees stayed as ghosts; they come from a grid drawn anew
+        assert ('team_layer' in loc['plugins']) == (sensor == 'rgbd') and ('teammates' in loc['obstacle_layer']) == (sensor == 'lidar')
+        # n1_rgbd_w3: crossing the goal at the start of a loop counted as arriving; the finish line ends a camera robot's goal
+        assert d['controller_server']['ros__parameters']['general_goal_checker']['xy_goal_tolerance'] == (0.25 if sensor == 'lidar' else 0.05)
+
+
 def test_loop_closures_with_an_uncertain_place_are_refused(monkeypatch):
     """n7_factory_w3 2026-12-22: false loop closure in a long aisle, robot1 0.76 m wrong. Only the strategy sector_division is changed."""
     import yaml

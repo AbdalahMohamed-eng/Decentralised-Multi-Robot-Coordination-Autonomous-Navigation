@@ -21,6 +21,9 @@ MAX_ROUGH_M = 0.025           # [m] scatter about the line close by: a shelf fro
 NOISE_M2 = 0.003              # [1/m] ... and what a depth camera's noise adds at distance d: NOISE_M2 * d^2 (7 cm at 5 m)
 MAX_SD = math.radians(1.5)    # a piece whose direction is known worse than this is left out
 FLOOR_SD = math.radians(0.7)  # PROVISIONAL a wall in the picture is never known better: lens, mounting, a rack not quite straight
+SAME_WALL_M = 1.0             # [m] driven until the same surface counts as a new measurement; looks in between count for their share, standing still for
+#                               nothing. n1_rgbd_w5 (2026-12-23): one surface 2.7 degrees off, seen in 40 pictures from nearly one place, turned the
+#                               heading by 2.4 degrees. Replay of n1_rgbd_w2 to w5: worst heading 3.2 -> 2.1 deg; 1 to 4 m give the same
 START_SD = math.radians(0.5)  # error of the known start heading
 DRIFT_SD = math.radians(0.35)     # per sqrt(m): recorded 1 to 10 deg after 50 to 190 m (n4_rgbd_c8, c9)
 DRIFT_TURN_SD = math.radians(0.35)    # per sqrt(rad) turned: scale error of the gyro
@@ -30,6 +33,8 @@ AGREE = math.radians(3.0)
 GATE = 3.0                    # standard deviations
 MAX_STEP = math.radians(8.0)  # more is not drift between two looks at a wall: refused
 RELEARN = 24                  # that many refused walls in a row that agree with each other: w was learned wrongly, or the walls here stand oblique
+RELEARN_STEP_M = 0.3          # [m] ... each seen from a new place, so 7 m of driving. n1_rgbd_w4 (2026-12-23): 5 s in front of ONE oblique crate were
+#                               24 pictures; w went from 0.3 to -3.5 degrees and the walls then turned a right heading 3 degrees wrong
 
 
 def quarter(a: float) -> float:
@@ -72,14 +77,17 @@ class WallHeading:
         self.p = np.diag([START_SD ** 2, 0.0])              # covariance of (c, w)
         self.first = deque(maxlen=RELEARN)                  # directions seen while w is unknown, or refused since the last wall that fitted
         self.used, self.refused, self.relearned = 0, 0, 0
+        self.way, self.looked, self.counted = 0.0, -math.inf, -math.inf     # [m] driven so far, at the last look, at the last counted refusal
 
     def moved(self, way: float, turned: float) -> None:
         """The heading's uncertainty grows with the way [m] and the angle turned [rad]."""
+        self.way += abs(way)
         self.p[0, 0] += DRIFT_SD ** 2 * abs(way) + DRIFT_TURN_SD ** 2 * abs(turned)
 
     def look(self, yaw: float, pts) -> float:
         """One scan taken at the odometry heading yaw (all earlier corrections included). Returns the correction to add to the heading now [rad]."""
-        total = 0.0
+        total, fresh = 0.0, min(1.0, (self.way - self.looked) / SAME_WALL_M)
+        self.looked = self.way
         for angle, _, sd in walls(pts):
             seen = quarter(yaw + total + angle)
             if self.w is None:
@@ -90,11 +98,15 @@ class WallHeading:
             s = float(h @ self.p @ h) + sd ** 2
             if abs(miss) > min(GATE * math.sqrt(s), MAX_STEP):
                 self.refused += 1
-                self._learn(seen, sd, RELEARN)
+                if self.way - self.counted >= RELEARN_STEP_M:
+                    self.counted = self.way
+                    self._learn(seen, sd, RELEARN)
                 continue
             self.used += 1
             self.first.clear()
-            gain = self.p @ h / s
+            if fresh <= 0.0:
+                continue
+            gain = self.p @ h / (float(h @ self.p @ h) + sd ** 2 / fresh)
             total -= gain[0] * miss
             self.w = quarter(self.w - gain[1] * miss)
             self.p = self.p - np.outer(gain, h @ self.p)

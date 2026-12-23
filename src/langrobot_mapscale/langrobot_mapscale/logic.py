@@ -271,6 +271,31 @@ def stamp_teammates(data, res, origin, me, mates, relaxed=False):
     return out
 
 
+TEAM_GRID_M, TEAM_GRID_STEP_M, TEAM_GRID_RES = 6.0, 1.0, 0.05       # [m] covers the 4 x 4 m local costmap wherever the robot is within a step
+
+
+def outline_points(x, y, yaw, length, width):
+    """Points on a robot's floor area, 5 cm apart, in the frame of its pose."""
+    c, s = math.cos(yaw), math.sin(yaw)
+    return [(x + c * dx - s * dy, y + s * dx + c * dy)
+            for dx in (-length / 2 + i * length / 7 for i in range(8)) for dy in (-width / 2 + j * width / 4 for j in range(5))]
+
+
+def team_grid(me, mates, length, width):
+    """Teammates [(x, y, yaw)] where they are NOW on an otherwise free grid around me (x, y): (data rows x cols, origin). For the collision check
+    of a robot with a forward camera: Nav2's obstacle layer forgets a mark only when a ray passes through it, so teammates that had left the
+    picture stayed as ghosts (n7_rgbd_wedge_w2 2026-12-23, "collision ahead" with nobody there). The origin moves in whole steps."""
+    n = int(round(TEAM_GRID_M / TEAM_GRID_RES))
+    ox, oy = (math.floor(v / TEAM_GRID_STEP_M + 0.5) * TEAM_GRID_STEP_M - TEAM_GRID_M / 2 for v in me[:2])
+    out = np.zeros((n, n), np.int8)
+    for mate in mates:
+        for x, y in outline_points(*mate, length, width):
+            c, r = math.floor((x - ox) / TEAM_GRID_RES), math.floor((y - oy) / TEAM_GRID_RES)
+            if 0 <= r < n and 0 <= c < n:
+                out[r, c] = 100
+    return out, (ox, oy)
+
+
 # Teammate filter, second stage (bug fix: the 0.30 m disc around a PUBLISHED pose misses a teammate whose published
 # pose is off by more than about 0.10 m, so its returns were written into the map).
 # Numbers fixed from the robot geometry before any measurement of the fix, none tuned on results:
@@ -407,6 +432,9 @@ START_FREE_M = 0.40     # [m] planner radius 0.30 + 0.1: closer to an obstacle t
 ESCAPE_LOOK_M = 0.5     # [m] how far ahead and behind the escape looks
 
 
+BACK_OUT_M = 3.0        # [m] n1_rgbd_w2 2026-12-23: from a 1.5 m aisle the planner found a way only 3 m farther back
+
+
 def escape_direction(clearance, res, origin, pose, need=START_FREE_M, look=ESCAPE_LOOK_M):
     """A robot whose own place is too close to something gets no plan ("Starting point in lethal space", 24 of robot4's goals in
     n4_rgbd_c8 2026-12-22). 0: its place is free enough; 1 / -1: creep ahead / back, to the side with more clearance.
@@ -428,6 +456,17 @@ def freer_side(clearance, res, origin, pose, look=0.7):
         r = int((pose[1] + d * math.sin(pose[2]) - origin[1]) / res)
         return float(clearance[r, c]) if 0 <= r < clearance.shape[0] and 0 <= c < clearance.shape[1] else 0.0
     return -1 if at(-look) > at(look) + 0.1 else 1
+
+
+def free_in_map(clearance, res, origin, pose, direction, need=0.28, limit=BACK_OUT_M):
+    """[m] a robot can go straight ahead (1) or back (-1) with the clearance of a path, by its own map; at most limit."""
+    for k in range(int(round(limit / res)) + 1):
+        d = k * res * direction
+        c = math.floor((pose[0] + d * math.cos(pose[2]) - origin[0]) / res)
+        r = math.floor((pose[1] + d * math.sin(pose[2]) - origin[1]) / res)
+        if not (0 <= r < clearance.shape[0] and 0 <= c < clearance.shape[1]) or clearance[r, c] < need:
+            return max(0, k - 1) * res
+    return limit
 
 
 def creep_length(want, free, margin=None, min_m=CREEP_MIN_M):

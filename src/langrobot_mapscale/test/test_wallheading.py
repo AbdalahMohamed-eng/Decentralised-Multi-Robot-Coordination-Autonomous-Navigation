@@ -76,11 +76,31 @@ def test_a_few_oblique_walls_change_nothing():
     assert w.w == before and w.relearned == 0
 
 
+def test_standing_in_front_of_a_wall_that_is_not_quite_straight():
+    """Gazebo run n1_rgbd_w5 2026-12-23: the same surface, 2.7 degrees off, in 40 pictures from one place is one measurement, not 40."""
+    w = wh.WallHeading()
+    w.tell(0.0, 0.3 * DEG)
+    w.moved(5.0, 1.0)
+    first = w.look(0.0, view(2.5 * DEG, 15.0, 6.0))
+    assert first != 0.0
+    assert all(w.look(first, view(2.5 * DEG, 15.0, 6.0)) == 0.0 for _ in range(40))
+
+
+def test_one_oblique_crate_seen_for_long_is_one_wall():
+    """Gazebo run n1_rgbd_w4 2026-12-23: 5 s of standing in front of an oblique crate replaced a well known direction (0.3 by 30 degrees)."""
+    w = wh.WallHeading()
+    w.tell(0.0, 0.5 * DEG)
+    for _ in range(20 * wh.RELEARN):
+        w.look(0.0, view(30 * DEG, 15.0, 6.0))
+    assert w.w == 0.0 and w.relearned == 0 and w.refused >= 20 * wh.RELEARN
+
+
 def test_a_wrongly_learned_direction_does_not_lock_the_robot_out():
     """Offline replay 2026-12-23: a direction learned from noise made one robot refuse 2705 good walls."""
     w = wh.WallHeading()
     w.tell(30 * DEG, 0.5 * DEG)
     for _ in range(2 * wh.RELEARN):
+        w.moved(wh.RELEARN_STEP_M, 0.0)
         w.look(0.0, view(0.0, 15.0, 6.0))
     assert w.relearned == 1 and abs(w.w) < 1 * DEG and w.used > 0
 

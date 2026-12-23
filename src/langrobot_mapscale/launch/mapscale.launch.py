@@ -61,6 +61,7 @@ PLANNER_RESOLUTION_M = 0.05
 # 2026-12-22: robot1 0.76 m wrong from one second to the next, to the end). Real slam_toolbox on 11 recorded drives in three worlds (scans
 # cast in the true maps): 3.0 jumped in 3 of them, 0.3 in none; one drive became less exact (0.14 -> 0.29 m at most).
 LOOP_MATCH_VARIANCE_M2 = 0.3
+CAMERA_GOAL_TOLERANCE_M = 0.05  # [m] forward camera only, see nav_params
 PLANNER_TURN_RADIUS_M = 0.70    # [m] the robot turns 0.601 m (wheelbase 0.23529 / tan 0.373302); the rest is for the path follower
 
 
@@ -75,7 +76,7 @@ RPP = {'plugin': 'nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitCo
 
 
 def nav_params(base, ns, allow_unknown=False, map_topic='/map', nav_speed=RPP['desired_linear_vel'], team_map=False,
-               use_sim=True):
+               use_sim=True, all_round=True):
     """leader_nav2_params.yaml (unchanged on disk) reduced to what exploration needs, rewritten for one
     mapping robot: its own frames and topics, teammates from /<ns>/teammates_cloud, no planning through
     unknown space. Kept: global + local costmap, Smac Hybrid planner, controller server (Regulated Pure
@@ -101,6 +102,19 @@ def nav_params(base, ns, allow_unknown=False, map_topic='/map', nav_speed=RPP['d
         glob['obstacle_layer']['observation_sources'] = 'scan'
         glob['obstacle_layer']['scan']['topic'] = f'/{ns}/scan_filtered'
         glob['obstacle_layer'].pop('teammates')
+        if not all_round:
+            # A forward camera does not see beside and behind itself, so old marks of this layer are never cleared. In n1_rgbd_w2
+            # (2026-12-23) marks 5 to 10 cm beside the walls closed the only way out of an aisle. The planner uses the merged map alone;
+            # the LOCAL costmap (collision check while driving) keeps the scan. Its teammates come from a grid that is drawn anew 5 times a
+            # second: marked by the cloud they stayed as ghosts after they had left the picture (n7_rgbd_wedge_w2: 6 goals aborted in 110 s).
+            glob['plugins'] = [p for p in glob['plugins'] if p != 'obstacle_layer']
+            glob.pop('obstacle_layer')
+            loc = cfg['local_costmap']['local_costmap']['ros__parameters']
+            loc['plugins'] = ['team_layer', *loc['plugins']]            # first: it overwrites, the obstacle layer after it takes the maximum
+            loc['team_layer'] = {'plugin': 'nav2_costmap_2d::StaticLayer', 'map_topic': f'/{ns}/team_grid', 'map_subscribe_transient_local': True}
+            loc['obstacle_layer']['observation_sources'] = 'scan'
+            loc['obstacle_layer']['scan']['topic'] = f'/{ns}/scan_filtered'
+            loc['obstacle_layer'].pop('teammates')
     cfg['global_costmap']['global_costmap']['ros__parameters']['inflation_layer'].update(
         {'inflation_radius': 0.8, 'cost_scaling_factor': 2.5})
     ctl = cfg['controller_server']['ros__parameters']
@@ -109,6 +123,10 @@ def nav_params(base, ns, allow_unknown=False, map_topic='/map', nav_speed=RPP['d
     ctl['FollowPath']['desired_linear_vel'] = nav_speed
     # RPP cannot rotate in place on an Ackermann base, so an end heading cannot be required
     ctl['general_goal_checker']['yaw_goal_tolerance'] = 3.14
+    if team_map and not all_round:
+        # The checker only looks at the distance to the last pose: a robot that crosses its goal at the beginning of a loop "arrives" at
+        # once, looking the wrong way (4 of 17 goals of n1_rgbd_w3, 56 to 93 deg). The explorer's finish line (arrival.py) ends the goal.
+        ctl['general_goal_checker']['xy_goal_tolerance'] = CAMERA_GOAL_TOLERANCE_M
     cfg['lifecycle_manager'] = {'ros__parameters': {
         'use_sim_time': use_sim, 'autostart': True, 'node_names': NAV_NODES, 'bond_timeout': BOND_TIMEOUT_S}}
     return cfg
@@ -410,7 +428,7 @@ def setup(context):
         nav_file = os.path.join(tmp, f'{ns}_nav2.yaml')
         with open(nav_file, 'w') as fh:
             yaml.safe_dump(nav_params(base_nav, ns, lc('nav_allow_unknown') == 'true', map_topic, nav_speed,
-                                      team_map, use_sim), fh,
+                                      team_map, use_sim, all_round=float(prof['fov']) > 6.0), fh,
                            sort_keys=False)
         if with_gazebo or hardware:               # mode:=robot hardware:=false drives a robot that mode:=gazebo made
             actions.append(Node(package='robot_state_publisher', executable='robot_state_publisher', namespace=ns,
@@ -461,7 +479,7 @@ def setup(context):
             Node(package='langrobot_mapscale', executable='team_awareness.py', namespace=ns,
                  name='team_awareness', output='screen',
                  parameters=[dict(who, spawn_pose=[x, y, yaw], nav_map=team_map, map_topic=map_topic,
-                                  free_rays=prof['kind'] == 'depth')]),
+                                  free_rays=prof['kind'] == 'depth', team_grid=team_map and float(prof['fov']) < 6.0)]),
             Node(package='slam_toolbox', executable='async_slam_toolbox_node', name='slam_toolbox',
                  namespace=ns, output='screen',
                  parameters=[slam_file,
@@ -511,6 +529,7 @@ def setup(context):
                     'div_done_stalled_unknown_m2': float(lc('div_done_stalled_unknown_m2')),
                     'div_goal_in_region': lc('div_goal_in_region').lower() == 'true',
                     'div_goal_region_margin_m': float(lc('div_goal_region_margin_m')),
+                    'curve_radius_m': PLANNER_TURN_RADIUS_M if float(prof['fov']) < 6.0 else 0.0,
                     'div_visit_tries': int(lc('div_visit_tries')), 'div_min_hop_m': float(lc('div_min_hop_m')),
                     'div_goal_strict': lc('div_goal_strict').lower() == 'true',
                     'div_help_mode': lc('div_help_mode'),

@@ -29,13 +29,15 @@ from scipy import ndimage
 from langrobot_formation.frontiers import OccGrid, effective_free, path_is_safe
 from arrival import Arrival, run_out
 from interrobot import teammate_ahead
-from logic import LIDAR_IN_BASE, creep_length, direction_seen, escape_direction, free_along, freer_side
+from logic import LIDAR_IN_BASE, creep_length, direction_seen, escape_direction, free_along, free_in_map, freer_side
 from measure import TrainCreep
 from slip import SlipWatch
 
 NUDGE_AFTER = 3      # refusals in a row, without moving, before the robot creeps
 NUDGE_HELD_S = 8.0   # [s] a backward creep that has not moved after this long is given up
 BLIND_BACK_M = 0.5   # [m] PROVISIONAL: longest reverse nudge without a scan behind the robot (sensor:=rgbd)
+VAIN_NUDGES = 2      # creeps in a row that led to no plan: the next one goes as far as the map is free (logic.BACK_OUT_M), not NUDGE_M.
+#                      n1_rgbd_w2 2026-12-23: 0.7 m ahead, 0.5 m back, ahead, back for 200 s in an aisle
 NUDGE_M = 0.7        # [m] length of that creep: slam_toolbox only integrates a scan after 0.5 m of travel
 STUCK_AFTER = 1      # PROVISIONAL (was 2 until run n7_rel_r7 2026-12-22: the second goal from the same place failed too,
 #                      5 of 5 times): goals ABORTED in a row with the robot moving less than STUCK_MOVE_M -> nudge (it
@@ -126,6 +128,7 @@ class Explorer(Node):
                                      qos_profile_sensor_data)
         self.refusals, self.refusal_from, self.nudges, self.nudge_dir = 0, None, [], 1
         self.drive_from, self.stuck_aborts, self.stuck_nudges = None, 0, 0
+        self.vain, self.far_nudge = 0, None        # creeps since the last plan; length of a long one
         self.slip, self.slips = SlipWatch(self.sensor), []
         self.state, self.since = 'WAIT', 0.0
         self.goal = self.future = self.goal_handle = self.grid = self.entry = self.clearance = self.free_like = None
@@ -297,7 +300,7 @@ class Explorer(Node):
             # the allocator may ask for a direction (away from the teammate it blocks)
             if self.state == 'NUDGE' and self.assignment is not None and self.assignment.get('direction') == -1:
                 self.nudge_dir = -1
-            want = self.creep_limit(2.0 if self.state == 'BOOT' else NUDGE_M, self.nudge_dir, now)
+            want = self.creep_limit(2.0 if self.state == 'BOOT' else self.far_nudge or NUDGE_M, self.nudge_dir, now)
             if want is None:
                 return          # scan_limited and no scan yet
             if self.state == 'NUDGE' and want == 0.0 and self.nudge_dir > 0:
@@ -332,7 +335,7 @@ class Explorer(Node):
                 self.nudges.append({'t': round(now, 1), 'moved_m': round(moved, 2), 'result': result,
                                     'reversed': self.nudge_dir < 0})
             self.get_logger().info(f'{self.state.lower()} drive {result}, {moved:.2f} m')
-            self.boot_from, self.nudge_dir = None, 1
+            self.boot_from, self.nudge_dir, self.far_nudge = None, 1, None
             if self.assignment is not None and self.assignment.get('kind') == 'nudge':
                 self.send_result('SUCCEEDED' if moved >= 0.3 else 'REJECTED', f'nudge {moved:.2f} m')
                 self.assignment = None
@@ -356,7 +359,8 @@ class Explorer(Node):
                                                                           s.angle_min, s.angle_increment):
             # a forward camera never sees behind: a wedged robot may still back out BLIND_BACK_M, guarded by the rear
             # ultrasonic sensors only (the supervisor refuses reverse unless all five are healthy)
-            length = min(want, BLIND_BACK_M)
+            # far_nudge: this way is free in the map and was chosen for it; not the other way when the creep ahead is blocked
+            length = min(want, self.far_nudge if self.far_nudge and self.nudge_dir < 0 else BLIND_BACK_M)
         self.creeps.append({'t': round(now, 1), 'state': self.state, 'direction': direction, 'want_m': want,
                             'free_m': round(free, 2) if math.isfinite(free) else None, 'drive_m': round(length, 2)})
         self.get_logger().info(f'{self.state.lower()} scan_limited: free {free:.2f} m, drive {length:.2f} m')
@@ -430,7 +434,7 @@ class Explorer(Node):
         goal = FollowPath.Goal()
         goal.path, goal.controller_id, goal.goal_checker_id = self.path_msg, 'FollowPath', 'general_goal_checker'
         self.goal_handle, self.future = None, self.nav.send_goal_async(goal)
-        self.progress = None
+        self.progress, self.vain = None, 0
         self.drive_from = self.pose()
         self.slip.reset()
         self.set('DRIVE')
@@ -576,17 +580,29 @@ class Explorer(Node):
         if out:
             self.refusals, self.nudge_dir = 0, out
             self.get_logger().info(f'too close to an obstacle to plan: creep {"ahead" if out > 0 else "back"}')
+            self.back_out(pose)
             self.finish('NUDGE')
         elif self.refusals >= NUDGE_AFTER and still:
             self.refusals = 0
             if why == 'no Nav2 path' and self.clearance is not None:
                 self.nudge_dir = freer_side(self.clearance, self.grid.res, (self.grid.ox, self.grid.oy), pose)
+                self.back_out(pose)
             self.finish('NUDGE')
         else:
             if not still:
                 self.refusals, self.refusal_from = 1, pose
             # a refusal comes before any motion: no settle time (213 refusals x 3 s in the runs of 2026-12-21)
             self.finish('IDLE')
+
+    def back_out(self, pose):
+        """Called before a creep. After VAIN_NUDGES creeps without a plan: leave the place, to the side where the map is free farther."""
+        self.vain += 1
+        if self.vain <= VAIN_NUDGES:
+            return
+        ahead, back = (free_in_map(self.clearance, self.grid.res, (self.grid.ox, self.grid.oy), pose, d, self.path_clearance) for d in (1, -1))
+        if max(ahead, back) > NUDGE_M:
+            self.nudge_dir, self.far_nudge = (1, ahead) if ahead > back else (-1, back)
+            self.get_logger().info(f'{self.vain - 1} creeps in vain: leaving, {self.far_nudge:.1f} m {"ahead" if ahead > back else "back"}')
 
     def record(self, result, reason=''):
         self.entry.update(result=result, t_end=round(self.now(), 1))

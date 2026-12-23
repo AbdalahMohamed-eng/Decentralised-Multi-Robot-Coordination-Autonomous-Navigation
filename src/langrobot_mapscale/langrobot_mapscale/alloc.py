@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy import ndimage
 
+import curves
+
 from langrobot_formation.frontiers import (FREE, OCCUPIED, UNKNOWN, ExploreParams, Frontier, OccGrid, _can_loop_many,
                                            effective_free, frontier_key, line_of_sight, loop_centre_mask)
 from langrobot_formation.prior_map import geodesic_distance
@@ -247,6 +249,8 @@ def extract(grid, xp, plan_grid=None):
     return fm
 
 
+CURVE_CELLS = 1500     # goal cells per frontier whose loop is computed: the cheapest without it (2 ms per frontier)
+VIEW_SLACK_RAD = 0.35  # PROVISIONAL [rad] 20 deg: half the camera's view (43 deg) minus the heading error at a goal (13 deg mean, n1_rgbd_w2)
 LOS_CHUNK = 256        # rays per batch in rank(): the cheapest goal is usually among the first few hundred
 
 
@@ -328,7 +332,7 @@ def can_reach_a_goal(fm, pose, mates, xp):
 
 def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None, _scalar_los=False,
          prefer=None, outside=None, prefer_view=None, only=None,
-         face=False, min_hop=0.0, closer=()):
+         face=False, min_hop=0.0, closer=(), curve_radius=0.0):
     """Cost of every frontier of fm for one robot at pose (x, y, yaw): {index: (cost, goal)}.
 
     Same geometry as Stage 1 select_goal (known-free reachability with corridor clearance, goal within
@@ -345,6 +349,8 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
     sees 12 m; run n7_helper1_r2: aisles between the crates were only visible from farther than 8 m). None = off.
     face (forward camera, sensor:=rgbd): the goal heading looks at the frontier, not along the way there; the Nav2 plan
     ends with that heading. False (360 deg LiDAR): the direction of travel, unchanged.
+    curve_radius [m] (with face; 0 = off): the way counts with the loop it needs to arrive with that heading, and the heading may
+    be turned by VIEW_SLACK_RAD away from the frontier if that makes the loop shorter (curves.py).
     min_hop [m]: among the spots that see a frontier, one at least this far along the way is preferred (a shorter drive
     costs the difference), because every goal also costs planning, reservation and settle time. It only picks the spot:
     the cost of the frontier stays the plain path cost. 0 = unchanged.
@@ -374,8 +380,15 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
         if idx.size == 0:
             return None
         d_view = np.hypot(cx[idx] - fx, cy[idx] - fy)
+        if face and curve_radius > 0:
+            way = geo[cand[idx, 0], cand[idx, 1]]
+            least = way + 0.5 * d_view + np.maximum(0.0, min_hop - way)              # the loop only adds to this
+            if idx.size > CURVE_CELLS:
+                keep = np.argpartition(least, CURVE_CELLS)[:CURVE_CELLS]
+                idx, heading, d_view = idx[keep], heading[keep], d_view[keep]
+            heading, loop = curves.best_heading(pose, cx[idx], cy[idx], heading, curve_radius, VIEW_SLACK_RAD)
         turn = np.abs(np.arctan2(np.sin(heading - lyaw), np.cos(heading - lyaw))) / math.pi
-        path_cost = geo[cand[idx, 0], cand[idx, 1]] + 0.5 * d_view + xp.turn_penalty * turn
+        path_cost = geo[cand[idx, 0], cand[idx, 1]] + 0.5 * d_view + (loop if face and curve_radius > 0 else xp.turn_penalty * turn)
         order = np.argsort(path_cost + np.maximum(0.0, min_hop - geo[cand[idx, 0], cand[idx, 1]]))
         if _scalar_los:
             seen = (k for k in order if line_of_sight(g, (int(cand[idx[k], 0]), int(cand[idx[k], 1])), f.rep))
