@@ -1,8 +1,81 @@
-# LangRobot
+# LangRobot: seven car-like robots that explore together
 
-Seven small Ackermann robots (they steer like cars) map a hall together. ROS 2 Humble, Gazebo Fortress. Final-year project by Abdalah Mohamed Saad.
+Seven small Ackermann robots (they steer like cars) drive in formation, divide a hall among themselves and build one common map.
+ROS 2 Humble, Gazebo Fortress, Nav2, SLAM Toolbox. Final-year project.
 
-`main` holds the newest version with all features; every feature has one branch (`feature/...`).
+![Seven robots divide the warehouse and map it, replay of a Gazebo run](docs/images/mission.gif)
 
-The robot itself (`src/ackermann_*`: model, controllers, motor driver, voice agent) comes from
+*Replay of the Gazebo run `n7_rel_r19`: 99.4 % of the warehouse in 194 s of simulated time, no collision.*
+
+| The common map after the mission | Seven robots assembled as a wedge |
+|---|---|
+| ![Common map with the areas and the ways of the robots](docs/images/final_map.jpg) | ![Seven robots in a wedge in the simulated warehouse](docs/images/formation_wedge.jpg) |
+
+**Everything here is simulation.** What ran in Gazebo and what was only calculated is marked in every document.
+
+| What the team can do | State | Guide |
+|---|---|---|
+| Explore a hall with sector division and build one map | ran in Gazebo, 2 to 7 robots, in the warehouse and factory | [sector division](docs/features/sector-division.md) |
+| Leader decides: cut the hall vertically or horizontally | **offline only** | [direction choice](docs/features/direction-choice.md) |
+| Merge the maps of all robots | ran in Gazebo | [map merging](docs/features/map-merging.md) |
+| Drive into a formation from scattered places | ran in Gazebo, 7 robots | [formations](docs/features/formations.md) |
+| Leader with LiDAR, six followers without | ran in Gazebo | [leader and followers](docs/features/leader-followers.md) |
+| Depth cameras instead of LiDARs | ran in Gazebo, up to 4 robots; slower | [sector division](docs/features/sector-division.md#sensors) |
+| Physical robots | **never run on a robot** | [readiness](docs/hardware/LANGROBOT_REAL_ROBOT_READINESS.md) |
+
+## Install
+
+Ubuntu 22.04 with the [ROS 2 Humble repository](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html).
+
+```bash
+./install.sh
+```
+
+It lists what is missing, asks, installs it and builds. Details and problems: [docs/install.md](docs/install.md).
+
+## Use
+
+```bash
+./langrobot
+```
+
+asks for the number of robots, the distance between them, the formation and the world, and starts. The same without questions:
+
+```bash
+./langrobot explore --robots 7 --distance 0.8 --formation wedge --world warehouse --watch
+```
+
+Every command: [docs/features/terminal.md](docs/features/terminal.md).
+
+## Folders
+
+```
+langrobot            the command            install.sh    installer          docs/     documentation
+langrobot.bash       for a second terminal  tools/        writes the node reference
+src/langrobot_mapscale     exploring, mapping, sector division, worlds, offline simulator, scoring
+src/langrobot_formation    formations, followers, assembly planner, ultrasonic safety
+src/langrobot_bringup      launch and run scripts of the leader-follower simulation
+src/langrobot_msgs         messages and services
+src/langrobot_cli          the ./langrobot command
+src/ackermann_*            the robot itself: model, controllers, motor driver, voice agent (upstream project)
+runs/                      results of your runs (not in git)
+```
+
+Documentation index: [docs/README.md](docs/README.md). The single robot this project is built on, with its voice agent: [docs/single-robot.md](docs/single-robot.md).
+
+## Branches
+
+| Branch | Content |
+|---|---|
+| `main` | the newest version with all features |
+| `feature/formation` | leader and followers, driving into a formation |
+| `feature/sector-division` | dividing the hall, exploring, merging the maps |
+| `feature/leader-direction` | the leader chooses a vertical or horizontal division |
+| `feature/depth-camera` | robots with a depth camera instead of the LiDAR |
+| `feature/terminal` | the `./langrobot` command, installer, automatic checks |
+| `feat/semantic-offline` | separate work, not in `main`: recognising objects of a factory in the map |
+
+## Credits and licence
+
+Author: Abdalah Mohamed Saad. The robot itself (`src/ackermann_*`: model, controllers, motor driver, voice agent) comes from
 [ackermann_robot](https://github.com/sseifsalama/ackermann_robot) by sseifsalama. Licence: [Apache 2.0](LICENSE).

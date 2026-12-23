@@ -1,0 +1,28 @@
+# Documentation
+
+| Question | Document |
+|---|---|
+| How do I install it? | [install.md](install.md) |
+| How do I use it? | [features/terminal.md](features/terminal.md) |
+| How is the whole system built? | [system-design.md](system-design.md) |
+| Which worlds are there? | [worlds.md](worlds.md) |
+| What does each node do, on which topics, with which settings? | [reference/nodes.md](reference/nodes.md), [ROS_TOPICS.md](ROS_TOPICS.md) |
+| How do I test it, and what counts as proof? | [features/testing.md](features/testing.md) |
+| Which decisions were made, and why? | [adr/](adr) |
+| Every result with its evidence | [TEST_RESULTS.md](TEST_RESULTS.md) (kept as written at the time; folder names in it are the old ones) |
+
+## Features
+
+- [Sector division](features/sector-division.md): the team divides a hall and maps it
+- [Direction choice](features/direction-choice.md): the leader decides between a vertical and a horizontal division
+- [Map merging](features/map-merging.md): one map from seven
+- [Formations](features/formations.md): scattered robots drive into a shape
+- [Leader and followers](features/leader-followers.md): followers without LiDAR
+- [Physical robots](hardware/LANGROBOT_REAL_ROBOT_READINESS.md): what is still missing
+
+## Detailed documents
+
+Formations: [catalogue](formations/FORMATION_CATALOG.md), [feasibility](formations/FORMATION_FEASIBILITY.md),
+[transitions](formations/FORMATION_TRANSITIONS.md), [limits](formations/KNOWN_LIMITATIONS.md), [assembly design](formation/DESIGN.md),
+[assembly runs](formation/GAZEBO_RUNS.md). Leader and followers: [architecture](LEADER_FOLLOWER_ARCHITECTURE.md),
+[simulation guide](SIMULATION_GUIDE.md). Literature: [related work](research/RELATED_WORK.md). Scores: [METRICS.md](../src/langrobot_mapscale/METRICS.md).
