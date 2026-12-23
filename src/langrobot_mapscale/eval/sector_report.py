@@ -73,7 +73,7 @@ def main(run):
     idle = {}
     for robot in sorted(util, key=lambda s: int(s[5:])):
         st = [(float(r['t']), r['state']) for r in states if r['robot'] == robot]
-        waits = [t1 - t0 for (t0, s0), (t1, _) in zip(st, st[1:]) if s0 == 'IDLE']
+        waits = [t1 - t0 for (t0, s0), (t1, _) in zip(st, st[1:], strict=False) if s0 == 'IDLE']
         idle[robot] = {'idle_share': util[robot]['idle'], 'idle_waits': len(waits),
                        'mean_wait_s': round(float(np.mean(waits)), 1) if waits else 0.0,
                        'longest_wait_s': round(max(waits), 1) if waits else 0.0}

@@ -8,14 +8,14 @@
 set -u
 ROOT=$1 WN=${2:-warehouse} PLAN=${3:-false} NR=${4:-false} SPEED=${NAV_SPEED:-0.3}
 PKG=$(cd "$(dirname "$0")/.." && pwd)
+source "$PKG/../langrobot_bringup/scripts/env.sh"
 WORLD=$PKG/worlds/$WN.sdf
 [ -f "$WORLD" ] || { echo "no world file $WORLD" >&2; exit 2; }
 mkdir -p "$ROOT"
-exec 9>/tmp/langrobot_validation.lock
+exec 9>"$LANGROBOT_LOCK"
 flock -n 9 || { echo "another validation simulation is running" >&2; exit 3; }
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-77} ROS_LOCALHOST_ONLY=1 IGN_IP=127.0.0.1 PYTHONUNBUFFERED=1
-set +u; source /opt/ros/humble/setup.bash; source "$HOME/ackermann_ws/install/setup.bash"
-source "$HOME/ackermann_ws/mapscale_dev/ws/install/setup.bash"; set -u
+langrobot_source || exit 1
 PASSAGES=$(python3 -c 'import sys, yaml; c = yaml.safe_load(open(sys.argv[1]))[sys.argv[2]]
 for p in c.get("passages", []): print(p["name"], p["layout"])' "$PKG/config/worlds.yaml" "$WN")
 fail=0

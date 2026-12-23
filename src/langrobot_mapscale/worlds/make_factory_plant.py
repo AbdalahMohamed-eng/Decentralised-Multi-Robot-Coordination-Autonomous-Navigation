@@ -6,7 +6,6 @@
 Same rule as make_factory_real.py, whose parts it uses: below 0.45 m everything drawn fills its contact outline to within 3 cm and nothing is
 drawn outside one (test_factory_plant.py). All drawings are merged into one mesh per material (few draw calls for the robots' sensors);
 the contact shapes are separate models with names. Fixed seed, nothing is downloaded. SIMULATION ONLY."""
-import math
 import os
 import sys
 
@@ -302,7 +301,7 @@ def floor(items):
              (50.6, 1.6, 'PRESS SHOP'), (50.0, 27.3, 'DRYING OVEN'), (13.0, 18.95, 'ASSEMBLY'))
     for x, y, t in zones:
         d.text((x * s, (W - y - 0.7) * s), t, font=R.font(60), fill=(236, 236, 230, 200))
-    for name, x, y, rot, scale, shapes, _ in items:
+    for name, x, y, rot, _scale, shapes, _ in items:
         for q in shapes[:1] if name.startswith('line') else shapes:
             if len(q) == 4:
                 continue

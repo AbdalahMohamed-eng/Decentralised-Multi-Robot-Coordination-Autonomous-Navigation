@@ -19,9 +19,8 @@ import cv2
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, '..', 'langrobot_mapscale'),
-                os.path.join(HERE, '..', '..', 'langrobot_stage1', 'eval')]
-import score as s1                                            # noqa: E402
+sys.path[:0] = [os.path.join(HERE, '..', 'langrobot_mapscale'), HERE]
+import robot_shapes as s1                                     # noqa: E402
 import worldmap as w                                          # noqa: E402
 import layouts  # noqa: E402
 from logic import CANVAS_ORIGIN, CANVAS_RES, CANVAS_SIZE, resample_into  # noqa: E402
@@ -219,7 +218,7 @@ def division(run_dir, names, tracks, t0, t1, spawn, canvases, truth, canvas_orig
     for i, n in enumerate(names):
         tr = tracks[n][(tracks[n][:, 0] >= t0) & (tracks[n][:, 0] <= t1)][::5]
         pts = [(int((x - x0) / CANVAS_RES * 2 / 1), int((y - y0) / CANVAS_RES * 2 / 1)) for _, x, y, _ in tr]
-        for p, q in zip(pts, pts[1:]):
+        for p, q in zip(pts, pts[1:], strict=False):
             cv2.line(img, p, q, colours[i], 2)
         cv2.putText(img, n[5:], pts[0], 0, 0.8, colours[i], 2)
     cv2.imwrite(os.path.join(run_dir, 'division.png'), np.flipud(img))
@@ -349,7 +348,7 @@ def main():
     man = json.load(open(man_path)) if os.path.exists(man_path) else {}
     campaign = layouts.poses(layouts.load(os.path.join(HERE, '..', 'config', 'start_layouts.yaml')), 'factory',
                              layouts.DEFAULT_LAYOUT, len(names))
-    spawn = {k: tuple(v) for k, v in man.get('start_poses_world', dict(zip(names, campaign))).items()}
+    spawn = {k: tuple(v) for k, v in man.get('start_poses_world', dict(zip(names, campaign, strict=False))).items()}
     origin = tuple(man['canvas']['origin']) if 'canvas' in man else CANVAS_ORIGIN
     size = tuple(man['canvas']['size_cells']) if 'canvas' in man else CANVAS_SIZE
     box = tuple(man.get('score_box', HALL))
@@ -404,12 +403,12 @@ def main():
         pi, pj = poses[i], poses[j]
         close = np.hypot(pi[:, 0] - pj[:, 0], pi[:, 1] - pj[:, 1]) < 0.8
         gaps = [s1.gap(p, ('box', q[0], q[1], q[2], s1.LEN, s1.WID)) if c else 1.0
-                for p, q, c in zip(pi, pj, close)]
+                for p, q, c in zip(pi, pj, close, strict=False)]
         col, near = episodes(gaps)
         low = min(gaps)
         centre = np.hypot(pi[:, 0] - pj[:, 0], pi[:, 1] - pj[:, 1])
         k = int(np.argmin(centre))
-        pen = max((penetration_m(p, q) for p, q, c in zip(pi, pj, close) if c), default=0.0)
+        pen = max((penetration_m(p, q) for p, q, c in zip(pi, pj, close, strict=False) if c), default=0.0)
         worst = int(np.argmin(gaps))
         safety['robot_pairs'][f'{i}-{j}'] = {'collisions': col, 'near_collisions': near,
                                              'min_gap_m': round(low, 3) if low < 1.0 else None,
@@ -535,9 +534,9 @@ def main():
     occ = truth.data == w.OCC
     edge = occ & ~(cv2.erode(occ.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
     img[edge & ~(est.data >= 65)] = (80, 170, 80)
-    for n, colour in zip(names, layouts.colours_bgr(len(names))):
+    for n, colour in zip(names, layouts.colours_bgr(len(names)), strict=False):
         cells = [truth.cell(x, y) for _, x, y, _ in tracks[n][::5]]
-        for p, q in zip(cells, cells[1:]):
+        for p, q in zip(cells, cells[1:], strict=False):
             cv2.line(img, (p[1], p[0]), (q[1], q[0]), colour, 2)
         cv2.circle(img, (cells[0][1], cells[0][0]), 5, colour, -1)
     cv2.imwrite(os.path.join(a.run_dir, 'map.png'), np.flipud(img))

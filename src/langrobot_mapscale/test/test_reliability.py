@@ -309,7 +309,7 @@ def true_scan(world, x, y, yaw, n=360, rmax=12.0):
 def test_front_wall_along_a_leaders_way(world, x, y, yaw, length, wall):
     """n7_rel_r9: rack legs and crates 4 m ahead at x = 3.4 m were taken for the wall."""
     import measure
-    sys.path.insert(0, os.path.join(HERE, '..', '..', 'langrobot_stage1', 'eval'))
+    sys.path.insert(0, os.path.join(HERE, '..', 'eval'))
     import worldmap
     w = worldmap.true_map(os.path.join(HERE, '..', 'worlds', f'{world}.sdf'))
     seen = 0

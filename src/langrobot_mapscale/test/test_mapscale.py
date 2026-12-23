@@ -5,8 +5,7 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, '..', 'langrobot_mapscale'), os.path.join(HERE, '..', 'eval'),
-                os.path.join(HERE, '..', '..', 'langrobot_stage1', 'eval')]
+sys.path[:0] = [os.path.join(HERE, '..', 'langrobot_mapscale'), os.path.join(HERE, '..', 'eval')]
 import alloc  # noqa: E402
 import logic  # noqa: E402
 

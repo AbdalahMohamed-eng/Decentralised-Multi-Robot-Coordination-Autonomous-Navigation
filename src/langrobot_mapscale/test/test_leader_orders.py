@@ -45,7 +45,7 @@ def test_region_mask_shrinks_closed_borders_only():
     u = np.array([0.2, 0.6, 9.4, 9.6, 5.0, 5.0, 5.0])
     v = np.array([3.0, 3.0, 3.0, 3.0, 1.4, 1.6, 0.0])
     assert sd.in_region_mask(u, v, left, 0.5).tolist() == [False, True, True, False, False, True, False]
-    assert sd.in_region_mask(u, v, left, 0.0).tolist() == [sd.in_region(a, b, left) for a, b in zip(u, v)]
+    assert sd.in_region_mask(u, v, left, 0.0).tolist() == [sd.in_region(a, b, left) for a, b in zip(u, v, strict=False)]
     open_right = {'u_min': None, 'u_max': -0.3, 'side': 'right', 'v_split': 1.0}
     assert sd.in_region_mask([-50.0, -0.9, -0.7], [0.0, 0.0, 0.0], open_right, 0.5).tolist() == [True, True, False]
 
@@ -703,12 +703,14 @@ def test_finished_robot_without_a_region_cleans_up_closed_ones():
 
 def test_robot_is_called_off_when_its_frontier_is_gone(allocator_mod):
     """n7_real_all1 2026-12-22: robot7 drove on for 24 s to a frontier that was mapped already."""
-    sent, claims = [], {'robot7': SimpleNamespace(ident=9, centroid=(18.6, 8.5), granted=0.0), 'robot1': SimpleNamespace(ident=8, centroid=(3.0, 3.0), granted=0.0),
+    sent, claims = [], {'robot7': SimpleNamespace(ident=9, centroid=(18.6, 8.5), granted=0.0),
+                        'robot1': SimpleNamespace(ident=8, centroid=(3.0, 3.0), granted=0.0),
                         'robot2': SimpleNamespace(ident=7, centroid=(18.6, 8.5), granted=0.0)}
     me = SimpleNamespace(strategy='sector_division', visit_ids={7: ('robot2', 1)}, make_way_ids={}, measure_ids={}, nudge_ids={}, convoy_ids={}, gone={},
                          registry=SimpleNamespace(claims=claims, release=claims.pop), now=lambda: 30.0, counts={'released': {}}, note=lambda **k: None,
                          assign_pub=SimpleNamespace(publish=sent.append))
-    here = SimpleNamespace(frontiers=[SimpleNamespace(centroid=(3.4, 3.2)), SimpleNamespace(centroid=(18.5, 5.7))], gain_m2=[20.0, 20.0])       # moved by 2.8 m, n7_rel_r18
+    # the second one has moved by 2.8 m (n7_rel_r18)
+    here = SimpleNamespace(frontiers=[SimpleNamespace(centroid=(3.4, 3.2)), SimpleNamespace(centroid=(18.5, 5.7))], gain_m2=[20.0, 20.0])
     gone = SimpleNamespace(frontiers=here.frontiers[:1], gain_m2=[20.0])
     run = allocator_mod.Allocator.call_off
     for fm in (gone, gone, here, gone, gone):                     # back in between: counted from the start

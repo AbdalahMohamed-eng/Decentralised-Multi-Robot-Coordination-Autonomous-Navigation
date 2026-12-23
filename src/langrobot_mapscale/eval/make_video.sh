@@ -15,8 +15,8 @@ BAG=$RUN/video_bag FR=$RUN/video_frames_$TAG LOG=$RUN/video_$TAG   # per video: 
 [ -d "$BAG" ] || { echo "no bag $BAG" >&2; exit 2; }
 [ -e "$RUN/$NAME" ] && { echo "$RUN/$NAME exists; never overwritten" >&2; exit 2; }
 [ -e "$FR" ] && { echo "$FR exists; never overwritten" >&2; exit 2; }
-set +u; source /opt/ros/humble/setup.bash; source "$HOME/ackermann_ws/install/setup.bash"
-source "$HOME/ackermann_ws/mapscale_dev/ws/install/setup.bash"; set -u
+source "$PKG/../langrobot_bringup/scripts/env.sh"
+langrobot_source || exit 1
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-78} ROS_LOCALHOST_ONLY=1 DISPLAY=${DISPLAY:-:0}
 SIM=$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["t_end"] - d["t_start"])' "$RUN/run.json")
 FPS=5

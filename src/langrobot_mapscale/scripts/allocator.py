@@ -986,7 +986,7 @@ class Allocator(Node):
         if self.strategy != 'sector_division':
             return
         special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids)
-        now, there = self.now(), [f.centroid for f, g in zip(fm.frontiers, fm.gain_m2) if g >= alloc.MIN_GAIN_M2]
+        now, there = self.now(), [f.centroid for f, g in zip(fm.frontiers, fm.gain_m2, strict=False) if g >= alloc.MIN_GAIN_M2]
         for robot, c in list(self.registry.claims.items()):
             if any(c.ident in s for s in special) or any(math.dist(c.centroid, f) <= GONE_RADIUS_M for f in there):
                 self.gone.pop(c.ident, None)
@@ -1005,11 +1005,11 @@ class Allocator(Node):
         'band 3, right' open until the mission ended with 7 of 8 regions. Other strategies: unchanged."""
         if self.strategy != 'sector_division':
             return fm.gain_m2
-        return [0.0 if self.sup.is_exhausted(k) else g for g, k in zip(fm.gain_m2, fm.keys)]
+        return [0.0 if self.sup.is_exhausted(k) else g for g, k in zip(fm.gain_m2, fm.keys, strict=False)]
 
     def given_up(self, fm, region):
         """Length [m] and places [x, y] of the given-up frontiers of a region: listed in the checklist (owner 2026-12-22)."""
-        gone = [f for f, k, g in zip(fm.frontiers, fm.keys, fm.gain_m2)
+        gone = [f for f, k, g in zip(fm.frontiers, fm.keys, fm.gain_m2, strict=False)
                 if g >= alloc.MIN_GAIN_M2 and self.sup.is_exhausted(k) and self.sectors.sector_of(*f.centroid) == region]
         return {'given_up_m': round(sum(f.size_m for f in gone), 2),
                 'given_up_at': [[round(v, 1) for v in f.centroid] for f in gone]}

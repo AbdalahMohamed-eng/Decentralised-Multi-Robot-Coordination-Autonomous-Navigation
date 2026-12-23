@@ -379,7 +379,7 @@ def setup(context):
     spawns, spawners, stacks = [], [], []
     if mode == 'robot' and lc('robot') not in names:
         raise RuntimeError(f"mode:=robot needs robot:=<one of {', '.join(names)}>")
-    for i, (ns, (x, y, yaw)) in enumerate(zip(names, start)):
+    for i, (ns, (x, y, yaw)) in enumerate(zip(names, start, strict=False)):
         if mode == 'station' or (mode == 'robot' and ns != lc('robot')):
             continue
         ctrl_file = controller_yaml(ns, base_ctrl, tmp, use_sim, odom_tf=not fuse_imu,
@@ -544,7 +544,7 @@ def setup(context):
         team.append(Node(package='langrobot_mapscale', executable='division_leader.py', name='division_leader',
                          namespace=names[slot], output='screen',
                          parameters=[dict(sim_time, n_robots=n, start_poses=layouts.flat(start), out_dir=out_dir,
-                                          formation_leader_slot=slot, div_pair_right=lc('div_pair_right'),
+                                          formation_leader_slot=slot, div_pair_right=lc('div_pair_right'), div_direction=lc('div_direction'),
                                           div_rear_report_timeout_s=float(lc('div_rear_report_timeout_s')),
                                           div_max_redivisions=int(lc('div_max_redivisions')),
                                           div_redivide_min_change_m=float(lc('div_redivide_min_change_m')),
@@ -705,6 +705,9 @@ def generate_launch_description():
         DeclareLaunchArgument('nav_speed', default_value='0.3',
                               description='[m/s] RPP desired_linear_vel of every robot (default 0.3 = the campaign '
                                           'value); at most NAV_SPEED_LIMIT 0.5 (wheel limit, base.xacro:36)'),
+        DeclareLaunchArgument('div_direction', default_value='vertical', choices=['auto', 'vertical', 'horizontal'],
+                              description='strategy sector_division: how the leader cuts the hall. vertical: bands across its way; '
+                                          'horizontal: lanes along its way; auto: it takes the one it estimates to be faster'),
         DeclareLaunchArgument('div_pair_right', default_value='higher',
                               description='strategy sector_division: which robot of a pair takes the right side'),
         DeclareLaunchArgument('div_rear_report_timeout_s', default_value='90.0',

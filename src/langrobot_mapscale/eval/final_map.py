@@ -115,7 +115,8 @@ def checks(run):
     leader = (load(run, 'division.json', {}) or {}).get('leader')
     bad_switch = [(s['robot'], s.get('why')) for s in switches
                   if not any(s.get(f) for f in ALLOWED_SWITCH) and not str(s.get('why', '')).startswith('leader ')]
-    left_work = [(s['robot'], s.get('why')) for s in switches if not re.search(r'done|stalled|no region|every open region|leader|lost|unavailable', str(s.get('why', '')))
+    left_work = [(s['robot'], s.get('why')) for s in switches
+                 if not re.search(r'done|stalled|no region|every open region|leader|lost|unavailable', str(s.get('why', '')))
                  and not any(s.get(f) for f in ALLOWED_SWITCH)]
     meta = open(os.path.join(run, 'meta.txt')).read() if os.path.exists(os.path.join(run, 'meta.txt')) else ''
     tf = open(os.path.join(run, 'tf_lag.txt')).read() if os.path.exists(os.path.join(run, 'tf_lag.txt')) else ''
@@ -185,10 +186,10 @@ def draw(run, fin, info, out_png):
         cv2.line(img, uvpx(box['u_rear'], vs), uvpx(box['u_front'], vs), (200, 120, 0), 2, cv2.LINE_AA)
         regions = info['regions']
         for name, owner in fin['regions'].items():
-            b = int(name.split()[1].strip(','))
+            b = int(name.split()[1].strip(','))                  # 'band 3, left' or 'lane 3, rear': the number of the strip
             lo = box['u_rear'] if edges[b - 1] is None else edges[b - 1]
             hi = box['u_front'] if edges[b] is None else edges[b]
-            v = 0.5 * (vs + (box['v_left'] if 'left' in name else box['v_right']))
+            v = 0.5 * (vs + (box['v_left'] if 'left' in name or 'rear' in name else box['v_right']))
             r = regions.get(name, {})
             ok = bool(r) and region_full(r, True)      # colour only; the coverage check is its own line
             col = (60, 160, 0) if r and ok else (0, 0, 210)
@@ -207,12 +208,12 @@ def draw(run, fin, info, out_png):
     for i, (robot, pp) in enumerate(sorted(pts.items())):
         pp = pp[::10]
         col = COLOURS[i % len(COLOURS)]
-        for a, b in zip(pp, pp[1:]):
+        for a, b in zip(pp, pp[1:], strict=False):
             cv2.line(img, px(*a), px(*b), col, 2, cv2.LINE_AA)
         cv2.circle(img, px(*pp[-1]), 6, col, -1, cv2.LINE_AA)
         cv2.putText(img, robot[5:], (px(*pp[-1])[0] + 7, px(*pp[-1])[1] - 5), cv2.FONT_HERSHEY_SIMPLEX, 0.6, col, 2,
                     cv2.LINE_AA)
-    title = (f"Collective LiDAR map, 7 robots: {os.path.basename(run.rstrip('/'))}   "
+    title = (f"Collective map, {len(pts)} robots: {os.path.basename(run.rstrip('/'))}   "
              f"time {info['time_sim_s']} s")
     band = np.full((40, img.shape[1], 3), 255, np.uint8)
     cv2.putText(band, title, (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (30, 30, 30), 2, cv2.LINE_AA)

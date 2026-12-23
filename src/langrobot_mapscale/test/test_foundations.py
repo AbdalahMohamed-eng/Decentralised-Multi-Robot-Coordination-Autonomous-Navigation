@@ -11,8 +11,7 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.join(HERE, '..')
-sys.path[:0] = [os.path.join(PKG, 'langrobot_mapscale'), os.path.join(PKG, 'eval'),
-                os.path.join(PKG, '..', 'langrobot_stage1', 'eval')]
+sys.path[:0] = [os.path.join(PKG, 'langrobot_mapscale'), os.path.join(PKG, 'eval')]
 import check_worlds  # noqa: E402
 import layouts  # noqa: E402
 import worldmap as w  # noqa: E402

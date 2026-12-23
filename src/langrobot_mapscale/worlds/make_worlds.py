@@ -5,7 +5,7 @@
 
 Base: worlds/factory_large.sdf (40 x 30 m hall), copied unchanged from feature/factory-world 7f8df26. It already has
 several connected areas, two partitioned rooms (north-west, south-east) and irregular geometry (rotated machines,
-tanks and pillars). Added, with primitive boxes only so that langrobot_stage1/eval/worldmap.py reads it (no
+tanks and pillars). Added, with primitive boxes only so that eval/worldmap.py reads it (no
 <include>, no mesh):
   * storage racks: two rows (1.0 m deep) around a 2.6 m wide, 14 m long aisle (long corridor)
   * an intersection: a 2.6 m cross aisle through row B and a 1.4 m door through row A, both at x -3.85

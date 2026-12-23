@@ -13,7 +13,7 @@ set -u
 CORES=$(nproc)
 LOAD_MAX=${LOAD_MAX:-$(python3 -c "print($CORES / 4)")}
 WAIT_S=${PREFLIGHT_WAIT_S:-600}
-PAT='langrobot_mapscale/eval/[a-z_]+\.py|ign gazebo|gz sim|ruby .*ign|rviz2|ros2 launch|/opt/ros/humble/lib/|ackermann_ws/install/|mapscale_dev/ws/install/|parameter_bridge|component_container'
+PAT='langrobot_mapscale/eval/[a-z_]+\.py|ign gazebo|gz sim|ruby .*ign|rviz2|ros2 launch|/opt/ros/humble/lib/|langrobot_[a-z]+/lib/|ackermann_[a-z]+/lib/|parameter_bridge|component_container'
 left=$(pgrep -af "$PAT" | grep -v -e _ros2_daemon -e preflight.sh -e pgrep -e 'eval/fastsim' || true)
 if [ -n "$left" ]; then
   echo "preflight: REFUSED, earlier simulation / ROS processes still running:"

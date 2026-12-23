@@ -1,5 +1,5 @@
 """Unit tests for the runtime logic of sector_division.py (DivisionPlan, RearReport, DivisionState). Pure, no ROS.
-Spec: docs/PROMPT_sector_division.md, phase 4, and the owner's fixes of 2026-12-20 (after the aborted depot runs):
+Spec: docs/features/sector-division.md, phase 4, and the owner's fixes of 2026-12-20 (after the aborted depot runs):
   1. DONE only with low unknown area, a visit by its robot, never during the column start-up;
   2. at most one helper per region, ties by distance;
   3. column start-up: robots 6/7 back at t = 0 (explorer reverse creep), the leader forward, robots 2-5 follow in

@@ -3,9 +3,10 @@
 # every file passed.   bash eval/test_fast.sh
 set -u
 JOBS=${JOBS:-4}
-cd "$(dirname "$0")/.." || exit 2
-set +u; source /opt/ros/humble/setup.bash; source "$HOME/ackermann_ws/install/setup.bash"
-source "$HOME/ackermann_ws/mapscale_dev/ws/install/setup.bash"; set -u
+PKG=$(cd "$(dirname "$0")/.." && pwd)
+source "$PKG/../langrobot_bringup/scripts/env.sh"
+langrobot_source || exit 1
+cd "$PKG" || exit 2
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 # one process per file: a slow file does not hold up the others; output is kept per file
 ls test/test_*.py | xargs -P "$JOBS" -I{} sh -c \

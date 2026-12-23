@@ -74,7 +74,8 @@ def poses(layouts: dict, world: str, layout: str, n: int) -> list:
 def formation_poses(text: str, n: int) -> list:
     """Start poses of any formation of the langrobot_formation catalogue, in any world: text
     'formation:<name>[:<spacing>]@<x>,<y>,<yaw deg>' puts the leader slot (robot1) at (x, y, yaw), the others in their
-    slots; for circle and semicircle <spacing> is the radius. <name> 'scatter': random places behind the leader, at least <spacing> apart, drawn from a fixed seed."""
+    slots; for circle and semicircle <spacing> is the radius. <name> 'scatter': random places behind the leader, at least <spacing>
+    apart, drawn from a fixed seed."""
     m = re.fullmatch(r'formation:([a-z_]+)(?::([\d.]+))?@(-?[\d.]+),(-?[\d.]+),(-?[\d.]+)', text)
     if not m:
         raise ValueError(f"layout {text!r}: expected formation:<name>[:<spacing>]@<x>,<y>,<yaw deg>")
@@ -95,7 +96,10 @@ def formation_poses(text: str, n: int) -> list:
     else:
         from langrobot_formation import formation_catalog
         size = 'radius' if name in ('circle', 'semicircle') else 'spacing'      # the round ones have no spacing
-        shape = formation_catalog.build(name, None if spacing is None else {size: spacing}, n)
+        params = {} if spacing is None else {size: spacing}
+        if name == 'cross' and 5 <= n < 7:
+            params['arm_rear'] = n - 4                       # centre, front, left and right arm of one robot each, the rest behind
+        shape = formation_catalog.build(name, params or None, n)
         lead = shape.slots[0]
         c, s = math.cos(-lead.yaw), math.sin(-lead.yaw)
         slots = [(c * (q.x - lead.x) - s * (q.y - lead.y), s * (q.x - lead.x) + c * (q.y - lead.y), q.yaw - lead.yaw)
@@ -113,12 +117,12 @@ def jitter(start: list, seed: int, xy: float = 0.0, yaw: float = 0.0) -> list:
         return [tuple(p) for p in start]
     rng = np.random.default_rng(seed)
     d = rng.uniform(-1.0, 1.0, size=(len(start), 3)) * np.array([xy, xy, yaw])
-    return [(p[0] + float(e[0]), p[1] + float(e[1]), p[2] + float(e[2])) for p, e in zip(start, d)]
+    return [(p[0] + float(e[0]), p[1] + float(e[1]), p[2] + float(e[2])) for p, e in zip(start, d, strict=False)]
 
 
 def layout_record(start: list) -> dict:
     """Manifest entry: name -> pose and the sha256 of its canonical JSON (same hash as eval/manifest.py used before)."""
-    table = {name: [round(v, 6) for v in pose] for name, pose in zip(names(len(start)), start)}
+    table = {name: [round(v, 6) for v in pose] for name, pose in zip(names(len(start)), start, strict=False)}
     text = json.dumps(table, sort_keys=True, separators=(',', ':'))
     return {'start_poses_world': table, 'sha256': hashlib.sha256(text.encode()).hexdigest(), 'hash_of': HASH_OF}
 

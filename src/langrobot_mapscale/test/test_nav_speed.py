@@ -18,7 +18,7 @@ def load_launch():
 def test_nav_speed_only_changes_desired_linear_vel():
     import yaml
     launch = load_launch()
-    share = os.path.expanduser('~/ackermann_ws/install/langrobot_bringup/share/langrobot_bringup/config')
+    share = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'langrobot_bringup', 'config')
     path = os.path.join(share, 'leader_nav2_params.yaml')
     if not os.path.exists(path):
         pytest.skip('langrobot_bringup not installed')

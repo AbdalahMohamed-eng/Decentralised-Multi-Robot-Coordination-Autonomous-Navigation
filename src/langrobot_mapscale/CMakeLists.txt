@@ -21,7 +21,7 @@ install(PROGRAMS scripts/explorer.py scripts/merger.py scripts/coordinator.py sc
   langrobot_mapscale/alloc.py langrobot_mapscale/interrobot.py langrobot_mapscale/layouts.py
   scripts/sector_leader.py langrobot_mapscale/sectors.py langrobot_mapscale/sector_bias.py
   scripts/band_leader.py langrobot_mapscale/bands.py eval/video_feed.py
-  langrobot_mapscale/sector_division.py langrobot_mapscale/measure.py scripts/free_extent.py scripts/division_leader.py
+  langrobot_mapscale/sector_division.py langrobot_mapscale/direction.py langrobot_mapscale/measure.py scripts/free_extent.py scripts/division_leader.py
   scripts/ultrasonic_serial.py langrobot_mapscale/usonic.py scripts/imu_bias.py langrobot_mapscale/gyrobias.py langrobot_mapscale/slip.py scripts/depth_scan.py langrobot_mapscale/depthscan.py langrobot_mapscale/health.py
   DESTINATION lib/${PROJECT_NAME})
 

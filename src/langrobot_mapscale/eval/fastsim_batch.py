@@ -64,7 +64,7 @@ def snapshot(out):
     the code they came from."""
     repo = os.path.dirname(os.path.dirname(HERE))
     skip = shutil.ignore_patterns('__pycache__', '.pytest_cache', 'docs', '*.png', '*.pgm', 'test', 'data', 'meshes')
-    for pkg in ('langrobot_mapscale', 'langrobot_formation', 'langrobot_stage1', 'langrobot_bringup'):
+    for pkg in ('langrobot_mapscale', 'langrobot_formation', 'langrobot_bringup'):
         shutil.copytree(os.path.join(repo, pkg), os.path.join(out, 'code', pkg), ignore=skip)
     return os.path.join(out, 'code', 'langrobot_mapscale', 'eval', 'fastsim.py')
 

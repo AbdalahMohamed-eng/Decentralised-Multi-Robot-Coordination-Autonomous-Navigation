@@ -1,7 +1,7 @@
 """Band division for strategy:=bands (pure, no ROS). UNVERIFIED IN GAZEBO.
 
 The formation leader divides the plane among the robots of an assembled column, rear to front, while the column
-drives forward on its centre line (owner's design, docs/PROMPT_band_division.md, 2026-12-20).
+drives forward on its centre line (owner's design, docs/features/sector-division.md, 2026-12-20).
 
 Formation frame: origin = the leader's START position, u = distance along the leader's start heading, v = side (left
 > 0, right < 0); the centre line is v = 0. Only the start poses (the one documented prior), the robots' poses and a

@@ -13,7 +13,7 @@ DivisionPlan (pure, tested); this node only feeds it and draws it.
                                the lateral split line, "Robot 5 - band 2, right" labels, measurement targets
   file: <out_dir>/division.json  the latest /team/division (overwritten on every change; the run record)
 
-Parameters: n_robots, start_poses, formation_leader_slot, div_pair_right, div_rear_report_timeout_s,
+Parameters: n_robots, start_poses, formation_leader_slot, div_direction, div_pair_right, div_rear_report_timeout_s,
 div_max_redivisions, div_redivide_min_change_m, div_lateral_report_max_m, measure_timeout_s, measure_max_run_m,
 measure_max_step_m, measure_min_step_m, measure_goal_margin_m, out_dir. No world file, no ground truth, no per-world
 value.
@@ -59,7 +59,8 @@ class DivisionLeader(Node):
             float(d('div_lateral_report_max_m', sd.DEFAULT_LATERAL_REPORT_MAX_M).value), run_kw,
             float(d('div_follow_clear_m', sd.DEFAULT_FOLLOW_CLEAR_M).value),
             float(d('div_depart_timeout_s', sd.DEFAULT_DEPART_TIMEOUT_S).value),
-            sensor_range_m=float(d('sensor_range', sd.LIDAR_MAX_RANGE_M).value))
+            sensor_range_m=float(d('sensor_range', sd.LIDAR_MAX_RANGE_M).value),
+            div_direction=str(d('div_direction', sd.DEFAULT_DIRECTION).value))
         self.out_dir = os.path.expanduser(d('out_dir', '~/.ros/langrobot_mapscale').value)
         self.colours = colours(n)
         self.poses, self.status, self.active = {}, {}, {'working': {}, 'done': []}
@@ -126,7 +127,7 @@ class DivisionLeader(Node):
 
     # ------------------------------------------------------------ RViz
     def draw(self):
-        div, f = self.plan.div, self.plan.div.frame
+        div, f = self.plan.div, self.plan.div.region_frame
         arr = MarkerArray()
         clear = Marker()
         clear.action = Marker.DELETEALL

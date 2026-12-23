@@ -15,18 +15,15 @@
 set -u
 OUT=$1 N=$2 LIMIT=$3; shift 3
 PKG=$(cd "$(dirname "$0")/.." && pwd); REPO=$(dirname "$PKG")
+source "$PKG/../langrobot_bringup/scripts/env.sh"
 [ -e "$OUT" ] && { echo "$OUT exists; runs are never overwritten" >&2; exit 2; }
 PRE=$(bash "$PKG/eval/preflight.sh") || { echo "$PRE" >&2; exit 3; }     # no earlier sim / ROS, load back to normal
 mkdir -p "$OUT"
 echo "wall_s,pid,cpu_s,rss_kb,script,ns" > "$OUT/proc_cpu.csv"
-exec 9>/tmp/langrobot_validation.lock
+exec 9>"$LANGROBOT_LOCK"
 flock -n 9 || { echo "another validation simulation is running" >&2; exit 3; }
-# Middleware fixed here, not inherited: with CycloneDDS from the caller's shell the ~95 processes of a 7-robot launch run
-# out of DDS participant indices ("team never started", run n7_final 2026-12-21; docs/TEST_RESULTS.md 5p).
-export RMW_IMPLEMENTATION=rmw_fastrtps_cpp
 export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-77} ROS_LOCALHOST_ONLY=1 IGN_IP=127.0.0.1 ROS_LOG_DIR=$OUT/ros_log PYTHONUNBUFFERED=1
-set +u; source /opt/ros/humble/setup.bash; source "$HOME/ackermann_ws/install/setup.bash"
-source "$HOME/ackermann_ws/mapscale_dev/ws/install/setup.bash"; set -u
+langrobot_source || exit 1
 get() { local k=$1 d=${!#}; shift; for a in "$@"; do case $a in $k:=*) echo "${a#*:=}"; return;; esac; done; echo "$d"; }
 WN=$(get world "$@" factory)
 case $WN in factory) WORLD=$REPO/langrobot_bringup/worlds/factory.sdf;; */*|*.sdf) WORLD=$WN;; *) WORLD=$PKG/worlds/$WN.sdf;; esac
@@ -51,7 +48,7 @@ python3 "$PKG/eval/manifest.py" "$OUT" "$N" --world "$WORLD" --time-limit "$LIMI
   --band-step-m "$(get band_step_m "$@" 8.0)" --band-min-advance-m "$(get band_min_advance_m "$@" 1.0)" \
   --band-advance-timeout-s "$(get band_advance_timeout_s "$@" 60.0)" --band-pair-right "$(get band_pair_right "$@" higher)" \
   --band-train-gap-m "$(get band_train_gap_m "$@" 3.0)" --nav-speed "$(get nav_speed "$@" 0.3)" \
-  --div-pair-right "$(get div_pair_right "$@" higher)" --div-rear-report-timeout-s "$(get div_rear_report_timeout_s "$@" 90.0)" \
+  --div-direction "$(get div_direction "$@" vertical)" --div-pair-right "$(get div_pair_right "$@" higher)" --div-rear-report-timeout-s "$(get div_rear_report_timeout_s "$@" 90.0)" \
   --div-max-redivisions "$(get div_max_redivisions "$@" 1)" --div-redivide-min-change-m "$(get div_redivide_min_change_m "$@" 1.0)" \
   --div-lateral-report-max-m "$(get div_lateral_report_max_m "$@" 11.5)" --measure-timeout-s "$(get measure_timeout_s "$@" 150.0)" \
   --measure-max-run-m "$(get measure_max_run_m "$@" 30.0)" --measure-max-step-m "$(get measure_max_step_m "$@" 12.0)" \
