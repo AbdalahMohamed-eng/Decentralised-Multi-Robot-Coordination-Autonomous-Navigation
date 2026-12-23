@@ -2,7 +2,9 @@
 
 LOST:  nothing heard (no /team/pose, no /team/status) for lost_s: power, computer or radio failure.
 UNFIT: FAILS_UNFIT goals in a row failed while the robot moved less than MOVED_M: blocked wheels, a dead sensor (the
-       supervisor holds it), wedged. It is rested for unfit_s, then tried again.
+       supervisor holds it), wedged. It is rested for unfit_s, then tried again. A teammate that stood beside it and drives
+       away changes the situation: the count starts again and the rest ends (n7_clean_auto1 2026-12-23: robots 3 and 4,
+       boxed in between teammates in the start column, rested for 120 s although the way had just become free).
 Both mean: no goals, its claim is released, its region goes to somebody else; its last pose stays an obstacle. A lost robot
 that is heard again is available at once. All numbers PROVISIONAL (offline fastsim failures suite, 2026-12-22)."""
 import math
@@ -11,6 +13,7 @@ DEFAULT_LOST_S = 8.0          # [s] status comes at 2 Hz, pose at 5 Hz; the larg
 DEFAULT_UNFIT_S = 120.0       # [s] rest of an unfit robot (= the black-list expiry of the runs)
 FAILS_UNFIT = 5               # failed goals in a row without moving
 MOVED_M = 0.3                 # [m] the explorer's own 'did not move' distance
+BESIDE_M = 1.5                # PROVISIONAL [m] a teammate this near can be what blocks a robot (turning radius 0.6 m, bodies 0.34 m)
 
 
 class TeamHealth:
@@ -20,6 +23,7 @@ class TeamHealth:
             raise ValueError('lost_s and unfit_s must be positive')
         self.names, self.lost_s, self.unfit_s = list(names), float(lost_s), float(unfit_s)
         self.heard, self.fails, self.unfit_until, self.t0 = {}, {}, {}, None
+        self.beside = {}                                   # robot -> {teammate: (x, y)} when its failures began
         self.unavailable, self.events = {}, []             # robot -> 'lost' | 'unfit'; events not yet taken
 
     def start(self, t):
@@ -30,24 +34,35 @@ class TeamHealth:
     def on_heard(self, robot, t):
         self.heard[robot] = t
 
-    def on_result(self, robot, result, t, pose):
-        """End of a goal. pose (x, y, ...) or None."""
+    def _way_changed(self, robot, poses):
+        """A teammate that stood beside the robot when its failures began has moved."""
+        return any(m in poses and math.dist(poses[m][:2], at) > MOVED_M for m, at in self.beside.get(robot, {}).items())
+
+    def on_result(self, robot, result, t, pose, poses=None):
+        """End of a goal. pose (x, y, ...) or None; poses: {robot: (x, y, ...)} of the team now."""
         if result in ('DECLINED', 'BLOCKED', 'CANCELED'):          # busy, a teammate in the way, taken back: not its fault
             return
         xy = None if pose is None else (pose[0], pose[1])
         n, start = self.fails.get(robot, (0, xy))
         if result == 'SUCCEEDED' or start is None or (xy is not None and math.dist(xy, start) > MOVED_M):
             n, start = 0, xy
+        if self._way_changed(robot, poses or {}):
+            n = 0
         if result != 'SUCCEEDED':
             n += 1
+        if n <= 1:
+            self.beside[robot] = {} if xy is None else {
+                m: tuple(p[:2]) for m, p in (poses or {}).items() if m != robot and math.dist(p[:2], xy) <= BESIDE_M}
         self.fails[robot] = (n, start)
         if n >= FAILS_UNFIT:
             self.unfit_until[robot] = t + self.unfit_s
             self.fails[robot] = (0, xy)
 
-    def update(self, t):
+    def update(self, t, poses=None):
         """Present state: {robot: 'lost' | 'unfit'}. Every change is one event {'robot', 'state'} ('available' = back)."""
         now = {}
+        for r in [r for r, until in self.unfit_until.items() if until > t and self._way_changed(r, poses or {})]:
+            del self.unfit_until[r]
         if self.t0 is not None:
             for r in self.names:
                 if t - self.heard.get(r, self.t0) > self.lost_s:

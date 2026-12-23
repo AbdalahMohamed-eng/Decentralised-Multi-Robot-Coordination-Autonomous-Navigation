@@ -297,7 +297,8 @@ def setup(context):
     if plan_params['clear_no_return'] and not planning:
         raise RuntimeError('clear_no_return:=true needs planning_map:=true')
     map_topic = '/map_planning' if planning else '/map'
-    team_map = {'auto': lc('strategy') == 'sector_division' and n > 1, 'true': True, 'false': False}[lc('nav_team_map')]
+    # also for one robot: nav_params(team_map) carries the planner's real turning radius (n1_rgbd_w1 2026-12-23: it planned 0.40 m curves)
+    team_map = {'auto': lc('strategy') == 'sector_division', 'true': True, 'false': False}[lc('nav_team_map')]
     nav_speed = float(lc('nav_speed'))
     if not 0.0 < nav_speed <= NAV_SPEED_LIMIT:
         raise RuntimeError(f'nav_speed {nav_speed} m/s outside (0, {NAV_SPEED_LIMIT}]: above the wheel joint velocity '
@@ -473,7 +474,7 @@ def setup(context):
                         actions=nav_stack(ns, nav_file, use_sim)),
             *([Node(package='langrobot_mapscale', executable='explorer.py', namespace=ns, name='mapping_explorer',
                     output='screen', parameters=[dict(who, **sensor, out_dir=out_dir, use_reservation=resv_on, map_topic=map_topic,
-                                                 nav_map=team_map,
+                                                 nav_map=team_map, run_out=float(prof['fov']) < 6.0,
                                                  boot_mode=lc('boot_mode'), boot_direction=-1 if ns in rear else 1,
                                                  boot_follow=ns in follow,
                                                  boot_reverse_max_m=float(lc('measure_max_run_m')),
@@ -722,7 +723,7 @@ def generate_launch_description():
                                           'ready one (physical robots); 0 = wait for all'),
         DeclareLaunchArgument('nav_team_map', default_value='auto',
                               description='true: the planner sees every teammate at its present place (/<robot>/map_nav) and '
-                                          'keeps 0.9 m from parked ones; auto: only with strategy sector_division'),
+                                          'keeps 0.9 m from parked ones, and plans curves the robot can drive; auto: only with strategy sector_division'),
         DeclareLaunchArgument('nav_speed', default_value='0.3',
                               description='[m/s] RPP desired_linear_vel of every robot (default 0.3 = the campaign '
                                           'value); at most NAV_SPEED_LIMIT 0.5 (wheel limit, base.xacro:36)'),

@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Package list and sudo
-        run: apt-get update && apt-get install -y sudo
+        run: apt-get update && apt-get install -y sudo && git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - name: Install and build
         run: set -o pipefail; echo y | ./install.sh 2>&1 | tee /tmp/step.log
       - name: Offline tests

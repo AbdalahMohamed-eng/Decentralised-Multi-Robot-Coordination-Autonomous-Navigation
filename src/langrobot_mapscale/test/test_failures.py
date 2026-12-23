@@ -70,6 +70,30 @@ def test_repeated_failures_without_moving_make_a_robot_unfit_for_a_while():
     assert h.update(66.0) == {}
 
 
+def test_a_robot_boxed_in_by_teammates_works_again_when_one_of_them_leaves():
+    """Gazebo run n7_clean_auto1 2026-12-23: robot3 stood between robots 2 and 4 in the start column."""
+    column = {'robot2': (5.4, 0.0, 0.0), 'robot3': (4.5, 0.0, 0.0), 'robot4': (3.8, 0.0, 0.0), 'robot9': (20.0, 0.0, 0.0)}
+    left = dict(column, robot2=(7.4, 0.2, 0.1))
+
+    def fail(h, n, poses, t=10.0):
+        for k in range(n):
+            h.on_result('robot3', 'REJECTED', t + k, poses['robot3'], poses)
+    h = health.TeamHealth(['robot2', 'robot3', 'robot4'])
+    fail(h, 4, column)
+    fail(h, 1, left, 20.0)                                          # the teammate left before the fifth failure
+    assert 'robot3' not in h.unfit_until
+    fail(h, 4, left, 21.0)
+    assert 'robot3' in h.unfit_until, 'then it was not the teammate'
+    h = health.TeamHealth(['robot2', 'robot3', 'robot4'])
+    fail(h, 5, column)
+    h.start(0.0)
+    for r in h.names:
+        h.on_heard(r, 20.0)
+    assert h.update(20.0, column) == {'robot3': 'unfit'}
+    assert h.update(20.5, dict(column, robot9=(25.0, 0.0, 0.0))) == {'robot3': 'unfit'}, 'a robot far away says nothing'
+    assert h.update(21.0, left) == {}, 'the teammate left during the rest'
+
+
 def test_failures_while_moving_or_with_a_success_between_are_normal():
     h = health.TeamHealth(['robot1'])
     for k in range(20):
