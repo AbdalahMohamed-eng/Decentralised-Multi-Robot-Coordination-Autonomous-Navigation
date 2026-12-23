@@ -1,4 +1,4 @@
-"""Unit tests for langrobot_mapscale/sector_division.py (pure, no ROS). Spec: docs/PROMPT_sector_division.md,
+"""Unit tests for langrobot_mapscale/sector_division.py (pure, no ROS). Spec: docs/features/sector-division.md,
 phase 2. Deterministic: fixed grids of test points, no randomness."""
 import math
 import os

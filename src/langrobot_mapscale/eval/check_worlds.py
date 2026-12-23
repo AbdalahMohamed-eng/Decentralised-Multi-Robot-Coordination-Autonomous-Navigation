@@ -29,7 +29,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.dirname(HERE)
 REPO = os.path.dirname(PKG)
-sys.path[:0] = [os.path.join(PKG, 'langrobot_mapscale'), os.path.join(REPO, 'langrobot_stage1', 'eval')]
+sys.path[:0] = [os.path.join(PKG, 'langrobot_mapscale'), HERE]
 import layouts  # noqa: E402
 import worldmap as w  # noqa: E402
 
@@ -180,7 +180,7 @@ def drive_through_verdict(track_check, passage, end_to_path_end, min_clearance=D
 def straight(points, step):
     """Points every step [m] along the polyline points [(x, y), ...]."""
     out = []
-    for a, b in zip(points, points[1:]):
+    for a, b in zip(points, points[1:], strict=False):
         n = max(1, int(math.dist(a, b) / step))
         out += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n)]
     return out + [tuple(points[-1])]

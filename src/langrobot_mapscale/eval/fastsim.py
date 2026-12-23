@@ -14,7 +14,7 @@ Simplified, and therefore not tested here:
     45 deg spends the time of the arc (0.8 m radius) instead of driving it, so 'no path' refusals caused by the turning
     circle do not occur (use --refuse P to inject them);
   - the ultrasonic supervisor: the robot stops when a true obstacle is closer than 0.15 m ahead.
-worlds: a name in config/worlds.yaml, or hall:<W>x<H>[:clutter=N][:rooms=K][:seed=S] (generated)."""
+worlds: a name in config/worlds.yaml, or hall:<W>x<H>[:clutter=N][:rooms=K][:racks=x|y][:seed=S] (generated)."""
 import argparse
 import heapq
 import importlib.util
@@ -32,8 +32,7 @@ from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PKG = os.path.dirname(HERE)
-sys.path[:0] = [os.path.join(PKG, 'langrobot_mapscale'), HERE, os.path.join(PKG, '..', 'langrobot_stage1', 'eval'),
-                os.path.join(PKG, '..', 'langrobot_formation')]
+sys.path[:0] = [os.path.join(PKG, 'langrobot_mapscale'), HERE,  os.path.join(PKG, '..', 'langrobot_formation')]
 import fake_ros  # noqa: E402
 
 DT = 0.1                      # [s] simulation step = the command period of the guard and the controller
@@ -98,6 +97,14 @@ def make_world(spec):
         door = h * (0.25 if k % 2 else 0.75)
         box(x - 0.1, 0.0, x + 0.1, door - 1.0)
         box(x - 0.1, door + 1.0, x + 0.1, h)
+    if 'racks' in opt:                                # rows of racks 1 m deep with 2.5 m aisles, along x or across it (y)
+        lo, hi = 7.0, w - 2.5                         # the start area and a cross aisle at both ends stay clear
+        if opt['racks'] == 'x':
+            for y in np.arange(2.5, h - 3.4, 3.5):
+                box(lo, y, hi, y + 1.0)
+        else:
+            for x in np.arange(lo, hi - 0.9, 3.5):
+                box(x, 2.5, x + 1.0, h - 2.5)
     for _ in range(int(opt.get('clutter', 0))):
         a, b = rng.uniform(0.6, 1.8), rng.uniform(0.6, 1.8)
         x, y = rng.uniform(6.5, w - 2.5), rng.uniform(1.6, h - 1.6 - b)
@@ -150,7 +157,7 @@ class Sim:
             with open(os.path.join(PKG, 'config', 'start_layouts.yaml')) as fh:
                 self.start = layouts.poses(yaml.safe_load(fh), a.world, a.layout, a.n)
         self.names = layouts.names(a.n)
-        bad = [k for k, p in zip(self.names, self.start) if self.world.clearance(p[0], p[1]) < 0.2]
+        bad = [k for k, p in zip(self.names, self.start, strict=False) if self.world.clearance(p[0], p[1]) < 0.2]
         if bad:
             raise SystemExit(f'start poses of {bad} are not in free space')
         fake_ros.install()
@@ -160,7 +167,7 @@ class Sim:
             prof = yaml.safe_load(fh)[a.sensor]
         self.fov, self.rays, (self.rmin, self.rmax) = prof['fov'], RAYS[a.sensor], prof['range']
         self.sensor_in_base = [float(v) for v in prof['pose_in_base']]
-        self.robots = {k: Robot(k, p, a.speed) for k, p in zip(self.names, self.start)}
+        self.robots = {k: Robot(k, p, a.speed) for k, p in zip(self.names, self.start, strict=False)}
         self.err = {k: (self.rng.uniform(-1, 1) * a.pose_error, self.rng.uniform(-1, 1) * a.pose_error)
                     for k in self.names}
         h, w = self.world.occ.shape

@@ -32,7 +32,7 @@ def test_one_pass_frontiers_are_identical(name):
     g = grid(MAPS[name], MAPS[name + '_info'])
     old, new = lf.find_frontiers(g, XP.min_frontier_size), alloc.find_frontiers(g, XP.min_frontier_size)
     assert len(old) == len(new) > 0
-    for a, b in zip(old, new):
+    for a, b in zip(old, new, strict=False):
         assert np.array_equal(a.cells, b.cells)
         assert a.centroid == b.centroid and a.rep == b.rep and a.size_m == b.size_m
 

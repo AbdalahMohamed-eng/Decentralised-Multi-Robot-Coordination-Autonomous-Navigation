@@ -82,7 +82,7 @@ def assign(poses: list, leader: int) -> dict:
     cost = np.array([[abs(wrap(d - c)) for c in centres] for d in dirs])
     cost[leader, 0] -= 1e-6                     # tie-break: the leader takes the front
     rows, cols = linear_sum_assignment(cost)
-    return {int(r): int(c) for r, c in zip(rows, cols)}
+    return {int(r): int(c) for r, c in zip(rows, cols, strict=False)}
 
 
 def plan(poses: list, leader: int, names: list) -> dict:

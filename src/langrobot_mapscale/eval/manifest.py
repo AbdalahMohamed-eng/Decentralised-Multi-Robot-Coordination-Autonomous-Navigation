@@ -23,7 +23,6 @@ PKG = os.path.dirname(HERE)
 REPO = os.path.dirname(PKG)
 sys.path.insert(0, os.path.join(PKG, 'langrobot_mapscale'))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(REPO, 'langrobot_stage1', 'eval'))
 import check_worlds  # noqa: E402
 import layouts  # noqa: E402
 import sectors  # noqa: E402
@@ -135,6 +134,7 @@ def main():
     ap.add_argument('--strategy', choices=['coop', 'sector', 'sector_bias', 'bands', 'sector_division'],
                     default='coop')
     ap.add_argument('--nav-speed', type=float, default=0.3)
+    ap.add_argument('--div-direction', choices=['auto', 'vertical', 'horizontal'], default='vertical')
     ap.add_argument('--div-pair-right', choices=['higher', 'lower'], default='higher')
     ap.add_argument('--div-rear-report-timeout-s', type=float, default=90.0)
     ap.add_argument('--div-max-redivisions', type=int, default=1)
@@ -220,7 +220,7 @@ def main():
                     'band_step_m': a.band_step_m, 'band_min_advance_m': a.band_min_advance_m,
                     'band_advance_timeout_s': a.band_advance_timeout_s, 'band_pair_right': a.band_pair_right,
                     'band_train_gap_m': a.band_train_gap_m, 'nav_speed': a.nav_speed,
-                    'div_pair_right': a.div_pair_right, 'div_rear_report_timeout_s': a.div_rear_report_timeout_s,
+                    'div_direction': a.div_direction, 'div_pair_right': a.div_pair_right, 'div_rear_report_timeout_s': a.div_rear_report_timeout_s,
                     'div_max_redivisions': a.div_max_redivisions,
                     'div_redivide_min_change_m': a.div_redivide_min_change_m,
                     'div_lateral_report_max_m': a.div_lateral_report_max_m, 'measure_timeout_s': a.measure_timeout_s,
@@ -242,7 +242,7 @@ def main():
                 'boot_mode': 'fixed_2m', 'strategy': 'coop', 'sector_done': 'help', 'sector_done_ticks': 10,
                 'formation_leader_slot': 0, 'sector_bias_m': 20.0, 'sector_fade_s': 120.0, 'band_step_m': 8.0,
                 'band_min_advance_m': 1.0, 'band_advance_timeout_s': 60.0, 'band_pair_right': 'higher',
-                'band_train_gap_m': 3.0, 'nav_speed': 0.3, 'div_pair_right': 'higher',
+                'band_train_gap_m': 3.0, 'nav_speed': 0.3, 'div_direction': 'vertical', 'div_pair_right': 'higher',
                 'div_rear_report_timeout_s': 90.0,
                 'div_max_redivisions': 1, 'div_redivide_min_change_m': 1.0, 'div_lateral_report_max_m': 11.5,
                 'measure_timeout_s': 150.0, 'measure_max_run_m': 30.0, 'measure_max_step_m': 12.0,
@@ -262,7 +262,7 @@ def main():
         'created': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
         'comparability': 'ROS 2 Humble packages were upgraded on 2026-12-16 01:45; not comparable with earlier '
                          'December results.',
-        'robots': a.n, 'start_poses_world': dict(zip(layouts.names(a.n), start)),
+        'robots': a.n, 'start_poses_world': dict(zip(layouts.names(a.n), start, strict=False)),
         # strategy sector / sector_bias: the plan the leader publishes on /team/sectors (sectors.plan of the same
         # start poses)
         'sector_plan': (sectors.plan(start, a.formation_leader_slot, layouts.names(a.n))
@@ -349,7 +349,7 @@ def main():
                              'for stale_ticks allocator ticks is cancelled without black-listing',
                 'constants': constants(os.path.join(PKG, 'langrobot_mapscale', 'alloc.py'), ['STALE_TICKS'])}},
         'installed_code': code,
-        'git': {'mapscale': git(REPO), 'underlay_source': git(os.path.expanduser('~/ackermann_ws/src/ackermann_robot'))},
+        'git': {'mapscale': git(REPO), 'underlay': os.environ.get('LANGROBOT_UNDERLAY') or None},
         # the middleware this run's processes inherit; None: not set, ROS 2 Humble uses its default (rmw_fastrtps_cpp)
         'rmw_implementation': os.environ.get('RMW_IMPLEMENTATION') or None,
         'ros_package_versions_apt': {p: run('dpkg-query', '-W', '-f=${Version}', f'ros-humble-{p}') or None

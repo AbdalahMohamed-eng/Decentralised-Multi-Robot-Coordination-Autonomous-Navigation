@@ -8,7 +8,7 @@
 set -u
 ROOT=$1; shift
 mkdir -p "$ROOT"; LOG=$ROOT/sequence.log
-busy() { ! flock -n /tmp/langrobot_validation.lock true || pgrep -f 'ign gazebo' >/dev/null; }
+busy() { ! flock -n "${LANGROBOT_LOCK:-/tmp/langrobot_validation.lock}" true || pgrep -f 'ign gazebo' >/dev/null; }
 one() {
   local name=$1 rc tries=0; shift
   while :; do

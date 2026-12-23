@@ -9,11 +9,12 @@
 #             TF-lag check, wall/sim about 5.6). A run is only valid if its TF-lag check passes (printed at the end);
 #             if it fails, repeat with RTF=0.1 (wall time doubles).
 #   VIDEO=0   no video (quicker test). Default 1.
+#   TESTS=0   do not run the offline tests first. Default 1.
 # At the end: the collective map (collective_map.pgm/.yaml/.png in the run folder) and the checklist that prints
 # PART DONE or NOT DONE (eval/final_map.py).
 # Stops early: build or test failure; the world does not load within 120 s (r4 2026-12-20 waited 10 min for a Gazebo
 # server that never answered). Kind: FUNCTIONAL CHECK, not a measurement.
-# Written 2026-12-20/21 from the owner's cloud chat (docs/FIX_follow_and_front_2026-12-20.md); never run there.
+# ./langrobot explore calls this script with checked values.
 set -u
 NAME=${1:-n7_depot_assembled08_secdiv_v0.45_rtf${RTF:-0.1}_$(date +%H%M)}
 LIMIT=${2:-300}
@@ -28,17 +29,21 @@ LAYOUT=${LAYOUT:-assembled_column_08}
 WATCH=${WATCH:-0}
 VIDEO=${VIDEO:-1}   # 0: no video bag and no video (a quicker test: about 6 min less, less CPU during the run)
 PKG=$(cd "$(dirname "$0")/.." && pwd)
-WS=$HOME/ackermann_ws/mapscale_dev/ws
+source "$PKG/../langrobot_bringup/scripts/env.sh"
 case $WORLD in factory) WORLD_SDF=$PKG/../langrobot_bringup/worlds/factory.sdf;; */*|*.sdf) WORLD_SDF=$WORLD;; *) WORLD_SDF=$PKG/worlds/$WORLD.sdf;; esac
 [ -f "$WORLD_SDF" ] || { echo "no world file $WORLD_SDF" >&2; exit 2; }
-set +u; source /opt/ros/humble/setup.bash; source "$HOME/ackermann_ws/install/setup.bash"; set -u
+langrobot_source --no-install || exit 1
 
 echo "== 1/4 build"
-( cd "$WS" && colcon build --base-paths ../ackermann_robot/langrobot_mapscale ) || { echo "BUILD FAILED" >&2; exit 1; }
-set +u; source "$WS/install/setup.bash"; set -u
+( cd "$LANGROBOT_ROOT" && colcon build --base-paths src --packages-select langrobot_mapscale ) || { echo "BUILD FAILED" >&2; exit 1; }
+langrobot_source || exit 1
 
-echo "== 2/4 offline tests"
-bash "$PKG/eval/test_fast.sh" || { echo "TESTS FAILED: no run started" >&2; exit 1; }
+if [ "${TESTS:-1}" = 1 ]; then
+  echo "== 2/4 offline tests"
+  bash "$PKG/eval/test_fast.sh" || { echo "TESTS FAILED: no run started" >&2; exit 1; }
+else
+  echo "== 2/4 offline tests: left out (./langrobot explore --with-tests runs them)"
+fi
 
 echo "== 3/4 world loads? (max 120 s)"
 timeout 120 ign gazebo -s -r --iterations 200 "$WORLD_SDF" >/dev/null 2>&1; OK=$?
@@ -50,11 +55,11 @@ abort_blacklists_frontier:=true blacklist_expiry_s:=120.0 boot_mode:=scan_limite
 slam_profile:=light nav_speed:=0.45 stop_rule:=completion"
 # ARGS="div_max_helpers:=1 ...": extra launch arguments for this run (one variable per comparison, CLAUDE.md 5)
 COMMON="$COMMON ${ARGS:-}"
-ROOT=$HOME/ackermann_ws/validation_logs/$(date +%Y%m%d)/sector_division
+ROOT=$LANGROBOT_RUNS/$(date +%Y%m%d)/sector_division
 RUN=$ROOT/$NAME
 echo "== 4/4 $N-robot run $NAME, world $WORLD, start $LAYOUT, sensor $SENSOR, RTF $RTF, $([ "$WATCH" = 1 ] && echo 'watched live' || echo headless)"
 if [ "$WATCH" = 1 ]; then
-  STRATEGY=sector_division WORLD=$WORLD LAYOUT=$LAYOUT ALLOW_LAYOUT_PROBLEMS=1 \
+  STRATEGY=sector_division N=$N WORLD=$WORLD LAYOUT=$LAYOUT ALLOW_LAYOUT_PROBLEMS=1 \
     EXTRA="nav_speed:=0.45 stop_rule:=completion ${ARGS:-}" bash "$PKG/eval/bands_watched.sh" "$NAME" "$RTF" "$LIMIT"
 else
   [ -e "$RUN" ] && { echo "$RUN exists; runs are never overwritten" >&2; exit 2; }

@@ -1,6 +1,6 @@
 """Measurement for strategy:=sector_division (phase 3): free distances from one scan, and the bounded measurement
 runs (leader forward, robots 6/7 backward). Pure Python + numpy, no ROS. Tests: test/test_measure.py.
-Spec: docs/PROMPT_sector_division.md, design steps 1-3.
+Spec: docs/features/sector-division.md, design steps 1-3.
 
 Free distance in a direction (scan_extent): the robot's swept corridor (|lateral| <= half_width, logic.CREEP_HALF_WIDTH)
 is laid along the direction; the nearest scan return inside it, measured along the direction from base_footprint,
@@ -240,7 +240,8 @@ class TrainCreep:
     t = 0). Closed loop on the LIVE raw scan (teammates included, so each robot waits for the one in front of it
     and follows it as it clears): drive at logic.CREEP_SPEED while the free travel in the direction exceeds the
     ultrasonic stopping margin (logic.creep_margin); stop when it does not. Ends: 'space_ends' (has moved, then no
-    room for hold_s), 'no_room' (never moved, nothing changes for NO_ROOM_S), 'region_reached' (its creep stop), 'max_run' (moved max_m), 'timeout' (timeout_s; also when
+    room for hold_s), 'no_room' (never moved, nothing changes for NO_ROOM_S), 'region_reached' (its creep stop), 'max_run' (moved max_m),
+    'timeout' (timeout_s; also when
     it never got room). The command goes through the
     normal safety chain (cmd_vel -> twist_stamper -> separation guard -> ultrasonic supervisor)."""
 

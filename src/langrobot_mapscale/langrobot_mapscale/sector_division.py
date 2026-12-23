@@ -1,6 +1,6 @@
 """Formation-anchored sector division (strategy:=sector_division): geometry and division, pure Python (no ROS).
 
-Specification: docs/PROMPT_sector_division.md. Unit tests: test/test_sector_division.py.
+Specification: docs/features/sector-division.md. Unit tests: test/test_sector_division.py.
 
 Formation frame (bands.Frame): u along the leader's start heading, v to the left (> 0). Groups rear to front
 (bands.make_groups): pairs from the rear, a single leftover follower (the front-most) is a group of its own, then the
@@ -21,8 +21,10 @@ import math
 import re
 
 import bands
+import direction as dirn
 import sectors
 
+DEFAULT_DIRECTION = 'vertical'
 FREE = 'free'                          # owner of the free (right) side of the leader band until a robot takes it
 SIDES = ('left', 'right', 'both')
 LIDAR_MAX_RANGE_M = 12.0               # ackermann_description/urdf/sensors.xacro <range><max>12.0</max>
@@ -122,6 +124,7 @@ class Division:
         self.u_known_rear = min(self.u_start.values())
         self.regions, self.edges, self.v_split = {}, [], 0.0
         self.u_rear = self.u_front = None
+        self.direction, self.region_frame = dirn.VERTICAL, self.frame      # region_frame: the frame the regions are in
 
     def divide(self, u_rear, u_front: float, v_split: float = None) -> dict:
         """(Re)compute every region. u_rear None = rear end unknown (timeout fallback). v_split None keeps the last
@@ -129,6 +132,7 @@ class Division:
         if v_split is not None:
             self.v_split = float(v_split)
         self.u_rear, self.u_front = u_rear, float(u_front)
+        self.direction, self.region_frame = dirn.VERTICAL, self.frame
         k = len(self.groups)
         self.edges = band_edges(u_rear, self.u_front, k, self.u_known_rear)
         old_free_owner = {n: r['owner'] for n, r in self.regions.items() if r.get('free_side')}
@@ -149,10 +153,41 @@ class Division:
                 self.regions[name]['owner'] = owner
         return self.regions
 
+    def divide_horizontal(self, u_rear: float, u_front: float, v_right: float, v_left: float, poses: dict) -> dict:
+        """Lanes along the heading (direction.py): the hall's width [v_right, v_left] in len(groups) equal lanes, each cut into a
+        rear and a front half at the middle of its length. The same number of regions as divide(): a lane for every group, not
+        split where the group is a single follower. Robots do not keep places by group here: every robot gets the region
+        that makes the ways short (direction.assign) from poses {robot: (x, y, ...)}; the region left over is FREE."""
+        if u_rear is None or v_left <= v_right:
+            raise ValueError('a horizontal division needs both ends and both side walls')
+        self.u_rear, self.u_front = float(u_rear), float(u_front)
+        self.direction, self.region_frame = dirn.HORIZONTAL, dirn.turned_frame(self.frame)
+        k = len(self.groups)
+        self.edges, self.v_split = band_edges(v_right, v_left, k), -0.5 * (self.u_rear + self.u_front)
+        cells = []
+        for b, group in enumerate(self.groups):
+            single = len(group) == 1 and not (group == [self.leader] and len(self.names) > 1)
+            for side in (('both',) if single else ('left', 'right')):
+                name = f'lane {b + 1}' + {'both': '', 'left': ', rear', 'right': ', front'}[side]
+                cells.append({'name': name, 'band': b + 1, 'u_min': self.edges[b], 'u_max': self.edges[b + 1], 'side': side,
+                              'v_split': self.v_split, 'owner': FREE, 'free_side': False})
+        box = dirn.turned_box({'u_rear': self.u_rear, 'u_front': self.u_front, 'v_left': v_left, 'v_right': v_right})
+        at = {n: self.region_frame.uv(*poses[n][:2]) if n in poses else self.region_frame.uv(*self.frame.xy(self.u_start[n], self.v_start[n]))
+              for n in self.names}
+        boxes = [dirn.region_box(r, box) for r in cells]
+        centre = [((b[0] + b[1]) / 2, (b[2] + b[3]) / 2) for b in boxes]
+        picks = dirn.assign([[math.dist(at[n], c) for c in centre] for n in self.names])
+        for n, j in zip(self.names, picks, strict=True):
+            cells[j]['owner'] = n
+        for r in cells:
+            r['free_side'] = r['owner'] == FREE
+        self.regions = {r['name']: r for r in cells}
+        return self.regions
+
     # ------------------------------------------------------------ queries
     def region_of_point(self, x: float, y: float) -> str:
         """Name of the one region containing (x, y)."""
-        u, v = self.frame.uv(x, y)
+        u, v = self.region_frame.uv(x, y)
         hits = [n for n, r in self.regions.items() if in_region(u, v, r)]
         if len(hits) != 1:
             raise RuntimeError(f'point ({x:.2f}, {y:.2f}) is in {len(hits)} regions: {hits}')
@@ -177,7 +212,7 @@ class Division:
                 continue
             r = self.regions[name]
             for i, (x, y) in enumerate(frontiers):
-                u, v = self.frame.uv(x, y)
+                u, v = self.region_frame.uv(x, y)
                 if in_region(u, v, r):
                     k = (inner_margin_distance(u, v, r), i)
                     if key is None or k < key:
@@ -208,7 +243,8 @@ class Division:
         return ([] if r['owner'] == FREE else [r['owner']]) + list(r.get('helpers', []))
 
     def to_json(self) -> dict:
-        return {'frame': self.frame.to_json(), 'u_rear': self.u_rear, 'u_front': self.u_front,
+        return {'frame': self.region_frame.to_json(), 'start_frame': self.frame.to_json(), 'direction': self.direction,
+                'u_rear': self.u_rear, 'u_front': self.u_front,
                 'v_split': round(self.v_split, 3), 'edges': [None if e is None else round(e, 3) for e in self.edges],
                 'groups': [list(g) for g in self.groups],
                 'regions': {n: {k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()}
@@ -369,12 +405,15 @@ class DivisionPlan:
                  redivide_min_change_m: float = DEFAULT_REDIVIDE_MIN_CHANGE_M,
                  lateral_report_max_m: float = DEFAULT_LATERAL_REPORT_MAX_M, run_kw: dict = None,
                  follow_clear_m: float = DEFAULT_FOLLOW_CLEAR_M, depart_timeout_s: float = DEFAULT_DEPART_TIMEOUT_S,
-                 sensor_range_m: float = LIDAR_MAX_RANGE_M):
+                 sensor_range_m: float = LIDAR_MAX_RANGE_M, div_direction: str = DEFAULT_DIRECTION):
         import measure                                     # local: sector_division geometry stays numpy-free
         self.measure = measure
         self.sensor_range_m = float(sensor_range_m)         # 'nothing ahead' = free at least this far
         if rear_report_timeout_s <= 0 or max_redivisions < 0 or redivide_min_change_m < 0 or sensor_range_m <= 0:
             raise ValueError('sector_division parameters out of range')
+        if div_direction not in dirn.DIRECTIONS:
+            raise ValueError(f'div_direction must be one of {dirn.DIRECTIONS}, not {div_direction!r}')
+        self.div_direction, self.decision = div_direction, None
         self.div = Division(start_poses, leader, names, pair_right)
         self.names, self.leader = self.div.names, self.div.leader
         self.rear_group = list(self.div.groups[0]) if len(self.div.groups) > 1 else []
@@ -586,6 +625,8 @@ class DivisionPlan:
         out, prev = {}, None
         if self.div.u_front is None or self.redivisions == 0:
             return out
+        if self.div.direction == dirn.HORIZONTAL:          # its lane may lie beside or behind it: the creep ends here
+            return {f: round(self.div.u_start[f], 3) for f in self.followers}
         for f in self.followers:
             names_ = self.div.regions_of_robot(f)
             if not names_:
@@ -611,7 +652,16 @@ class DivisionPlan:
         LiDAR range) and the farthest side walls reported (none: the split +- the LiDAR range)."""
         if self.div.u_front is None:
             return None                                    # before the first division
+        b = self.start_box()
+        return b if self.div.direction == dirn.VERTICAL else {k: round(v, 3) for k, v in dirn.turned_box(b).items()}
+
+    def start_box(self) -> dict:
+        """box() in the formation frame, whatever the direction of the division."""
         u_rear = self.div.u_rear if self.div.u_rear is not None else min(self.div.u_start.values()) - LIDAR_MAX_RANGE_M
+        if self.div.direction == dirn.HORIZONTAL:
+            v_right, v_left = self._sides()
+            return {'u_rear': round(u_rear, 3), 'u_front': round(self.div.u_front, 3), 'v_left': round(v_left, 3),
+                    'v_right': round(v_right, 3)}
         vs = self.div.v_split
         return {'u_rear': round(u_rear, 3), 'u_front': round(self.div.u_front, 3),
                 'v_left': round(self.v_left if self.v_left is not None else vs + LIDAR_MAX_RANGE_M, 3),
@@ -681,15 +731,16 @@ class DivisionPlan:
         if u_rear is not None and u_rear >= u_front:
             u_rear = None
         v = self.v_split()
-        ends = (u_rear, u_front, self.div.v_split if v is None else v)
+        ends = (u_rear, u_front, (self.last_ends[2] if self.last_ends else 0.0) if v is None else v)
         if kind == 'redivision' and self.redivisions > 0 and self.last_ends is not None \
                 and not self._moved(ends, self.last_ends):
             return
-        self.div.divide(u_rear, u_front, v)
+        self._divide(u_rear, u_front, ends[2], poses)
         self.redivisions += 1
         self.last_ends, self.front_source = ends, source
         self._event(t, 'divide', kind=kind, index=self.redivisions, u_rear=u_rear, u_front=u_front,
-                    front_source=source, v_split=self.div.v_split, rear_reports=rear_done,
+                    front_source=source, v_split=self.div.v_split, direction=self.div.direction, decision=self.decision,
+                    rear_reports=rear_done,
                     rear_timeout=bool(self.rear_group) and min(self.rear_group,
                                                                key=lambda r: self.div.u_start[r]) not in rear_done,
                     rear_missing=[r for r in self.rear_group if r not in rear_done],
@@ -701,6 +752,60 @@ class DivisionPlan:
             self._depart(t, f, 'divided')                  # robots 2-5 leave the train for their regions
         if all(run.done for run in self.runs.values()):
             self.phase = 'EXPLORING'
+
+    def _divide(self, u_rear, u_front, v_split, poses):
+        """The measured division in the direction div_direction, or in the one the leader estimates to be faster ('auto')."""
+        why = self._no_horizontal(u_rear, u_front)
+        if self.div_direction == dirn.VERTICAL or why:
+            self.div.divide(u_rear, u_front, v_split)
+            self.decision = {'mode': self.div_direction, 'chosen': dirn.VERTICAL, 'why': why or 'set by div_direction'}
+            return
+        if self.decision and 'estimate_s' in self.decision:      # a corrected end moves the lines; it does not turn them round
+            self._cut(self.decision['chosen'], u_rear, u_front, v_split, poses)
+            return
+        est = {}
+        for way in (dirn.VERTICAL, dirn.HORIZONTAL):
+            self._cut(way, u_rear, u_front, v_split, poses)
+            est[way] = self._estimate(poses)
+        band = (u_front - u_rear) / len(self.div.groups)
+        if self.div_direction != dirn.AUTO:
+            way, why = self.div_direction, 'set by div_direction'
+        elif band < dirn.MIN_WIDTH_M:                      # also when a rack close ahead was taken for the front wall
+            way, why = dirn.HORIZONTAL, f'bands would be only {band:.1f} m deep'
+        else:
+            way, why = dirn.choose(est), 'shorter estimated time'
+        self._cut(way, u_rear, u_front, v_split, poses)
+        self.decision = {'mode': self.div_direction, 'chosen': way, 'estimate_s': est,
+                         'why': why}
+
+    def _cut(self, way, u_rear, u_front, v_split, poses):
+        if way == dirn.VERTICAL:
+            self.div.divide(u_rear, u_front, v_split)
+        else:
+            self.div.divide_horizontal(u_rear, u_front, *self._sides(), poses)
+
+    def _sides(self) -> tuple:
+        """(v_right, v_left) of the hall. A side wall nobody has seen is farther away than the sensor range: that far from the
+        outermost robot is a lower bound, and the outer lanes are open, so nothing is left out."""
+        vs = [d['v'] for d in self.extent.values()]
+        return (self.v_right if self.v_right is not None else min(vs) - self.sensor_range_m,
+                self.v_left if self.v_left is not None else max(vs) + self.sensor_range_m)
+
+    def _no_horizontal(self, u_rear, u_front):
+        """Why this hall cannot be cut into lanes, or None."""
+        if u_rear is None:
+            return 'the rear end is not measured'
+        if not self.extent:
+            return 'no side measurement yet'
+        v_right, v_left = self._sides()
+        lane = (v_left - v_right) / len(self.div.groups)
+        if lane < dirn.MIN_WIDTH_M:
+            return f'lanes would be only {lane:.1f} m wide'
+        return None
+
+    def _estimate(self, poses) -> float:
+        d = self.div
+        return dirn.estimate(d.region_frame, d.regions, self.box(), {n: p for n, p in poses.items() if n in d.names})
 
     def _moved(self, a, b):
         for x, y in zip(a, b, strict=True):

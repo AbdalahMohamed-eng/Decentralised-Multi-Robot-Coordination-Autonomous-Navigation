@@ -1,4 +1,4 @@
-"""Unit tests for langrobot_mapscale/measure.py (pure, no ROS). Spec: docs/PROMPT_sector_division.md, phase 3.
+"""Unit tests for langrobot_mapscale/measure.py (pure, no ROS). Spec: docs/features/sector-division.md, phase 3.
 Scans are synthesised from a rectangular room, so every expected distance is exact geometry."""
 import math
 import os

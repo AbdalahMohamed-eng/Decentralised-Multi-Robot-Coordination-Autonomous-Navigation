@@ -12,7 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WORLDS = os.environ.get('FACTORY_REAL_DIR', os.path.join(HERE, '..', 'worlds'))
 REAL = os.path.join(WORLDS, 'factory_real.sdf')
 REPO = os.environ.get('REPO', os.path.join(HERE, '..', '..'))
-sys.path.insert(0, os.path.join(REPO, 'langrobot_stage1', 'eval'))
+sys.path.insert(0, os.path.join(HERE, '..', 'eval'))
 import worldmap  # noqa: E402
 
 HEIGHTS = (0.07, 0.10, 0.214, 0.30, 0.42)       # [m] ultrasonic sensors, LiDAR, top of the robot and above

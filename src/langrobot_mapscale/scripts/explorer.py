@@ -4,7 +4,8 @@
 Inputs: /map (merger), TF map -> <robot>/base_footprint, this robot's assignments, this robot's Nav2
 actions. No world file, no prior map, no ground truth.
 
-BOOT (open-loop 2 m drive, no behaviour server; boot_mode scan_limited: only as far as the raw scan shows free) -> IDLE (asks for work by reporting IDLE) -> PLAN (the Nav2 plan must stay
+BOOT (open-loop 2 m drive, no behaviour server; boot_mode scan_limited: only as far as the raw scan shows free) -> IDLE (asks for work by reporting IDLE)
+-> PLAN (the Nav2 plan must stay
 in known free space) -> DRIVE -> SETTLE -> IDLE, until the coordinator publishes /team/stop. Every
 assignment ends with one /team/result (SUCCEEDED, ABORTED, CANCELED, REJECTED = planner refusal)."""
 import json
@@ -242,7 +243,8 @@ class Explorer(Node):
     def on_division(self, msg):
         d = json.loads(msg.data)
         stop = (d.get('creep_stop_u') or {}).get(self.ns)
-        self.creep_stop = (d['frame'], stop) if stop is not None and d.get('frame') else None
+        frame = d.get('start_frame') or d.get('frame')      # the stop is a u along the start heading, whatever the division's direction
+        self.creep_stop = (frame, stop) if stop is not None and frame else None
 
     def stop_left(self, pose):
         """Distance still to go to this robot's creep stop along the formation axis, or None."""

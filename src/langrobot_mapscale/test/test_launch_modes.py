@@ -2,6 +2,7 @@
 ROS 2 workspace with this package built (eval/test_fast.sh); skipped otherwise."""
 import importlib.util
 import os
+import re
 
 import pytest
 
@@ -154,3 +155,20 @@ def test_loop_closures_with_an_uncertain_place_are_refused(monkeypatch):
         build(mode='sim', **dict(TEAM, strategy=strategy))
         text = [str(d) for d in seen if 'loop_match_maximum_variance_coarse' in str(d)]
         assert text and all(("'loop_match_maximum_variance_coarse': 0.3" in t) == (strategy == 'sector_division') for t in text)
+
+
+def test_every_module_a_node_imports_is_installed():
+    """langrobot_mapscale/direction.py was missing in CMakeLists.txt when it was new: every offline test passed, the leader would not have started."""
+    import ast
+    with open(os.path.join(HERE, '..', 'CMakeLists.txt')) as fh:
+        cmake = fh.read()
+    own = {f[:-3] for f in os.listdir(os.path.join(HERE, '..', 'langrobot_mapscale')) if f.endswith('.py')}
+    todo = [p for p in re.findall(r'\b((?:scripts|langrobot_mapscale)/\w+\.py)', cmake)]
+    missing = set()
+    for path in todo:
+        with open(os.path.join(HERE, '..', path)) as fh:
+            tree = ast.parse(fh.read())
+        for node in ast.walk(tree):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ''] if isinstance(node, ast.ImportFrom) else []
+            missing |= {n for n in names if n in own and f'langrobot_mapscale/{n}.py' not in cmake}
+    assert not missing

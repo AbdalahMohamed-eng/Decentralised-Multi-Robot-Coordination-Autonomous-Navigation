@@ -51,7 +51,7 @@ class Merger(Node):
         start = unflat(raw)
         if len(start) != n:
             raise ValueError(f'start_poses holds {len(start)} poses for {n} robots')
-        self.poses = dict(zip(self.names, start))
+        self.poses = dict(zip(self.names, start, strict=False))
         self.origin, self.size = None, None
         self.box = None                    # canvas (r0, r1, c0, c1) in absolute lattice cells (logic.grow_canvas)
         # DIAGNOSTIC ONLY (owner, 2026-12-19: growing vs old fixed canvas): [x0, y0, width, height in cells], given on

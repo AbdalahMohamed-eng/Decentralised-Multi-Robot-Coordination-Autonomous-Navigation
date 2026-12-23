@@ -18,7 +18,7 @@ RUNTIME = sorted([os.path.join(PKG, 'scripts', f) for f in os.listdir(os.path.jo
                  + [os.path.join(FORMATION, f) for f in ('frontiers.py', 'mission_logic.py')])
 FORBIDDEN_TEXT = ('.sdf', '.world', 'worlds.yaml', 'start_layouts.yaml', 'ground_truth', '/eval/', '/model/',
                   'truth.csv', 'ground_truth/')
-FORBIDDEN_MODULES = ('worldmap', 'check_worlds', 'score', 'record', 'manifest', 'drive_through', 'langrobot_stage1',
+FORBIDDEN_MODULES = ('worldmap', 'check_worlds', 'score', 'record', 'manifest', 'drive_through', 'robot_shapes',
                      'eval', 'xml', 'sdformat')
 PRIOR_MAP_ALLOWED = {'geodesic_distance'}          # pure graph search on a mask; the rest of prior_map reads SDF
 LAYOUTS_ALLOWED = {'names', 'robot_index', 'unflat', 'flat', 'colours', 'colours_bgr'}   # no load / poses / jitter
