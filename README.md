@@ -16,7 +16,7 @@ ROS 2 Humble, Gazebo Fortress, Nav2, SLAM Toolbox. Final-year project.
 | What the team can do | State | Guide |
 |---|---|---|
 | Explore a hall with sector division and build one map | ran in Gazebo, 2 to 7 robots, in the warehouse and factory | [sector division](docs/features/sector-division.md) |
-| Leader decides: cut the hall vertically or horizontally | **offline only** | [direction choice](docs/features/direction-choice.md) |
+| Leader decides: cut the hall vertically or horizontally | tested offline; horizontal ran once in Gazebo and hit the time limit | [direction choice](docs/features/direction-choice.md) |
 | Merge the maps of all robots | ran in Gazebo | [map merging](docs/features/map-merging.md) |
 | Drive into a formation from scattered places | ran in Gazebo, 7 robots | [formations](docs/features/formations.md) |
 | Leader with LiDAR, six followers without | ran in Gazebo | [leader and followers](docs/features/leader-followers.md) |

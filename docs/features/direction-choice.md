@@ -10,7 +10,8 @@ The leader can cut the hall in two ways, and it can choose one itself.
 | areas | bands one behind the other, each with a left and a right half | lanes side by side, each with a rear and a front half |
 | who gets what | by the place in the formation: front robots front bands | shortest ways, calculated for all robots together |
 
-> **State: offline only.** `horizontal` and `auto` have not passed a Gazebo run that is recorded here. `vertical` has many.
+> **State:** tested offline. One Gazebo run (`n7_clean_auto1`): the leader chose horizontal and the lanes worked, but the run hit its 300 s limit at
+> 99.8 % because two boxed-in robots were parked for two minutes. That fault is corrected, the correction has not run in Gazebo. `vertical` has many runs.
 
 ## How the leader decides (`auto`)
 

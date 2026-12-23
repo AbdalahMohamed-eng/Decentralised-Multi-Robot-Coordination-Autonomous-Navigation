@@ -26,6 +26,9 @@ jobs:
       - name: Package list and sudo
         run: apt-get update && apt-get install -y sudo
       - name: Install and build
-        run: echo y | ./install.sh
+        run: set -o pipefail; echo y | ./install.sh 2>&1 | tee /tmp/step.log
       - name: Offline tests
-        run: ./langrobot test
+        run: set -o pipefail; ./langrobot test 2>&1 | tee /tmp/step.log
+      - name: Show the last lines as an annotation
+        if: failure()
+        run: echo "::error::$(tail -40 /tmp/step.log | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"

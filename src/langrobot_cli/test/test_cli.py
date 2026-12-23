@@ -175,3 +175,13 @@ def test_one_robot_explores_but_forms_no_formation(capsys):
     assert main.main(['explore', '--robots', '1', '--sensor', 'rgbd', '--dry-run']) == 0
     assert 'N=1 ' in capsys.readouterr().out
     assert main.main(['assemble', '--robots', '1', '--plan-only']) == 2
+
+
+def test_a_small_computer_is_a_note_not_a_fault(monkeypatch, capsys):
+    """GitHub's 4-core computer: the installer stopped with "missing" although everything was installed."""
+    codes = []
+    for n in (4, 8):
+        monkeypatch.setattr(main.os, 'cpu_count', lambda n=n: n)
+        codes.append(main.main(['doctor']))
+    assert codes[0] == codes[1]
+    assert 'note     4 processor cores' in capsys.readouterr().out
