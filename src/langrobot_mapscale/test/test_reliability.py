@@ -168,6 +168,7 @@ def test_any_formation_starts_with_its_leader_where_asked(name):
     assert min(math.dist(a[:2], b[:2]) for i, a in enumerate(p) for b in p[:i]) >= 0.45
     assert p == layouts.poses({}, 'any_world', f'formation:{name}@6.0,-2.0,90', 7)       # reproducible
     assert len(layouts.poses({}, 'any_world', f'formation:{name}:1.3@6.0,-2.0,90', 7)) == 7
+    assert layouts.poses({}, 'any_world', f'formation:{name}:1.3@6.0,-2.0,90', 1) == [pytest.approx((6.0, -2.0, math.pi / 2))]
 
 
 def test_bad_formation_layout_and_sensor_are_refused():

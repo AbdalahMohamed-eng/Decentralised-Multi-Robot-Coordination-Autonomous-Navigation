@@ -1,0 +1,126 @@
+"""Heading of a robot from the direction of the walls it sees. ROS-free; used by scripts/wheel_gyro_odometry.py for depth cameras (ADR 0004).
+
+Walls, racks and machines in a hall stand parallel or at right angles ("Manhattan world"). One straight wall in the picture is enough to measure the heading
+up to quarter turns, and the gyro knows the quarter turn. That bounds the heading error, which causes most of the position error of a robot without
+scan matching: 5 degrees are 0.9 m after 10 m of driving.
+The direction of the walls in the common frame is not given; it is learned from the first walls, while the heading is still exact. State of the Kalman
+filter: correction c (true heading = odometry heading + c) and wall direction w (0 to 90 degrees). A wall that fits neither direction changes nothing.
+A robot that sees its first wall late learns its own drift as the wall direction (offline replay of n4_rgbd_c8: robot1 after 247 s, 4 degrees). So the
+robots tell each other w and how well they know it, and a robot takes over a clearly better value (tell)."""
+import math
+from collections import deque
+
+import numpy as np
+
+QUARTER = math.pi / 2
+BREAK_M = 0.25                # [m] a gap between neighbouring rays ends a wall
+SPLIT_M = 0.05                # [m] a point farther than this from the line splits it (two walls in a corner)
+MIN_LENGTH_M = 0.8            # [m] shorter pieces (pillars, boxes, robots) say too little about a direction
+MIN_POINTS = 12
+MAX_ROUGH_M = 0.025           # [m] scatter about the line close by: a shelf front with pallets is no straight wall
+NOISE_M2 = 0.003              # [1/m] ... and what a depth camera's noise adds at distance d: NOISE_M2 * d^2 (7 cm at 5 m)
+MAX_SD = math.radians(1.5)    # a piece whose direction is known worse than this is left out
+FLOOR_SD = math.radians(0.7)  # PROVISIONAL a wall in the picture is never known better: lens, mounting, a rack not quite straight
+START_SD = math.radians(0.5)  # error of the known start heading
+DRIFT_SD = math.radians(0.35)     # per sqrt(m): recorded 1 to 10 deg after 50 to 190 m (n4_rgbd_c8, c9)
+DRIFT_TURN_SD = math.radians(0.35)    # per sqrt(rad) turned: scale error of the gyro
+BETTER = 0.7                  # a teammate's w is taken over when its standard deviation is below this share of the own one
+LEARN = 6                     # walls that must agree before w counts as known
+AGREE = math.radians(3.0)
+GATE = 3.0                    # standard deviations
+MAX_STEP = math.radians(8.0)  # more is not drift between two looks at a wall: refused
+RELEARN = 24                  # that many refused walls in a row that agree with each other: w was learned wrongly, or the walls here stand oblique
+
+
+def quarter(a: float) -> float:
+    """a modulo 90 degrees, from -45 to +45."""
+    return math.remainder(a, QUARTER)
+
+
+def walls(pts):
+    """Straight walls in one scan: points (n x 2, robot frame, in the order of the rays) -> [(direction [rad], length [m], sd of the direction [rad])]."""
+    pts = np.asarray(pts, float).reshape(-1, 2)
+    if len(pts) < MIN_POINTS:
+        return []
+    cut = np.flatnonzero(np.hypot(*np.diff(pts, axis=0).T) > BREAK_M) + 1
+    todo, out = [p for p in np.split(pts, cut) if len(p) >= MIN_POINTS], []
+    while todo:
+        p = todo.pop()
+        chord = p[-1] - p[0]
+        length = math.hypot(*chord)
+        if length < MIN_LENGTH_M:
+            continue
+        off = np.abs((p - p[0]) @ np.array([-chord[1], chord[0]])) / length
+        k = int(off.argmax())
+        noise = NOISE_M2 * float((p ** 2).sum(axis=1).mean())
+        if off[k] > SPLIT_M + 3 * noise and MIN_POINTS <= k <= len(p) - MIN_POINTS:
+            todo += [p[:k], p[k:]]
+            continue
+        q = p - p.mean(axis=0)
+        angle = 0.5 * math.atan2(2 * (q[:, 0] * q[:, 1]).sum(), (q[:, 0] ** 2 - q[:, 1] ** 2).sum())
+        rough = float(np.std(q @ np.array([-math.sin(angle), math.cos(angle)])))
+        sd = math.hypot(FLOOR_SD, rough * math.sqrt(12 / len(p)) / length)
+        if rough <= MAX_ROUGH_M + noise and sd <= MAX_SD:
+            out.append((angle, length, sd))
+    return out
+
+
+class WallHeading:
+
+    def __init__(self):
+        self.w = None                                       # direction of the walls, None until learned
+        self.p = np.diag([START_SD ** 2, 0.0])              # covariance of (c, w)
+        self.first = deque(maxlen=RELEARN)                  # directions seen while w is unknown, or refused since the last wall that fitted
+        self.used, self.refused, self.relearned = 0, 0, 0
+
+    def moved(self, way: float, turned: float) -> None:
+        """The heading's uncertainty grows with the way [m] and the angle turned [rad]."""
+        self.p[0, 0] += DRIFT_SD ** 2 * abs(way) + DRIFT_TURN_SD ** 2 * abs(turned)
+
+    def look(self, yaw: float, pts) -> float:
+        """One scan taken at the odometry heading yaw (all earlier corrections included). Returns the correction to add to the heading now [rad]."""
+        total = 0.0
+        for angle, _, sd in walls(pts):
+            seen = quarter(yaw + total + angle)
+            if self.w is None:
+                self._learn(seen, sd, LEARN)
+                continue
+            miss = quarter(self.w - seen)                   # what the heading lacks
+            h = np.array([-1.0, 1.0])                       # d miss / d (c, w)
+            s = float(h @ self.p @ h) + sd ** 2
+            if abs(miss) > min(GATE * math.sqrt(s), MAX_STEP):
+                self.refused += 1
+                self._learn(seen, sd, RELEARN)
+                continue
+            self.used += 1
+            self.first.clear()
+            gain = self.p @ h / s
+            total -= gain[0] * miss
+            self.w = quarter(self.w - gain[1] * miss)
+            self.p = self.p - np.outer(gain, h @ self.p)
+            self.p[0, 0] = max(self.p[0, 0], math.radians(0.1) ** 2)
+        return total
+
+    def tell(self, w: float, sd: float) -> None:
+        """A teammate's wall direction in this robot's odometry frame. It is taken over, not averaged: averaging would count the same walls again and
+        again when the robots repeat their messages."""
+        if sd > 0.0 and math.isfinite(w) and (self.w is None or sd < BETTER * self.sd):
+            self.w = quarter(w)
+            self.p = np.diag([self.p[0, 0], sd ** 2])
+
+    @property
+    def sd(self) -> float:
+        """Standard deviation of w; infinite before anything is known."""
+        return math.inf if self.w is None else math.sqrt(self.p[1, 1])
+
+    def _learn(self, seen: float, sd: float, need: int) -> None:
+        """Takes w from the walls seen when enough of them agree. Learned again, w is as uncertain as the heading is now, so the heading is held
+        from here on and a teammate that knows better corrects it."""
+        self.first.append(seen)
+        same = [quarter(s - seen) for s in self.first if abs(quarter(s - seen)) < AGREE]
+        if len(same) >= max(need * 0.8, len(self.first) / 2):
+            self.relearned += self.w is not None
+            self.first.clear()
+            self.w = quarter(seen + sum(same) / len(same))
+            var = self.p[0, 0]                              # w was measured with the heading: they share its error
+            self.p = np.array([[var, var], [var, var + sd ** 2 / 2]])

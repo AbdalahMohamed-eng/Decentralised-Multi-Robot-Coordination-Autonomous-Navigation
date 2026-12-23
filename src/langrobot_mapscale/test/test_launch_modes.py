@@ -65,7 +65,7 @@ def test_station_runs_the_team_nodes_and_no_robot():
 def test_robot_runs_its_own_stack_with_the_whole_safety_chain(robot):
     got = build(mode='robot', robot=robot, **TEAM)
     assert ROBOT <= names(got) and not names(got) & (STATION | {'create'})
-    assert {'ros2_control_node', 'ekf_node', 'sllidar_node', 'robot_state_publisher'} <= names(got)
+    assert {'ros2_control_node', 'wheel_gyro_odometry.py', 'sllidar_node', 'robot_state_publisher'} <= names(got)
     assert {ns for ns, _ in got if ns} == {robot}
 
 
@@ -77,7 +77,7 @@ def test_ultrasonic_board_is_started_only_on_a_physical_robot_with_a_port():
 
 def test_robot_against_a_simulator_starts_no_hardware():
     got = names(build(mode='robot', robot='robot2', hardware='false', use_sim_time='true', **TEAM))
-    assert ROBOT <= got and not got & {'ros2_control_node', 'ekf_node', 'sllidar_node', 'robot_state_publisher'}
+    assert ROBOT <= got and not got & {'ros2_control_node', 'wheel_gyro_odometry.py', 'sllidar_node', 'robot_state_publisher'}
 
 
 def test_hardware_with_simulated_time_and_a_robot_without_a_name_are_refused():
@@ -102,8 +102,9 @@ def test_depth_camera_in_the_simulator(mode):
     """n2_rgbd_c2 2026-12-22: the launch ended with an empty error; only mode robot was tested with the camera."""
     got = names(build(mode=mode, sensor='rgbd', **TEAM))
     assert ('depth_scan.py' in got) == (mode == 'sim') and 'create' in got
-    assert ('ekf_node' in got) == (mode == 'sim')            # its map is built on wheels + IMU
-    assert 'ekf_node' not in names(build(mode='sim', **TEAM))   # LiDAR: unchanged
+    assert ('wheel_gyro_odometry.py' in got) == (mode == 'sim')            # its map is built on wheels + gyro
+    assert 'ekf_node' not in got and 'ekf_node' in names(build(mode='sim', sensor='rgbd', odometry='ekf', **TEAM))
+    assert 'wheel_gyro_odometry.py' not in names(build(mode='sim', **TEAM))   # LiDAR: unchanged
 
 
 def test_the_camera_robot_has_a_depth_sensor_and_no_lidar():
