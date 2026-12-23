@@ -1,5 +1,52 @@
+/.vscode
+/src/ackermann_agent/ackermann_agent/__pycache__
+__pycache__/
+*.pem
+**/certs/
 build/
 install/
 log/
-__pycache__/
-*.pyc
+.env
+
+# Test and tool caches
+.pytest_cache/
+.cache/
+
+*.log
+
+# Recorded bags
+bags/
+rosbag2_*/
+*.db3
+*.mcap
+*.bag
+
+# Videos
+*.mp4
+!docs/media/*.mp4
+*.webm
+*.mkv
+*.avi
+*.mov
+
+# Maps saved by mapping runs (the shipped maps stay tracked)
+*.pgm
+!src/ackermann_bringup/maps/*.pgm
+*.posegraph
+
+# Benchmark output and archives
+benchmark_results/
+*.tar.gz
+
+# Model weights and caches
+*.gguf
+*.onnx
+*.pt
+*.pth
+*.safetensors
+
+# SROS2 keystores and private keys
+keystore/
+*.keyruns/
+.langrobot.env
+.ruff_cache/

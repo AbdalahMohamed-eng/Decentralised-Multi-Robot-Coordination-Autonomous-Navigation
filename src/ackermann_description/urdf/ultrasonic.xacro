@@ -1,0 +1,94 @@
+<?xml version="1.0"?>
+<!-- Three front ultrasonic range sensors (front, front_left, front_right), included by robot.xacro
+     only with enable_ultrasonic:=true (LangRobot). The default robot model is unchanged.
+
+     Hardware model: HC-SR04-like, 15 deg beam, 0.03-2.5 m, 15 Hz.
+     SIMULATION MODEL: Gazebo Fortress has no sonar sensor, so each sensor is a narrow gpu_lidar
+     ray cone (5 x 3 rays) bridged as LaserScan; langrobot_formation/ultrasonic_sim_adapter turns it
+     into sensor_msgs/Range (nearest return). Only the UPPER half of the 15 deg cone is simulated
+     (0 .. +7.5 deg): at 0.09 m mounting height the lower half would hit the floor at ~0.7 m,
+     which real installations avoid by tilting the sensor. A ray cone reflects off any visual
+     surface; it does not model acoustic effects (specular reflection, soft or narrow objects,
+     cross-talk). Not a substitute for validation on real hardware. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+    <xacro:property name="us_fov" value="0.2618"/>     <!-- 15 deg -->
+    <xacro:property name="us_min" value="0.03"/>
+    <xacro:property name="us_max" value="2.5"/>
+    <xacro:property name="us_rate" value="15"/>
+
+    <xacro:macro name="ultrasonic" params="name x y z yaw fov:=${us_fov} samples:=5 simulate:=true vsamples:=3 vmax:=${us_fov / 2} visible:=true">
+        <link name="ultrasonic_${name}_link">
+            <xacro:if value="${visible}">
+            <visual>
+                <geometry><box size="0.012 0.040 0.018"/></geometry>
+                <material name="black"/>
+            </visual>
+            </xacro:if>
+        </link>
+        <joint name="ultrasonic_${name}_joint" type="fixed">
+            <parent link="base_link"/>
+            <child link="ultrasonic_${name}_link"/>
+            <origin xyz="${x} ${y} ${z}" rpy="0 0 ${yaw}"/>
+        </joint>
+        <xacro:if value="${simulate}">
+        <gazebo reference="ultrasonic_${name}_link">
+            <sensor name="ultrasonic_${name}" type="gpu_lidar">
+                <always_on>1</always_on>
+                <update_rate>${us_rate}</update_rate>
+                <visualize>false</visualize>
+                <topic>/$(arg namespace)/ultrasonic/${name}/scan</topic>
+                <gz_frame_id>$(arg frame_prefix)ultrasonic_${name}_link</gz_frame_id>
+                <lidar>
+                    <scan>
+                        <horizontal>
+                            <samples>${samples}</samples>
+                            <resolution>1.0</resolution>
+                            <min_angle>${-fov / 2}</min_angle>
+                            <max_angle>${fov / 2}</max_angle>
+                        </horizontal>
+                        <vertical>
+                            <samples>${vsamples}</samples>
+                            <resolution>1.0</resolution>
+                            <min_angle>0.0</min_angle>
+                            <max_angle>${vmax}</max_angle>
+                        </vertical>
+                    </scan>
+                    <range>
+                        <min>${us_min}</min>
+                        <max>${us_max}</max>
+                        <resolution>0.01</resolution>
+                    </range>
+                    <noise>
+                        <type>gaussian</type>
+                        <mean>0.0</mean>
+                        <stddev>0.01</stddev>
+                    </noise>
+                </lidar>
+            </sensor>
+        </gazebo>
+        </xacro:if>
+    </xacro:macro>
+
+    <!-- base_link frame: front bumper face at x = 0.301 m, sensors 0.07 m above base_link
+         (~0.09 m above the floor), below the leader LiDAR plane (0.195 m). -->
+    <!-- SIMULATION MODEL (performance, PERFORMANCE_AUDIT.md): every gpu_lidar is a separate render camera;
+         28 of them cut the real-time factor from 1.0 to 0.19. One 180 deg beam per robot ("front_array",
+         1 deg x 3 rows, same 0 .. +7.5 deg elevation as before) is rendered and ultrasonic_sim_adapter derives
+         the three 15 deg cone readings from its hit points. No visuals: the beam must not see its own robot. -->
+    <xacro:ultrasonic name="front_array" visible="false" x="0.30" y="0.0" z="0.07" yaw="0.0" fov="3.14159" samples="181"/>
+    <xacro:ultrasonic name="front" visible="false" x="0.295" y="0.0" z="0.07" yaw="0.0" simulate="false"/>
+    <xacro:ultrasonic name="front_left" visible="false" x="0.285" y="0.055" z="0.07" yaw="0.5236" simulate="false"/>
+    <xacro:ultrasonic name="front_right" visible="false" x="0.285" y="-0.055" z="0.07" yaw="-0.5236" simulate="false"/>
+    <!-- Rear: five 30 deg ultrasonic sensors just behind the rear face (base_link x = -0.039).
+         SIMULATION MODEL: rendering five more ray sensors per robot halved the real-time factor, so
+         one 170 deg, 1 deg resolution, single-row beam ("rear_array") is rendered per robot and
+         ultrasonic_sim_adapter derives the five cone readings from its hit points. The rear links
+         carry no visual: the wide beam saw its neighbours' boxes (run F03: phantom 3 cm obstacle). -->
+    <xacro:ultrasonic name="rear_array" visible="false" x="-0.045" y="0.0" z="0.07" yaw="3.14159" fov="2.967" samples="171" vsamples="1" vmax="0.0"/>
+    <xacro:ultrasonic name="rear" visible="false" x="-0.045" y="0.0" z="0.07" yaw="3.14159" simulate="false"/>
+    <xacro:ultrasonic name="rear_left" visible="false" x="-0.045" y="0.06" z="0.07" yaw="3.14159" simulate="false"/>
+    <xacro:ultrasonic name="rear_right" visible="false" x="-0.045" y="-0.06" z="0.07" yaw="3.14159" simulate="false"/>
+    <xacro:ultrasonic name="rear_outer_left" visible="false" x="-0.045" y="0.09" z="0.07" yaw="2.49159" simulate="false"/>
+    <xacro:ultrasonic name="rear_outer_right" visible="false" x="-0.045" y="-0.09" z="0.07" yaw="3.79159" simulate="false"/>
+</robot>
