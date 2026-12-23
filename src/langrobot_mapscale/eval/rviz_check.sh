@@ -33,6 +33,7 @@ CR=$(get claim_radius "$@" 3.0); GW=$(get gain_weight "$@" 0.1); GD=$(get gain_d
 RS=$(get release_stale_claims "$@" false); ST=$(get stale_ticks "$@" 3); AB=$(get abort_blacklists_frontier "$@" false); BE=$(get blacklist_expiry_s "$@" 0.0)
 python3 "$PKG/eval/manifest.py" "$OUT" "$N" --world "$WORLD" --time-limit "$LIMIT" --claim-radius "$CR" \
   --gain-weight "$GW" --gain-discount "$GD" --release-stale-claims "$RS" --stale-ticks "$ST" --abort-blacklists-frontier "$AB" --blacklist-expiry-s "$BE" --boot-mode "$(get boot_mode "$@" fixed_2m)" \
+  --odometry "$(get odometry "$@" wheel_gyro)" --wall-heading "$(get wall_heading "$@" true)" \
   --sensor "$(get sensor "$@" lidar)" --nav-team-map "$(get nav_team_map "$@" auto)" \
   --layout "$(get layout "$@" row_default)" --seed "$(get seed "$@" 0)" \
   --start-jitter-xy "$(get start_jitter_xy "$@" 0.0)" --start-jitter-yaw "$(get start_jitter_yaw "$@" 0.0)" \
@@ -78,6 +79,13 @@ CMD=(ros2 launch langrobot_mapscale mapscale.launch.py n:=$N)
 [ "${SPLIT:-0}" = 1 ] && { CMD=(bash "$PKG/eval/launch_split.sh" "$N"); echo "start-up: SPLIT (gazebo, station, one launch per robot)" >> "$OUT/meta.txt"; }
 setsid "${CMD[@]}" time_limit:=$LIMIT rviz:=$RV gui:=$GZ out_dir:=$OUT "${ARGS[@]}" \
   > "$OUT/launch.log" 2>&1 & L=$!
+# DEV_BAG=1: also records odometry, gyro, scans and the true poses, to replay the camera robots' odometry offline (eval/heading_replay.py)
+if [ "${DEV_BAG:-0}" = 1 ]; then
+  T=(/clock /tf /tf_static /eval/ground_truth); for i in $(seq 1 "$N"); do T+=(/robot$i/odom /robot$i/imu_broadcaster/imu /robot$i/scan /robot$i/scan_filtered); done
+  # bash starts background jobs with SIGINT ignored; the recorder needs it to close its files
+  python3 -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
+    ros2 bag record -o "$OUT/dev_bag" "${T[@]}" > "$OUT/dev_bag.log" 2>&1 & BAG=$!
+fi
 python3 -u "$PKG/eval/record.py" "$OUT" "$N" $([ "${BANDWIDTH:-0}" = 1 ] && echo --bandwidth) > "$OUT/record.log" 2>&1 & R=$!
 # FAIL="robot4 60" (or robot4@60): kill every process of robot4 60 s after the team start (eval/inject_failure.py)
 # shellcheck disable=SC2086
@@ -143,6 +151,7 @@ if [ "${SAVE_MAPS:-0}" = 1 ]; then
     [ "$ok" = 1 ] || echo "map_saver failed for $t (2 tries)" >> "$OUT/meta.txt"
   done
 fi
+[ -n "${BAG:-}" ] && { kill -INT "$BAG"; wait "$BAG"; }
 kill -INT $R; wait $R
 # the launch runs in its own process group (setsid): stop the whole group, Gazebo and RViz included
 kill -INT -- -$L; for _ in $(seq 1 30); do kill -0 $L 2>/dev/null || break; sleep 1; done

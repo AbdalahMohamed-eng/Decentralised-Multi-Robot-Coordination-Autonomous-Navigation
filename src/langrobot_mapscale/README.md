@@ -56,7 +56,7 @@ ros2 launch langrobot_mapscale mapscale.launch.py mode:=station n:=2 layout:=for
 Nav2 and the whole safety chain; `mode:=station` starts the team nodes. Place the robots at the start poses with a tape measure:
 the map merging relies on them. Camera: publish the depth image (32FC1 m or 16UC1 mm) as `/robotK/depth` and put the camera's
 real pose, field of view and range into `config/sensors.yaml`. Leave the robots standing for 10 s after the start: the gyro's bias is
-measured while the wheels stand still (`imu_bias.py`). **Read `docs/hardware/LANGROBOT_REAL_ROBOT_READINESS.md` first:
+measured while the wheels stand still (`gyrobias.py`). **Read `docs/hardware/LANGROBOT_REAL_ROBOT_READINESS.md` first:
 the robots do not move without a driver for the ultrasonic sensors, and there is no hardware emergency stop yet.**
 
 ### Worlds (owner's decision 2026-12-22)
@@ -97,6 +97,8 @@ WORLD=warehouse LAYOUT=spread eval/run_scaling.sh <run_name> 2     # recorded, m
 | n | 1 | team size (at most the poses of the layout: 7) |
 | world | factory | name in `config/worlds.yaml` or path of `<name>.sdf` |
 | layout | row_default | layout in `config/start_layouts.yaml`; robot k takes pose k. Or `formation:<name>[:<spacing m>]@<x>,<y>,<yaw deg>`: any formation of the `langrobot_formation` catalogue (column, double_column, row, wedge, v, circle, ...) or `scatter`, with the leader slot at that pose, in any world (`layouts.formation_poses`) |
+| odometry | wheel_gyro | robots without scan matching and physical robots: `wheel_gyro` = way of the rear axle + gyro (ADR 0004) or `ekf` = robot_localization as until 2026-12-22 |
+| wall_heading | true | depth camera: the walls in view correct the heading, because they stand at right angles in a hall; `false` where they do not |
 | sensor | lidar | profile of `config/sensors.yaml`: `lidar` (360 deg, 12 m) or `rgbd` (forward depth camera, 87 deg, 6 m; `depth_scan.py`). Goals, map clearing, division and SLAM ranges follow the profile |
 | mode, robot, hardware, use_sim_time | sim, '', true, auto | `sim`: everything here in Gazebo; `robot` / `station`: physical robots (see above); `gazebo`: only the simulator, to try `robot` and `station` against it |
 | serial_device, baud_rate, i2c_device, lidar_port, ultrasonic_port | robot.xacro defaults, /dev/ttyUSB0, '' | mode robot with hardware |
@@ -155,7 +157,8 @@ WORLD=warehouse LAYOUT=spread eval/run_scaling.sh <run_name> 2     # recorded, m
 | team_awareness (team_awareness.py) | robot | `/robotK/scan`, `/team/pose`, TF, with nav_map also `/map_planning` or `/map` and `/team/nav_relax` | `/team/pose`, `/robotK/scan_filtered`, `/robotK/teammates_cloud`, `/robotK/map_nav` (nav_map), `/robotK/scan_slam` (free_rays: sensor rgbd) | robot_name, n_robots, spawn_pose, cluster_filter, nav_map, map_topic, free_rays |
 | depth_scan (depth_scan.py) | robot; only sensor rgbd | `/robotK/depth` (sensor_msgs/Image) | `/robotK/scan` | scan_frame, fov, height, obstacle_height, range, pitch |
 | ultrasonic_serial (ultrasonic_serial.py) | physical robot with `ultrasonic_port` | serial board, protocol in `usonic.py` | `/robotK/ultrasonic/<name>` | port, names, fov, min_range, max_range |
-| imu_bias (imu_bias.py) | robot; sensor rgbd or `hardware:=true` | `/robotK/imu_broadcaster/imu`, wheel odometry | `/robotK/imu_corrected` (read by the odometry filter) | none (constants in gyrobias.py) |
+| wheel_gyro_odometry (wheel_gyro_odometry.py) | robot; sensor rgbd or `hardware:=true` | `/robotK/imu_broadcaster/imu`, wheel odometry, `/robotK/scan_filtered`, `/team/wall_direction` | `/robotK/odom_filtered` (`/robotK/odom` on physical robots), TF odom -> base_footprint, `/team/wall_direction` | odom_frame, base_frame, robot_name, start_yaw, wall_heading, sensor_in_base, range |
+| imu_bias (imu_bias.py) | robot; only with `odometry:=ekf` | `/robotK/imu_broadcaster/imu`, wheel odometry | `/robotK/imu_corrected` (read by the odometry filter) | none (constants in gyrobias.py) |
 | separation_guard (separation_guard.py) | robot | `/team/pose`, `/robotK/cmd_vel_guard_in` | `/robotK/cmd_vel_nominal`, `/team/guard` | robot_name, n_robots, out_dir (protected node) |
 | nav_stack (src/nav_stack.cpp) | robot | Nav2 | Nav2 | generated Nav2 YAML (leader_nav2_params.yaml reduced at launch) |
 | slam_toolbox, ultrasonic_safety, controllers | robot | — | — | from ackermann_bringup / langrobot_formation (not in this package) |

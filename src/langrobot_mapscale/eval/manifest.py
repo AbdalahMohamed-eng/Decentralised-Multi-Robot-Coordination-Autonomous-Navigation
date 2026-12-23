@@ -118,6 +118,8 @@ def main():
     ap.add_argument('--layout', default=layouts.DEFAULT_LAYOUT)
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--sensor', default='lidar', help='profile of config/sensors.yaml')
+    ap.add_argument('--odometry', choices=['wheel_gyro', 'ekf'], default='wheel_gyro', help='used without scan matching (depth camera)')
+    ap.add_argument('--wall-heading', choices=['true', 'false'], default='true')
     ap.add_argument('--nav-team-map', choices=['auto', 'true', 'false'], default='auto')
     ap.add_argument('--start-jitter-xy', type=float, default=0.0)
     ap.add_argument('--start-jitter-yaw', type=float, default=0.0)
@@ -274,6 +276,7 @@ def main():
                        check_layout_problems=problems,
                        check_layout_overridden=bool(problems) and a.allow_layout_problems == '1'),
         'sensor': dict(sensor, name=a.sensor, source_sha256=sha(sensor_file)), 'nav_team_map': a.nav_team_map,
+        'odometry': None if a.sensor == 'lidar' else {'source': a.odometry, 'wall_heading': a.wall_heading == 'true'},
         'seed': a.seed,
         'seed_note': 'drives the start-pose jitter, the only random choice of the stack (tie-breaks are '
                      'deterministic); Gazebo sensor noise is UNSEEDED (ign gazebo Fortress has no seed option), so '

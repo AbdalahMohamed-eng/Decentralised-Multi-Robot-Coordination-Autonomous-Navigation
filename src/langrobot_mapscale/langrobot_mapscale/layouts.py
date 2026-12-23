@@ -81,6 +81,8 @@ def formation_poses(text: str, n: int) -> list:
         raise ValueError(f"layout {text!r}: expected formation:<name>[:<spacing>]@<x>,<y>,<yaw deg>")
     name, spacing = m.group(1), None if m.group(2) is None else float(m.group(2))
     x, y, yaw = float(m.group(3)), float(m.group(4)), math.radians(float(m.group(5)))
+    if n == 1:
+        return [(x, y, yaw)]                    # one robot has no shape
     if name == 'scatter':
         gap = 1.0 if spacing is None else spacing
         rng, slots = np.random.default_rng(n), [(0.0, 0.0, 0.0)]

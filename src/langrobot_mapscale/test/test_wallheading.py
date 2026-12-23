@@ -1,0 +1,109 @@
+"""Heading from the direction of the walls (langrobot_mapscale/wallheading.py). No ROS."""
+import math
+import os
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'langrobot_mapscale'))
+import deadreckon  # noqa: E402
+import wallheading as wh  # noqa: E402
+
+DEG = math.pi / 180
+
+
+def view(yaw, x, y, hall=(20.0, 12.0), tilt=0.0, rng=None):
+    """A 87 degree, 6 m camera in an empty hall whose walls are turned by tilt; robot frame, order of the rays."""
+    a = np.linspace(-0.76, 0.76, 160)
+    d = np.full(a.size, np.inf)
+    g = yaw + a - tilt
+    for wall, comp, pos in ((0.0, np.cos(g), x), (hall[0], np.cos(g), x), (0.0, np.sin(g), y), (hall[1], np.sin(g), y)):
+        with np.errstate(divide='ignore', invalid='ignore'):
+            t = (wall - pos) / comp
+        d = np.where((t > 0) & (t < d), t, d)
+    ok = d < 6.0
+    d = d + (rng.normal(0, 1, a.size) * (0.01 + 0.0025 * np.minimum(d, 6.0) ** 2) if rng is not None else 0.0)
+    return np.column_stack([d * np.cos(a), d * np.sin(a)])[ok]
+
+
+def tour(start_blind=0, tilt=0.0, mate=None, drift=0.02 * DEG):
+    """Drives round the hall; the gyro drifts by drift per 0.2 m. Returns (heading error without, with walls at the end) in degrees, filter."""
+    rng, w, est, raw, yaw, x, y = np.random.default_rng(1), wh.WallHeading(), 0.0, 0.0, 0.0, 4.0, 3.0
+    for k in range(400):
+        turn = 90 * DEG / 20 if k % 30 >= 10 else 0.0          # 2 m straight, a quarter circle of 2.5 m: stays inside the hall
+        yaw += turn
+        x, y = x + 0.2 * math.cos(yaw), y + 0.2 * math.sin(yaw)
+        est, raw = est + turn + drift, raw + turn + drift
+        w.moved(0.2, turn)
+        assert 1 < x < 19 and 1 < y < 11
+        if k >= start_blind:
+            est += w.look(est, view(yaw, x, y, tilt=tilt, rng=rng))
+        if mate is not None:
+            w.tell(*mate)
+    return math.degrees(raw - yaw), math.degrees(est - yaw), w
+
+
+@pytest.mark.parametrize('tilt', [0.0, 20 * DEG, -44 * DEG])
+def test_walls_bound_the_heading_error(tilt):
+    raw, fixed, _ = tour(tilt=tilt)
+    assert raw > 7 and abs(fixed) < 1.0, 'also when the walls are not parallel to the map'
+
+
+def test_a_late_start_learns_its_own_error_and_a_teammate_repairs_it():
+    _, alone, _ = tour(start_blind=100)
+    _, helped, _ = tour(start_blind=100, mate=(0.0, 0.3 * DEG))
+    assert abs(alone) > 1.5 and abs(helped) < 1.0
+
+
+def test_a_teammate_that_knows_less_is_ignored():
+    w = wh.WallHeading()
+    w.tell(0.02, 1 * DEG)
+    w.tell(0.30, 2 * DEG)
+    w.tell(0.30, 0.9 * DEG)
+    assert w.w == pytest.approx(0.02)
+    w.tell(0.01, 0.5 * DEG)
+    assert w.w == pytest.approx(0.01)
+    w.tell(float('nan'), 0.01 * DEG)
+    assert w.w == pytest.approx(0.01)
+
+
+def test_a_few_oblique_walls_change_nothing():
+    _, _, w = tour()
+    before = w.w
+    for _ in range(wh.RELEARN // 2):
+        assert w.look(0.0, view(0.0, 15.0, 6.0, tilt=30 * DEG)) == 0.0
+    assert w.w == before and w.relearned == 0
+
+
+def test_a_wrongly_learned_direction_does_not_lock_the_robot_out():
+    """Offline replay 2026-12-23: a direction learned from noise made one robot refuse 2705 good walls."""
+    w = wh.WallHeading()
+    w.tell(30 * DEG, 0.5 * DEG)
+    for _ in range(2 * wh.RELEARN):
+        w.look(0.0, view(0.0, 15.0, 6.0))
+    assert w.relearned == 1 and abs(w.w) < 1 * DEG and w.used > 0
+
+
+def test_a_wall_five_metres_away_counts_in_spite_of_the_noise_there():
+    got = [wh.walls(view(0.0, 14.8, 6.0, rng=np.random.default_rng(n))) for n in range(20)]
+    assert sum(len(g) >= 1 for g in got) >= 15
+    assert max(abs(wh.quarter(a)) for g in got for a, _, _ in g) < 5 * DEG
+
+
+def test_corner_and_small_things():
+    corner = wh.walls(view(45 * DEG, 17.0, 9.0))
+    assert len(corner) == 2 and abs(abs(corner[0][0] - corner[1][0]) - 90 * DEG) < 0.5 * DEG
+    pillar = np.column_stack([np.full(20, 2.0), np.linspace(-0.2, 0.2, 20)])
+    assert wh.walls(pillar) == [] and wh.walls(np.zeros((0, 2))) == [] and wh.walls(np.ones((50, 2))) == []
+
+
+def test_the_correction_turns_the_odometry_from_now_on():
+    o = deadreckon.WheelGyro(rear_axle=0.0)
+    for k in range(3):
+        o.on_gyro(0.1 * k, 0.0)
+    o.on_wheels(0.0, 0.0, 0.0, 0.4)
+    o.on_wheels(0.1, 0.4, 0.0, 0.4)
+    o.turn(90 * DEG)
+    x, y, yaw = o.on_wheels(0.2, 0.8, 0.0, 0.4)
+    assert (x, y, yaw) == pytest.approx((0.4, 0.4, 90 * DEG), abs=1e-6)
