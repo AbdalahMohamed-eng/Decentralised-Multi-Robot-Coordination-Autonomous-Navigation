@@ -59,6 +59,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | div_inside_view_m | `DEFAULT_INSIDE_VIEW_M` |
 | sensor_range | `12.0` |
 | sensor_fov | `2 * math.pi` |
+| curve_radius_m | `0.0` |
 | div_min_hop_m | `sector_division.DEFAULT_MIN_HOP_M` |
 | div_make_way_m | `sector_division.DEFAULT_MAKE_WAY_M` |
 | abort_blacklists_frontier | `False` |
@@ -334,6 +335,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | publishes | PointCloud2 | `/<ns>/teammates_cloud` |
 | listens to | String | `/team/pose` |
 | listens to | LaserScan | `/<ns>/scan` |
+| publishes | OccupancyGrid | `/<ns>/team_grid` |
 | publishes | OccupancyGrid | `/<ns>/map_nav` |
 | listens to | OccupancyGrid | `/map (parameter map_topic)` |
 | listens to | String | `/team/nav_relax` |
@@ -345,6 +347,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | n_robots | `1` |
 | spawn_pose | `Parameter.Type.DOUBLE_ARRAY` |
 | cluster_filter | `True` |
+| team_grid | `False` |
 | nav_map | `False` |
 | map_topic | `'/map'` |
 | free_rays | `False` |

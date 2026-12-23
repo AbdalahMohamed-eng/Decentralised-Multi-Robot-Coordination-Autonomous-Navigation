@@ -4,6 +4,7 @@
 |---|---|
 | How do I install it? | [install.md](install.md) |
 | How do I use it? | [features/terminal.md](features/terminal.md) |
+| What is in each branch, and how do I start it? | [branches/](branches/README.md) |
 | How is the whole system built? | [system-design.md](system-design.md) |
 | Which worlds are there? | [worlds.md](worlds.md) |
 | What does each node do, on which topics, with which settings? | [reference/nodes.md](reference/nodes.md), [ROS_TOPICS.md](ROS_TOPICS.md) |

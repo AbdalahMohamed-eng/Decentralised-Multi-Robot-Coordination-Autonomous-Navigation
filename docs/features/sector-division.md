@@ -110,4 +110,4 @@ One run (r11) had one collision; the cause was corrected and none of the later o
 | reliability (22 Dec) | turning radius was half the real one, stairs unseen, dead robots not replaced | corrected; failure handling added |
 | factory (22 Dec) | position jump in long aisles, slow decisions | stricter loop closure, decision time halved |
 | sharing (22 Dec) | finished robots stood idle | every finished robot helps |
-| direction (23 Dec) | long halls gave each robot a block with many passes | horizontal cut and a choice, **offline only so far** |
+| direction (23 Dec) | long halls gave each robot a block with many passes | horizontal cut and a choice, one Gazebo run so far, not finished in time |

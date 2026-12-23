@@ -20,7 +20,7 @@ ROS 2 Humble, Gazebo Fortress, Nav2, SLAM Toolbox. Final-year project.
 | Merge the maps of all robots | ran in Gazebo | [map merging](docs/features/map-merging.md) |
 | Drive into a formation from scattered places | ran in Gazebo, 7 robots | [formations](docs/features/formations.md) |
 | Leader with LiDAR, six followers without | ran in Gazebo | [leader and followers](docs/features/leader-followers.md) |
-| Depth cameras instead of LiDARs | ran in Gazebo, up to 4 robots; slower | [sector division](docs/features/sector-division.md#sensors) |
+| Depth cameras instead of LiDARs | ran in Gazebo with 1, 2, 4 and 7 robots in the warehouse; slower | [camera guide](docs/branches/depth-camera.md) |
 | Physical robots | **never run on a robot** | [readiness](docs/hardware/LANGROBOT_REAL_ROBOT_READINESS.md) |
 
 ## Install

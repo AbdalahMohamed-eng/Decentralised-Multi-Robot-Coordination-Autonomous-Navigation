@@ -54,6 +54,7 @@ A topic change updates this file and every consumer in the same commit.
 | `scan` | Gazebo bridge | team_awareness, costmaps, ultrasonic_safety |
 | `scan_filtered` | team_awareness | slam_toolbox, free_extent (sector_division) |
 | `teammates_cloud` | team_awareness | Nav2 costmaps |
+| `team_grid` | team_awareness (camera robots) | Nav2 local costmap: teammates where they are now, drawn anew 5 times a second |
 | `map` | slam_toolbox | map_merger |
 | `cmd_vel_guard_in` -> `cmd_vel_nominal` | twist_stamper -> separation_guard | ultrasonic_safety -> controller |
 

@@ -1031,6 +1031,82 @@ real_time_factor 0.6. Stopped by hand after about 730 s simulated because the ro
 - Fault 2: nothing noticed that a goal was missed; only the 150 s time limit ended it. New finish line (langrobot_mapscale/arrival.py).
 - Corrected with regression tests (test_launch_modes.py, test_arrival.py); the correction is NOT RUN in Gazebo at this point.
 
+## 5bf. One camera robot, second run (n1_rgbd_w2) — GAZEBO-EXECUTED, headless (not checked in RViz), STOPPED (2026-12-23)
+Command: `DEV_BAG=1 ./langrobot explore --robots 1 --sensor rgbd --time 2000 --name n1_rgbd_w2` in clean_dev (commit 22aff2a), warehouse, RTF 0.6.
+Stopped by hand after about 1120 s simulated: the robot had been creeping to and fro in an aisle for 200 s. No coverage claim.
+- The corrections of 5be work: heading at the goal 13 deg off on average in the first 10 goals (before 33 deg), distance to the goal about 0.1 m, no circling.
+- Position error over 195 m: mean 0.04 m, largest 0.11 m; heading mean 0.4 deg.
+- New fault: "no Nav2 path" for every goal from an aisle of 1.5 m. Rebuilt from the recording: marks of the planner's obstacle layer 5 to 10 cm beside the
+  walls, which a forward camera never clears. The real planner_server with these marks: 0 of 12 goals from the places of the run, 10 of 12 from 3 m
+  farther back; without the marks 10 of 12 from the places of the run.
+- Corrected: camera robots plan on the merged map without that layer (the collision check while driving keeps the sensor); after two creeps without a
+  plan a robot backs out as far as its map is free, 3 m at most. Regression tests test_back_out.py, test_launch_modes.py. NOT RUN in Gazebo yet.
+
+## 5bg. One camera robot, third run (n1_rgbd_w3) — GAZEBO-EXECUTED, headless (not checked in RViz), STOPPED (2026-12-23)
+Command as 5bf with `--time 1800 --name n1_rgbd_w3` (commit 6177cb5). Stopped by hand after about 11 minutes: the fault below was understood. No coverage claim.
+- 4 of 17 goals ended 56 to 93 deg off: Nav2's goal checker only looks at the distance to the last pose, so a robot that crosses its goal at the start of a
+  loop "arrives" at once. In n1_rgbd_w2 the same happened 4 times in 37. Corrected: tolerance 0.05 m for camera robots, the finish line ends the goal.
+- New for camera robots: the choice of a goal counts the loop it needs (alloc.rank curve_radius, curves.py). PLANNED (offline fastsim), 6 pairs with and without:
+  5 faster, mean 59 s less (one robot 952 / 988 s, two 536 / 517 and 521 / 479, seven warehouse 522 / 480 and 473 / 368, seven factory 637 / 455).
+  Few samples; chance alone moves such times by 10 to 60 s.
+
+## 5bh. One camera robot, fourth run (n1_rgbd_w4) — GAZEBO-EXECUTED, headless (not checked in RViz), STOPPED (2026-12-23)
+Command as 5bg with `--video --name n1_rgbd_w4` (commit 7cc47c5). Stopped by hand at about 1130 s simulated, 437 m2 known, one corner of the hall left. No coverage claim.
+- The corrections of 5bf and 5bg work: 62 of 62 goals that ended as reached looked past by less than 43 deg, 9 deg on average; no standstill in an aisle.
+- Position error until 940 s: 0.14 m at most. After that up to 0.64 m, heading 3 to 4 deg wrong. Cause, replayed from the recording (wheels, gyro, scans): at 906 s the
+  robot stood in front of an oblique crate; 24 pictures of the same crate counted as 24 walls and replaced the known wall direction (0.3 deg) by -3.5 deg. From
+  then on real walls (true direction 0.0 deg) turned the right heading wrong. The same relearning happened in n1_rgbd_w2 and w3 (30 deg) without damage.
+- Corrected: a refused wall counts once per 0.3 m driven, so learning again needs 7 m of agreement. Replay (OFFLINE, real recordings) of n1_rgbd_w4: heading at most
+  2.7 instead of 3.8 deg, position at most 0.32 instead of 0.48 m, no wrong relearning in any of the three. The mean position error is not better in the replay
+  (w2 0.07 / 0.04, w3 0.12 / 0.09, w4 0.18 / 0.09 m, new / old): the first direction, learned from the first walls, was up to 0.7 deg wrong and now stays.
+  More walls for the first learning (3 to 96) gave no consistent gain. NOT RUN in Gazebo yet.
+- Loops in the choice of goals (5bg), more PLANNED pairs with refusals and position noise, without / with: two robots 521 / 479, 569 / 574 s; seven, warehouse
+
+## 473 / 368, 445 / 351; seven, factory 492 / 462. All 9 pairs: 7 faster, mean 53 s less. (The first pair of two robots and of seven in the warehouse are already in 5bg; the comparison was cut short.)
+
+## 5bi. One camera robot, fifth run (n1_rgbd_w5) — GAZEBO-EXECUTED, headless, COMPLETED by itself (owner's RViz check open) (2026-12-23)
+Command: `DEV_BAG=1 ./langrobot explore --robots 1 --sensor rgbd --time 1800 --name n1_rgbd_w5 --video` in clean_dev (commit 8f1cae0), warehouse, RTF 0.6.
+Evidence: validation_logs/20261223/sector_division/n1_rgbd_w5 (metrics.json, map.png, collective_map.pgm, sector_division_n7.mp4, dev_bag).
+- COMPLETED after 1405 s simulated, coverage 98.64 %, way 295 m, 0 collisions, 0 near-collisions, smallest gap to an obstacle 0.148 m, 101 goals.
+- 90 % of the hall after 474 s, 95 % after 734 s; the rest went into the gaps between the racks, which a camera only sees from the front. One run, no repeat.
+- Position error mean 0.20 m, at most 0.36 m; heading mean 0.5, at most 3.3 deg. Walls appear twice in the map, about 0.2 m apart. Cause, replayed from the
+  recording: at 330 s one surface that is 2.7 deg off was seen in 40 pictures from nearly the same place, and the filter took them for 40 measurements.
+- Corrected after this run: a wall counts as a new measurement only after 1 m of driving, standing still counts nothing. Replay (OFFLINE, real recordings) of
+  n1_rgbd_w2 to w5: worst heading 2.1 instead of 3.2 deg, largest position error 0.26 instead of 0.34 m, mean over the runs 0.10 instead of 0.12 m.
+
+## 5bj. Two camera robots: completed; seven camera robots: two stopped runs (2026-12-23)
+**n2_rgbd_w1 — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks (owner's RViz check open).**
+Command: `DEV_BAG=1 ./langrobot explore --robots 2 --sensor rgbd --time 1500 --name n2_rgbd_w1 --video` in clean_dev (commit ca2e6ef), warehouse, RTF 0.6.
+Evidence: validation_logs/20261223/sector_division/n2_rgbd_w1 (metrics.json, part_done.json, map.png, sector_division_n7.mp4, dev_bag).
+- 831 s simulated, coverage 99.40 %, 90 % after 319 s, team way 337 m, 0 collisions, 0 near-collisions, smallest gap to an obstacle 0.121 m.
+- Position error mean 0.13 / 0.23 m, at most 0.28 / 0.39 m; heading at most 2.5 / 2.6 deg. One run; n1_rgbd_w5 (1405 s) had an older odometry filter.
+
+**n7_rgbd_wedge_w1 — GAZEBO-EXECUTED, INVALID, stopped at about 50 s.** Seven cameras, RTF 0.2, raw sensor recording and video at the same time: load 76 on 8 cores,
+transforms up to 19 s late, gyro messages missing from 29 s on. All robots stopped by themselves (no odometry without gyro). The command now uses RTF 0.15 for more than
+four camera robots and the run is repeated without the two recordings.
+
+**n7_rgbd_wedge_w2 — GAZEBO-EXECUTED, STOPPED at about 130 s.** `./langrobot explore --robots 7 --sensor rgbd --formation wedge --distance 1.0 --time 1000` (commit 4a820cc, RTF 0.15).
+Transforms on time (0 samples late), position errors at most 0.12 m, but 6 goals aborted: "collision ahead" where nobody was.
+- Cause: Nav2's local obstacle layer forgets a mark only when a ray passes through it. A forward camera does not look there again, so teammates stayed as ghosts.
+  Shown with the real controller_server alone: a teammate that drove away stays at every old place for good.
+- Corrected for camera robots: teammates come from a grid that is drawn anew 5 times a second (`/<robot>/team_grid`, static layer). Same test: only the present place is
+  occupied, and a wall in front of the camera is still entered. What the camera sees of a teammate is now taken from its reported pose (up to 0.4 m wrong), as it already
+  was in the planner; the separation guard and the ultrasonic supervisor are unchanged. LiDAR robots are unchanged. Tests test_team_grid.py, test_launch_modes.py.
+
+## 5bk. Seven camera robots, warehouse, wedge (n7_rgbd_wedge_w4) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks (owner's RViz check open) (2026-12-23)
+Command: `./langrobot explore --robots 7 --sensor rgbd --formation wedge --distance 1.0 --time 1000 --name n7_rgbd_wedge_w4` in clean_dev (commit 9e92fe1).
+Evidence: validation_logs/20261223/sector_division/n7_rgbd_wedge_w4 (metrics.json, part_done.json, map.png, collective_map.pgm). No video, no raw sensor recording.
+- 449 s simulated, coverage 99.21 %, free IoU 0.961, team way 400 m, 0 collisions, 0 near-collisions, smallest gap 0.102 m, transforms at most 0.1 s late.
+- 90 % of the hall after 163 s, 95 % after 178 s; the last 4 % took 271 s (gaps between the racks, seen only from the front).
+- Position error over the mission: robot means 0.03 to 0.12 m, largest 0.24 m; heading at most 2.5 deg.
+- The correction of 5bj works: 4 goals aborted in the whole mission, against 6 in the first 130 s of n7_rgbd_wedge_w2.
+- The simulation speed was changed by hand during the run (0.15 at the start, then 0.18, 0.21, 0.25; 0.23 reached; physics.txt). No sample was late afterwards.
+- n7_rgbd_wedge_w3 before it does NOT COUNT: the computer was restarted at about 39 s simulated.
+- One, two and seven camera robots in this hall: 1405, 831, 449 s. One run each; the one-robot run had an older odometry filter and the start formations differ,
+  so this is not a controlled comparison. Seven camera robots in the factory: NOT RUN (waits for the owner's permission).
+
+473 / 368, 445 / 351; seven, factory 492 / 462. All 9 pairs: 7 faster, mean 53 s less. (One pair of 5bg belongs to these, the comparison was cut short.)
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
