@@ -1,0 +1,15 @@
+# Lint rules of the whole repository (ROS packages keep their own setup.py / CMakeLists.txt).
+[tool.ruff]
+line-length = 160
+target-version = "py310"
+extend-exclude = ["src/ackermann_agent", "src/ackermann_bringup", "src/ackermann_description", "src/ackermann_hardware",
+                  "src/ackermann_msgs", "src/ackermann_simulation"]      # taken over unchanged from the upstream robot project
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/langrobot_mapscale/worlds/make_*.py" = ["E501"]                   # lines of the world files they write
+
+[tool.pytest.ini_options]
+addopts = "-p no:cacheprovider"

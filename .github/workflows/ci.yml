@@ -1,0 +1,31 @@
+# Lint, install on a fresh Ubuntu 22.04, build, all offline tests. No Gazebo here: seven robots need 8 cores and run at 0.2 x real time.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/ruff-action@v3
+        with:
+          args: check
+
+  install-and-test:
+    runs-on: ubuntu-22.04
+    container: osrf/ros:humble-desktop
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package list and sudo
+        run: apt-get update && apt-get install -y sudo
+      - name: Install and build
+        run: echo y | ./install.sh
+      - name: Offline tests
+        run: ./langrobot test
