@@ -1,0 +1,13 @@
+# slam_toolbox overrides for sensors of kind depth (config/sensors.yaml, sensor:=rgbd), applied at launch on top of
+# ackermann_bringup/config/slam.yaml (not edited) and of slam_profile. PROVISIONAL.
+# The map is built on the odometry alone. Why (Gazebo, depot, 87 deg / 6 m camera, 2026-12-22):
+#   - n2_rgbd_c3, matcher as for the LiDAR: robot1 1.9 m and 47 deg wrong after 10 s of driving;
+#   - n2_rgbd_c4, matcher held close to the odometry (search 0.2 m / 5 deg, strong penalties): 1.5 m and 26 deg wrong after
+#     about 200 s, while the odometry itself was 0.25 m and less than 1 deg off at the same moment.
+# The camera often shows one wall or nothing, and what it does show ends where its range ends: that moves with the robot.
+#   - n2_rgbd_c5, no matching, wheel odometry only: 0.35 m, but the heading 23 deg wrong after tight curves (steering slip).
+# So the odometry is wheel speed + IMU yaw rate (robot_localization, launch file odometry_filter), as on the real robots.
+# CONSEQUENCE: nothing corrects its drift. A real robot needs a calibrated IMU, a measured drift, short missions, or a sensor
+# with a wider view.
+use_scan_matching: false       # was true
+do_loop_closing: false         # was true

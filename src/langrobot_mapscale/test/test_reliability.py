@@ -1,0 +1,445 @@
+"""Regression tests for the time losses found in the sector_division runs of 2026-12-21 (docs/TEST_RESULTS.md 5p-5s):
+transit claims, parking places in the route reservation, robots held next to a parked teammate, make-way goals without a
+path. No ROS."""
+import math
+import os
+import sys
+
+import numpy as np
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..', 'langrobot_mapscale'))
+
+import alloc  # noqa: E402
+import interrobot as ir  # noqa: E402
+import sector_division as sd  # noqa: E402
+from langrobot_formation.frontiers import OccGrid  # noqa: E402
+
+
+def line(x0, y0, x1, y1):
+    n = max(2, int(math.dist((x0, y0), (x1, y1)) / 0.1))
+    return ir.sample_path([(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n) for i in range(n + 1)])
+
+
+def room(w=20.0, h=10.0, res=0.1):
+    data = np.zeros((int(h / res), int(w / res)), np.int8)
+    data[0, :] = data[-1, :] = data[:, 0] = data[:, -1] = 100
+    return alloc.extract(OccGrid.from_msg_data(data.ravel().tolist(), data.shape[1], data.shape[0], res, 0.0, 0.0),
+                         alloc.explore_params())
+
+
+def test_transit_claim_does_not_close_the_neighbours_frontiers():
+    """r4: robot7's visit goal (18.58, 0.23) hid the leader's frontier (19.7, 1.7), 1.85 m away, for 44 s."""
+    reg = alloc.ClaimRegistry(radius=3.0)
+    reg.grant('robot7', (18.58, 0.23), (18.58, 0.23, 0.0), 0.0, exclusive=False, radius=alloc.TRANSIT_RADIUS)
+    assert reg.owner_near((19.7, 1.7), ignore='robot1') is None
+    assert reg.grant('robot1', (19.7, 1.7), (17.8, 1.7, 0.0), 0.0) is not None
+    assert reg.owner_near((18.6, 1.0), ignore='robot1') == 'robot7'       # the parking place itself stays free
+
+
+def test_frontier_claims_keep_the_full_radius():
+    reg = alloc.ClaimRegistry(radius=3.0)
+    reg.grant('robot2', (5.0, 5.0), (4.0, 5.0, 0.0), 0.0)
+    assert reg.owner_near((7.5, 5.0), ignore='robot1') == 'robot2'
+
+
+def test_route_may_not_end_on_a_corridor_that_is_still_to_be_driven():
+    """r4: robot2 was sent to park at (11.9, 1.7) while robot7 was 14 m away on a route through it."""
+    book = ir.ReservationBook()
+    poses = {'robot7': (-4.0, 1.7, 0.0), 'robot2': (10.9, 4.0, 0.0)}
+    assert book.conflict('robot7', line(-4.0, 1.7, 18.0, 1.7), 0.0, poses) is None
+    book.grant('robot7', 1, line(-4.0, 1.7, 18.0, 1.7), 0.0)
+    c = book.conflict('robot2', line(10.9, 4.0, 11.9, 1.7), 0.0, poses)
+    assert c is not None and c['with'] == 'robot7' and c['kind'] == 'route'
+    assert book.conflict('robot2', line(10.9, 4.0, 11.9, 6.0), 0.0, poses) is None      # away from the corridor
+
+
+def test_route_may_not_pass_a_place_where_a_teammate_will_be_parked():
+    book = ir.ReservationBook()
+    poses = {'robot7': (-4.0, 1.7, 0.0), 'robot2': (10.9, 4.0, 0.0)}
+    book.grant('robot2', 1, line(10.9, 4.0, 11.9, 1.7), 0.0)
+    assert book.conflict('robot7', line(-4.0, 1.7, 18.0, 1.7), 0.0, poses)['with'] == 'robot2'
+
+
+def test_parked_robot_keeps_more_than_the_guard_distance():
+    book = ir.ReservationBook()
+    assert ir.R_PARK >= ir.D_HARD + 0.2
+    poses = {'a': (0.0, 0.0, 0.0), 'b': (5.0, 0.8, 0.0)}
+    assert book.conflict('a', line(0.0, 0.0, 10.0, 0.0), 0.0, poses)['kind'] == 'parked'
+    poses['b'] = (5.0, 0.95, 0.0)
+    assert book.conflict('a', line(0.0, 0.0, 10.0, 0.0), 0.0, poses) is None
+
+
+def test_robot_that_starts_close_to_a_parked_one_may_leave():
+    """The 0.8 m column: the robot in front leaves forward with a teammate 0.8 m behind it."""
+    book = ir.ReservationBook()
+    poses = {'a': (0.0, 0.0, 0.0), 'b': (0.0, 0.8, 0.0)}
+    assert book.conflict('a', line(0.0, 0.0, 6.0, 0.0), 0.0, poses) is None
+
+
+def test_teammate_ahead_only_near_and_not_behind():
+    pose = (0.0, 0.0, 0.0)
+    assert ir.teammate_ahead(pose, {'b': (0.9, 0.3), 'c': (1.2, 0.0)}, 1.3) == ('b', (0.9, 0.3))
+    assert ir.teammate_ahead(pose, {'b': (-0.9, 0.0)}, 1.3) is None
+    assert ir.teammate_ahead(pose, {'b': (2.0, 0.0)}, 1.3) is None
+    assert ir.teammate_ahead(None, {'b': (0.5, 0.0)}, 1.3) is None
+
+
+@pytest.mark.parametrize('reason, at', [
+    ('parked conflict with robot2 at [10.51, 0.05] (dt None s)', (10.51, 0.05)),
+    ('parked conflict with robot2 at [-6.73, -0.37] (held next to it)', (-6.73, -0.37)),
+    ('parked conflict with robot2', None), ('no Nav2 path', None), (None, None)])
+def test_conflict_point(reason, at):
+    assert sd.conflict_point(reason) == at
+
+
+def test_make_way_goal_is_reachable_and_off_the_route():
+    fm, xp = room(), alloc.explore_params()
+    route = [(2.0, 5.0), (18.0, 5.0)]
+    x, y, _ = alloc.make_way_goal(fm, (10.0, 5.2, 0.0), [(2.0, 5.0)], xp, route)
+    assert abs(y - 5.0) >= alloc.TRANSIT_RADIUS and 0.6 < x < 19.4 and 0.6 < y < 9.4
+    right = alloc.make_way_goal(fm, (10.0, 5.2, 0.0), [], xp, route, prefer=lambda xs, ys: ys < 5.0)
+    assert right[1] <= 5.0 - alloc.TRANSIT_RADIUS
+    nowhere = alloc.make_way_goal(fm, (10.0, 5.2, 0.0), [], xp, route, prefer=lambda xs, ys: ys > 50.0)
+    assert nowhere is not None                                             # no preferred spot: any reachable one
+
+
+def test_only_the_own_open_regions_frontiers_are_ranked():
+    fm, xp = room(), alloc.explore_params()
+    fm.grid.state[:, 150:] = 0                                              # unknown on the right: one frontier
+    fm = alloc.extract(fm.grid, xp)
+    assert fm.frontiers
+    every = alloc.rank(fm, (3.0, 5.0, 0.0), [], xp)
+    assert every and alloc.rank(fm, (3.0, 5.0, 0.0), [], xp, only=set(every)) == every
+    assert alloc.rank(fm, (3.0, 5.0, 0.0), [], xp, only=set()) == {}
+
+
+def test_stamped_teammates_leave_no_ghost_and_keep_the_reservation_distance():
+    import logic
+    empty = np.zeros((200, 400), np.int8)
+    far = [(15.0, 5.0, True)]                                               # 13 m away: Nav2's 8 m limit does not apply
+    g = logic.stamp_teammates(empty, 0.05, (0.0, 0.0), (2.0, 5.0), far)
+    yy, xx = np.nonzero(g == 100)
+    r = np.hypot((xx + 0.5) * 0.05 - 15.0, (yy + 0.5) * 0.05 - 5.0).max()
+    assert r == pytest.approx(logic.MATE_PARKED_R, abs=0.05) and r + 0.2 >= ir.R_PARK - 0.05
+    assert not empty.any()                                                  # the merged map itself is untouched
+    moved = logic.stamp_teammates(empty, 0.05, (0.0, 0.0), (2.0, 5.0), [(10.0, 5.0, False)])
+    assert moved[100, 300] == 0 and moved[100, 200] == 100                  # nothing stays at the old place
+    relaxed = logic.stamp_teammates(empty, 0.05, (0.0, 0.0), (2.0, 5.0), far, relaxed=True)
+    assert 0 < (relaxed == 100).sum() < (g == 100).sum() / 4
+
+
+def test_stamped_teammate_never_covers_the_robots_own_place():
+    import logic
+    g = logic.stamp_teammates(np.zeros((200, 200), np.int8), 0.05, (0.0, 0.0), (5.0, 5.0), [(5.8, 5.0, True)])
+    yy, xx = np.nonzero(g == 100)
+    assert np.hypot((xx + 0.5) * 0.05 - 5.0, (yy + 0.5) * 0.05 - 5.0).min() >= 0.35     # the 0.8 m column can plan
+    assert logic.stamp_teammates(np.zeros((9, 9), np.int8), 0.05, (0.0, 0.0), (5.0, 5.0), [(50.0, 5.0, True)]).max() == 0
+
+
+def test_claims_of_neighbouring_regions_do_not_starve_each_other():
+    """r5: robot6 (helper, 'band 4, right') claimed (18.25, -0.41) from 20 m away; the leader's frontiers in 'band 4,
+    left', 2-3 m from it, were not offered for 41 s."""
+    region = {'robot1': 6, 'robot6': 7, 'robot3': 7}
+    reg = alloc.ClaimRegistry(radius=3.0)
+    reg.same_area = lambda a, b: region[a] == region[b]
+    reg.grant('robot6', (18.25, -0.41), (15.0, 0.12, 0.0), 0.0)
+    assert reg.owner_near((18.3, 1.8), ignore='robot1') is None
+    assert reg.owner_near((18.3, 0.5), ignore='robot1') == 'robot6'        # not on top of each other
+    assert reg.owner_near((18.3, -2.5), ignore='robot3') == 'robot6'       # same region: the full radius
+    from types import SimpleNamespace as NS
+    fm = NS(frontiers=[NS(centroid=(18.3, 1.8)), NS(centroid=(18.25, -0.41))])
+    cands = {'robot1': {0: (1.0, (16.0, 2.0, 0.0))}, 'robot6': {1: (2.0, (15.0, 0.1, 0.0))}}
+    assert len(alloc.assign(cands, fm, 3.0)) == 1                          # every other strategy: unchanged
+    assert len(alloc.assign(cands, fm, 3.0, reg.same_area)) == 2
+
+
+def test_claim_check_uses_the_same_numbers():
+    text = open(os.path.join(HERE, '..', 'eval', 'check_claims.py')).read()
+    assert f'TRANSIT_RADIUS_M = {alloc.TRANSIT_RADIUS} ' in text
+
+
+@pytest.mark.parametrize('name', ['column', 'double_column', 'row', 'wedge', 'v', 'circle', 'semicircle', 'echelon_left', 'scatter'])
+def test_any_formation_starts_with_its_leader_where_asked(name):
+    import layouts
+    p = layouts.poses({}, 'any_world', f'formation:{name}@6.0,-2.0,90', 7)
+    assert len(p) == 7 and p[0] == pytest.approx((6.0, -2.0, math.pi / 2))
+    assert min(math.dist(a[:2], b[:2]) for i, a in enumerate(p) for b in p[:i]) >= 0.45
+    assert p == layouts.poses({}, 'any_world', f'formation:{name}@6.0,-2.0,90', 7)       # reproducible
+    assert len(layouts.poses({}, 'any_world', f'formation:{name}:1.3@6.0,-2.0,90', 7)) == 7
+
+
+def test_bad_formation_layout_and_sensor_are_refused():
+    import layouts
+    with pytest.raises(ValueError):
+        layouts.poses({}, 'w', 'formation:column', 7)                       # no place given
+    with pytest.raises(Exception, match='nonsense'):
+        layouts.poses({}, 'w', 'formation:nonsense@0,0,0', 7)
+    with pytest.raises(KeyError, match='sonar'):
+        layouts.sensor_profile(os.path.join(HERE, '..', 'config', 'sensors.yaml'), 'sonar')
+
+
+def test_goal_is_a_useful_drive_not_the_nearest_spot():
+    """2026-12-22: goals 1.3 m apart, 4.5 s of driving and 5-9 s of overhead each."""
+    fm, xp = room(), alloc.explore_params()
+    fm.grid.state[:, 150:] = 0
+    fm = alloc.extract(fm.grid, xp)
+    pose = (4.0, 5.0, 0.0)
+    near, far = alloc.rank(fm, pose, [], xp), alloc.rank(fm, pose, [], xp, min_hop=4.0)
+    i = next(iter(near))
+    hop = [math.dist(pose[:2], r[i][1][:2]) for r in (near, far)]
+    assert hop[1] >= 3.9 and hop[1] > hop[0]
+    c = fm.frontiers[i].centroid
+    assert math.dist(far[i][1][:2], c) <= xp.view_distance + 0.5            # it still sees the frontier
+    close = alloc.rank(fm, (13.0, 5.0, 0.0), [], xp, min_hop=4.0)           # nothing 4 m away: still a goal
+    assert close
+
+
+def test_two_robots_that_block_each_other_one_moves():
+    """r5: robots 1 and 6, 0.7 m apart, both made way and both got goals: 60 s without progress."""
+    req = {'robot1': ('robot6', None, 0.0, None), 'robot6': ('robot1', None, 0.0, None),
+           'robot3': ('robot2', None, 0.0, None)}
+    assert sd.give_way(req) == ['robot3', 'robot6'] and 'robot1' not in req
+    assert sd.give_way({}) == []
+
+
+def test_free_rays_only_where_nothing_was_seen():
+    import logic
+    raw = [math.inf, 2.0, math.inf, math.nan, 3.0]
+    filtered = [math.inf, 2.0, math.inf, math.nan, math.inf]                # the last one: a teammate was removed
+    out = logic.free_rays(raw, filtered, 6.0)
+    assert out[0] == out[2] == pytest.approx(5.7) and out[1] == 2.0
+    assert math.isnan(out[3]) and math.isinf(out[4])
+    assert logic.FREE_RAY_MAP < logic.FREE_RAY_READING < 1.0
+
+
+def test_goal_blocked_by_a_teammate_is_offered_again_soon():
+    b = alloc.GoalAreaBlacklist(['robot3'], expiry_s=120.0)
+    b.add('robot3', (12.0, -3.0), 100.0, for_s=10.0)
+    b.add('robot3', (5.0, 5.0), 100.0)
+    assert len(b.active('robot3', 105.0)) == 2
+    assert b.active('robot3', 111.0) == [(5.0, 5.0)] and b.active('robot3', 221.0) == []
+    b = alloc.GoalAreaBlacklist(['robot3'])                                 # expiry off: as before, never expires
+    b.add('robot3', (5.0, 5.0), 0.0)
+    assert b.active('robot3', 1e6) == [(5.0, 5.0)]
+
+
+def test_first_measuring_step_stays_on_the_known_map():
+    """Every 7-robot run of 2026-12-21: 12 m asked for, 'no Nav2 path', then 6 m."""
+    import measure
+    run = measure.MeasureRun(+1, max_step_m=12.0, unseen_m=10.0)
+    run.start(0.0, 0.0)
+    assert run.step(1.0, 2.0, math.inf) == pytest.approx(2.0 + 10.0 - run.margin_m)
+    run = measure.MeasureRun(+1, max_step_m=12.0)
+    run.start(0.0, 0.0)
+    assert run.step(1.0, 2.0, 7.0) == pytest.approx(2.0 + 7.0 - run.margin_m)
+
+
+def test_space_behind_a_door_starts_the_cooperative_phase():
+    """fastsim hall_rooms: every region DONE after 67 s, the door to the third room in a closed region, 54.5 % mapped."""
+    every = {0, 1, 2, 3}
+    assert sd.work_beyond({2: 2.0}, every, {}, 4, [0, 1, 2, 3], [2, 3]) == 2.0
+    assert sd.work_beyond({}, every, {}, 4, [0, 1, 2, 3], [2, 3]) is None              # finished: the mission ends
+    assert sd.work_beyond({2: 0.7}, every, {2: 0.7}, 4, [0, 1, 2, 3], [2, 3]) is None  # r3: a gap that was given up
+    assert sd.work_beyond({2: 3.5}, every, {2: 3.5}, 4, [0, 1, 2, 3], [2, 3]) == 3.5   # r5: too much to give up
+    assert sd.work_beyond({0: 0.8, 1: 0.9, 2: 0.6}, every, {}, 4, [0, 1, 2, 3], [2, 3]) is None   # r7: scraps
+    assert sd.work_beyond({0: 5.0}, {0, 1}, {}, 4, [0, 1, 2], [2, 3]) == 5.0           # only the leader's band is open
+    assert sd.work_beyond({0: 2.0}, {0, 1}, {}, 4, [0, 1, 2], [2, 3]) is None
+    assert sd.work_beyond({0: 9.0}, {0}, {}, 4, [0, 1, 2], [2, 3]) is None             # others still have their region
+
+
+def test_freed_robot_may_try_again():
+    """r7: robot1 aborted, backed out, and its only frontier stayed black-listed: idle for 110 s."""
+    from types import SimpleNamespace as NS
+    keys = alloc.FrontierBlacklist(enabled=True)
+    keys.on_result('robot1', (1, 2), 'ABORTED')
+    fm = NS(keys=[(1, 2)])
+    assert keys.allowed('robot1', fm, [0]) == []
+    keys.clear('robot1')
+    assert keys.allowed('robot1', fm, [0]) == [0]
+
+
+def hall_scan(x, y, w=30.0, h=15.0, boxes=(), rmax=12.0, n=720):
+    """Exact scan (scan frame = base frame, yaw 0) in a hall 0..w x -h/2..h/2 with boxes (x0, y0, x1, y1)."""
+    out = []
+    walls = [(-1, -h / 2 - 1, 0, h / 2 + 1), (w, -h / 2 - 1, w + 1, h / 2 + 1), (-1, h / 2, w + 1, h / 2 + 1),
+             (-1, -h / 2 - 1, w + 1, -h / 2)]
+    for k in range(n):
+        a = -math.pi + 2 * math.pi * k / n
+        dx, dy, best = math.cos(a) or 1e-12, math.sin(a) or 1e-12, math.inf
+        for x0, y0, x1, y1 in [*walls, *boxes]:
+            tx, ty = sorted(((x0 - x) / dx, (x1 - x) / dx)), sorted(((y0 - y) / dy, (y1 - y) / dy))
+            t = max(tx[0], ty[0])
+            if 0 < t <= min(tx[1], ty[1]):
+                best = min(best, t)
+        out.append(best if best <= rmax else math.inf)
+    return out, -math.pi, 2 * math.pi / n
+
+
+@pytest.mark.parametrize('x, boxes, front', [
+    (5.0, [(8.0, -0.6, 9.0, 0.6)], None),                       # w1: a vehicle 3 m ahead, the wall is 25 m away
+    (20.0, [], 10.0),                                           # the wall
+    (20.0, [(23.0, -0.6, 24.0, 0.6)], 10.0),                    # the wall behind an object
+    (20.0, [(23.0, -7.5, 24.0, -0.8)], 10.0),                   # crates on one side only
+    (10.0, [(14.0, -7.5, 15.0, -0.8)], None)])                  # crates on one side, wall out of range
+def test_front_wall_is_wide(x, boxes, front):
+    import measure
+    r, a0, inc = hall_scan(x, 0.0, boxes=boxes)
+    got = measure.front_wall(r, a0, inc, 0.0, 0.0, lidar=(0.0, 0.0, 0.0), left_m=7.5, right_m=7.5)
+    assert math.isinf(got) if front is None else got == pytest.approx(front, abs=0.1)
+
+
+def true_scan(world, x, y, yaw, n=360, rmax=12.0):
+    """Exact 360 deg scan (scan frame = base frame) on the true map of a world file."""
+    a = -math.pi + 2 * math.pi * np.arange(n) / n
+    s = np.arange(0.15, rmax, 0.04)
+    r, c = (((v0 + np.outer(f(yaw + a), s)) - o) / world.res for v0, f, o in
+            ((y, np.sin, world.origin[1]), (x, np.cos, world.origin[0])))
+    r, c = r.astype(int), c.astype(int)
+    ok = (r >= 0) & (r < world.data.shape[0]) & (c >= 0) & (c < world.data.shape[1])
+    hit = np.zeros(r.shape, bool)
+    hit[ok] = world.data[r[ok], c[ok]] > 0
+    return np.where(hit.any(1), s[hit.argmax(1)], np.inf), -math.pi, 2 * math.pi / n
+
+
+@pytest.mark.parametrize('world, x, y, yaw, length, wall', [
+    ('depot', 0.0, 0.07, 0.0, 21.0, 22.15), ('depot', 0.0, 1.6, 0.0, 21.0, 22.15),
+    ('depot', 16.0, 2.5, math.pi, 21.0, 23.77), ('warehouse', 18.6, 9.0, 0.0, 6.5, 7.4)])
+def test_front_wall_along_a_leaders_way(world, x, y, yaw, length, wall):
+    """n7_rel_r9: rack legs and crates 4 m ahead at x = 3.4 m were taken for the wall."""
+    import measure
+    sys.path.insert(0, os.path.join(HERE, '..', '..', 'langrobot_stage1', 'eval'))
+    import worldmap
+    w = worldmap.true_map(os.path.join(HERE, '..', 'worlds', f'{world}.sdf'))
+    seen = 0
+    for k in range(int(length / 0.5)):
+        px, py = x + 0.5 * k * math.cos(yaw), y + 0.5 * k * math.sin(yaw)
+        scan = true_scan(w, px, py, yaw)
+        ext = measure.extents(*scan, yaw, yaw, lidar=(0.0, 0.0, 0.0))
+        d = measure.front_wall(*scan, yaw, yaw, lidar=(0.0, 0.0, 0.0), left_m=ext['left'], right_m=ext['right'])
+        if math.isfinite(d):
+            seen += 1
+            assert 0.5 * k + d == pytest.approx(wall, abs=0.6), f'at {px:.1f}, {py:.1f}'
+    assert seen >= 10                                           # and it is seen in time (from about 11 m)
+
+
+def test_front_wall_in_a_narrow_corridor_and_with_a_door():
+    import measure
+    r, a0, inc = hall_scan(22.0, 0.0, h=3.0)
+    assert measure.front_wall(r, a0, inc, 0.0, 0.0, lidar=(0.0, 0.0, 0.0), left_m=1.5, right_m=1.5) == pytest.approx(8.0, abs=0.1)
+    door = [(27.0, 1.0, 27.2, 7.5), (27.0, -7.5, 27.2, -1.0)]
+    r, a0, inc = hall_scan(20.0, 0.0, w=60.0, boxes=door)
+    assert measure.front_wall(r, a0, inc, 0.0, 0.0, lidar=(0.0, 0.0, 0.0), left_m=7.5, right_m=7.5) == pytest.approx(7.0, abs=0.1)
+
+
+def test_tight_formation_may_leave_at_the_old_distance():
+    book = ir.ReservationBook()
+    poses = {'a': (0.0, 0.0, 0.0), 'b': (3.0, 0.8, 0.0)}
+    path = line(0.0, 0.0, 6.0, 0.0)
+    assert book.conflict('a', path, 0.0, poses)['kind'] == 'parked'
+    assert book.conflict('a', path, 0.0, poses, r_park=ir.R_PARK_MIN) is None
+    assert ir.R_PARK_MIN > ir.D_HARD
+
+
+def test_second_look_at_a_frontier_is_from_close_by():
+    fm, xp = room(), alloc.explore_params()
+    fm.grid.state[:, 150:] = 0
+    fm = alloc.extract(fm.grid, xp)
+    pose = (4.0, 5.0, 0.0)
+    first = alloc.rank(fm, pose, [], xp, min_hop=4.0)
+    i = next(iter(first))
+    fx, fy = fm.grid.to_xy(*fm.frontiers[i].rep)
+    again = alloc.rank(fm, pose, [], xp, min_hop=4.0, closer={i})
+    assert math.dist(again[i][1][:2], (fx, fy)) <= alloc.CLOSER_VIEW_M < math.dist(first[i][1][:2], (fx, fy))
+    nowhere = alloc.rank(fm, pose, [], xp, closer={i}, prefer=lambda xs, ys: xs < 8.0)      # no close spot allowed
+    assert math.dist(nowhere[i][1][:2], (fx, fy)) > alloc.CLOSER_VIEW_M
+
+
+def test_planner_map_is_the_map_of_the_path_check():
+    import logic
+    from langrobot_formation.frontiers import effective_free
+    rng = np.random.default_rng(1)
+    d = np.zeros((120, 160), np.int8)
+    d[:, 100:] = -1                                                         # unmapped space
+    d[rng.integers(0, 120, 60), rng.integers(0, 95, 60)] = -1               # specks between LiDAR rays
+    d[40:44, 20:60] = 100
+    d[70:75, 30:35] = 40                                                    # uncertain
+    out = logic.planner_grid(d, 0.05, (0.0, 0.0), (1.0, 5.0))
+    free_like, _ = effective_free(OccGrid.from_msg_data(d.ravel(), 160, 120, 0.05, 0.0, 0.0, pad=0.0))
+    assert ((out == 0) == free_like).all() and set(np.unique(out)) == {0, 100}
+    near = logic.planner_grid(d, 0.05, (0.0, 0.0), (5.1, 5.0))              # the robot stands at the edge of the map
+    assert near[100, 102] == -1 and near[100, 130] == 100
+    assert (d == -1).any()                                                  # the input is not changed
+
+
+def test_creep_goes_away_from_the_nearest_teammate():
+    assert sd.away_direction((0.0, 0.0, 0.0), [(1.0, 0.2), (-5.0, 0.0)]) == -1
+    assert sd.away_direction((0.0, 0.0, math.pi), [(1.0, 0.2)]) == 1
+    assert sd.away_direction((0.0, 0.0, 0.0), []) == 1
+
+
+def test_reservation_times_follow_the_speed():
+    """The robots drove 0.45 m/s, the book expected 0.25 m/s: 20 m ahead it was 35 s late."""
+    fast = ir.ReservationBook(ir.V_RES_SHARE * 0.45)
+    fast.grant('a', 1, line(0.0, 0.0, 20.0, 0.0), 0.0)
+    r = fast.res['a']
+    assert r.eta(len(r.pts) - 1, 0.0) == pytest.approx(20.0 / 0.375, rel=0.01)
+    cross = [(10.0, 9.0 - 0.1 * k) for k in range(180)]                     # reaches a's lane after 9 m = 24 s; a: 27 s
+    assert fast.conflict('b', ir.sample_path(cross), 0.0, {})['kind'] == 'route'
+    assert ir.ReservationBook().v_res == ir.V_RES
+
+
+def test_robot_too_close_to_plan_creeps_to_the_free_side():
+    """n4_rgbd_c8 2026-12-22: robot4 0.3-0.4 m from an obstacle, 24 plans refused, 'Starting point in lethal space'."""
+    import logic
+    c = np.full((100, 100), 2.0)
+    pose = (2.5, 2.5, 0.0)                                      # looks along +x
+    assert logic.escape_direction(c, 0.05, (0.0, 0.0), pose) == 0
+    c[:, 45:75] = 0.3                                           # little room here and ahead, free behind
+    assert logic.escape_direction(c, 0.05, (0.0, 0.0), pose) == -1
+    assert logic.escape_direction(c, 0.05, (0.0, 0.0), (2.5, 2.5, math.pi)) == 1
+    assert logic.escape_direction(c, 0.05, (0.0, 0.0), (50.0, 50.0, 0.0)) in (1, -1)      # outside the map: no crash
+
+
+def test_refused_frontier_makes_way_for_another_one():
+    """n7_factory_w2 2026-12-22: robot7 got 12 goals in a row for one frontier, none with a path, while there was other work."""
+    lim, a, b = alloc.RefusalLimit(), (21, 1), (26, 0)
+    keys, cands = [a, b], {0: (1.0, None), 1: (9.0, None)}
+    for k in range(alloc.REFUSALS_MAX - 1):
+        lim.on_result('robot7', a, 'REJECTED', 5.0 * k)
+    assert lim.prefer_others('robot7', keys, cands, 20.0) == cands
+    lim.on_result('robot7', a, 'REJECTED', 20.0)
+    assert list(lim.prefer_others('robot7', keys, cands, 21.0)) == [1]
+    assert lim.prefer_others('robot7', keys, {0: cands[0]}, 21.0) == {0: cands[0]}      # nothing else to do: it keeps trying
+    assert lim.prefer_others('robot1', keys, cands, 21.0) == cands                      # another robot may reach it
+    assert lim.prefer_others('robot7', keys, cands, 20.0 + alloc.REFUSED_FOR_S) == cands
+    lim.on_result('robot7', a, 'ABORTED', 22.0)
+    assert list(lim.prefer_others('robot7', keys, cands, 23.0)) == [1]
+    lim.on_result('robot7', b, 'SUCCEEDED', 24.0)
+    assert lim.prefer_others('robot7', keys, cands, 25.0) == cands                      # it stands somewhere else now
+
+
+def test_robot_without_room_to_turn_creeps_to_the_freer_side():
+    """n7_factory_w2: robot7 at (12.2, 1.2) faced the wall at y = 0 and crept ahead, back, ahead between its refused goals."""
+    import logic
+    y = np.abs((np.arange(120) + 0.5) * 0.05)[:, None] * np.ones((1, 300))              # clearance = distance to the wall y = 0
+    assert logic.freer_side(y, 0.05, (0.0, 0.0), (12.2, 1.2, -1.41)) == -1
+    assert logic.freer_side(y, 0.05, (0.0, 0.0), (12.2, 1.2, 1.41)) == 1
+    assert logic.freer_side(np.full((120, 300), 2.0), 0.05, (0.0, 0.0), (7.0, 3.0, 0.0)) == 1       # no difference: ahead, as before
+
+
+def test_remembered_sight_lines_change_no_decision():
+    """Every robot gets the same goals whether or not another robot's sight lines are already known."""
+    rng = np.random.default_rng(3)
+    d = np.zeros((200, 300), np.int8)
+    d[:, 220:] = -1
+    d[[0, 1, 198, 199]] = d[:, :2] = 100
+    for r, c in rng.integers(20, 180, (25, 2)):
+        d[r:r + 4, c:c + 9] = 100
+    xp, g = alloc.explore_params(), OccGrid.from_msg_data(d.ravel(), 300, 200, 0.05, 0.0, 0.0)
+    poses = [(3.0, 5.0, 0.0), (5.0, 8.0, 1.0), (6.0, 2.0, -2.0)]
+    shared = alloc.extract(g, xp)
+    got = [alloc.rank(shared, p, [], xp, min_hop=4.0) for p in poses]
+    assert any(got) and got == [alloc.rank(alloc.extract(g, xp), p, [], xp, min_hop=4.0) for p in poses]
+    assert got == [alloc.rank(shared, p, [], xp, min_hop=4.0, _scalar_los=True) for p in poses]

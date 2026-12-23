@@ -1,0 +1,1137 @@
+#!/usr/bin/env python3
+"""Central frontier allocator. Reads the merged /map and the robots' poses, extracts ONE frontier list,
+and gives each idle robot one frontier it owns (claim registry with lease).
+
+  in : /map, /team/pose, /team/status, /team/result, /team/start
+  out: /team/assign        {robot, id, goal, centroid, gain_m2, cost, lease_s}  or {robot, cancel: id}
+       /team/frontiers     JSON list of all frontiers with gain, owner and why not offered
+       /team/frontier_markers  RViz markers (colour = owner robot)
+       /team/claim_markers     RViz markers: claimed goal, claim radius ring, current gain; stale releases (red X)
+       /team/allocator_status  JSON per tick {t, extracted, candidates, frontiers, idle}: candidates = (robot,
+                               frontier) pairs offered to idle robots this tick (read by the completion stop rule)
+  file: <out_dir>/allocation.jsonl  every grant / release / expiry / stale release / idle-without-work, with times
+        <out_dir>/allocator.json    counts, effective parameters, time per tick and per phase (extract,
+                                    rank_assign, stale_check)
+
+Parameters (defaults reproduce the 1/2/7 campaign exactly):
+  claim_radius [m] 3.0, gain_weight [m per m^2] 0.1,
+  gain_discount false     rank with the gain discounted by what other robots' active claims will reveal
+  release_stale_claims false  release a claim whose (discounted) gain stayed below MIN_GAIN_M2 for stale_ticks ticks;
+                              the robot is reassigned, the goal is NOT black-listed
+  stale_ticks 3
+  blacklist_expiry_s 0.0     [sim s] > 0: a failed goal area is also forgotten this long after the failure (no starvation);
+                              0 = only on the robot's next SUCCEEDED (alloc.GoalAreaBlacklist)
+  abort_blacklists_frontier false  after a Nav2 ABORTED, that frontier (by frontier key) is not offered to that robot
+                              again until its next SUCCEEDED (alloc.FrontierBlacklist); false = goal areas only
+  strategy coop               coop | sector (hard sectors, sectors.SectorState) | sector_bias (the leader's sectors as a
+                              fading cost term, sector_bias.SectorBias; UNVERIFIED IN GAZEBO)
+  sector_bias_m 20.0, sector_fade_s 120.0  strategy sector_bias only: penalty [m] at the start for a frontier straight
+                              opposite the robot's sector, and sim seconds after the team start until it is zero
+  strategy bands              the formation leader divides the plane into bands while the column advances
+                              (/team/bands from band_leader.py, langrobot_mapscale.bands; UNVERIFIED IN GAZEBO):
+                              convoy robots get the leader's convoy target as their goal (a claim like any other, so
+                              Nav2, the route reservation and the separation guard stay in charge; a follower is sent
+                              once the robot ahead of it drives); released robots take frontiers whose centroid is in
+                              their region; help mode after sector_done_ticks (bands.BandState = sectors.SectorState)
+
+No world file, no prior map, no ground truth. Assignment never gives a frontier that another robot owns."""
+import json
+import math
+import os
+import time
+
+import numpy as np
+
+import rclpy
+from nav_msgs.msg import OccupancyGrid
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
+from geometry_msgs.msg import Point
+from std_msgs.msg import ColorRGBA, String
+from visualization_msgs.msg import Marker, MarkerArray
+
+from langrobot_formation.frontiers import OccGrid
+from langrobot_formation.mission_logic import ExplorationSupervisor
+
+import alloc
+import health
+import bands
+import sector_bias
+import sector_division
+import sectors
+from layouts import colours, names
+from logic import escape_direction, window
+
+NUDGE_IDLE_TICKS = 12          # PROVISIONAL: longer than settle 3 s + sector_done_ticks 10, so a finished region closes first
+MAKE_WAY_NEAR_M = 1.8          # [m] a robot this far from the point of conflict is not in the way (R_PARK 0.9 + 0.9)
+BLOCKED_BLACKLIST_S = 10.0     # [s] a goal area blocked by a teammate stays closed to the robot (time for the make-way move)
+NUDGE_TRIES = 3                # nudges in a row without a goal in between
+GONE_TICKS = 3                 # ticks in a row without the frontier of a claim before the robot is called off
+GONE_RADIUS_M = 6.0            # [m] nothing left to see this close to where the frontier was. 1.5 m called robots off whose frontier had only
+#                                shrunk and moved (n7_rel_r18 2026-12-22: 6 of 10, up to 49 s of driving lost, time limit missed)
+REST_TICKS = 2                 # cooperative phase: a robot without a candidate is looked at again after this many ticks
+WALLED_IN_TICKS = 5            # PROVISIONAL: ticks without a reachable goal before a robot creeps out (cooperative phase)
+WALLED_IN_PAUSE = 60           # PROVISIONAL: ticks until it gets NUDGE_TRIES new tries; the map around it changes meanwhile
+VISIT_BLOCKED_MAX = 4          # visits of one region that teammates may block before a blocked one counts as a try
+DEFAULT_INSIDE_VIEW_M = 11.0   # PROVISIONAL [m]: LiDAR range 12 m minus 1 m (see alloc.rank prefer_view)
+LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+
+
+class Allocator(Node):
+
+    def __init__(self):
+        super().__init__('frontier_allocator')
+        self.names = names(self.declare_parameter('n_robots', 1).value)
+        self.colours = colours(len(self.names))
+        self.out_dir = os.path.expanduser(self.declare_parameter('out_dir', '~/.ros/langrobot_mapscale').value)
+        # same exploration values as Stage 1 and the previous mapping runs
+        self.xp = alloc.explore_params()
+        d = self.declare_parameter
+        self.claim_radius = float(d('claim_radius', alloc.CLAIM_RADIUS).value)
+        self.gain_weight = float(d('gain_weight', alloc.GAIN_WEIGHT).value)
+        self.gain_discount = bool(d('gain_discount', False).value)
+        self.release_stale = bool(d('release_stale_claims', False).value)
+        self.stale = alloc.StaleClaimMonitor(ticks=int(d('stale_ticks', alloc.STALE_TICKS).value))
+        self.blacklist = alloc.GoalAreaBlacklist(self.names, d('blacklist_expiry_s', 0.0).value)   # failed goal areas
+        # strategy: coop (default: the team's greedy allocation) or sector (each robot only takes frontiers in the
+        # angular sector the formation leader gave it, /team/sectors; sectors.SectorState decides help-mode switches)
+        # sector_bias: the same leader plan only as a fading cost term (sector_bias.SectorBias); after sector_fade_s
+        # the allocation is the coop allocation
+        self.strategy = str(d('strategy', 'coop').value)
+        # sector_division: the formation-anchored division of division_leader.py (/team/division); robots on a
+        # measurement run get its 'measure' goals, every other robot frontiers of its own region only
+        # (sector_division.DivisionState), inner margin first; a robot whose region is done goes at once to the
+        # region with the most unknown area
+        if self.strategy not in ('coop', 'sector', 'sector_bias', 'bands', 'sector_division'):
+            raise ValueError(f'strategy must be coop, sector, sector_bias, bands or sector_division, '
+                             f'not {self.strategy}')
+        self.sector_bias_m = float(d('sector_bias_m', sector_bias.DEFAULT_BIAS_M).value)
+        self.sector_fade_s = float(d('sector_fade_s', sector_bias.DEFAULT_FADE_S).value)
+        sector_bias.weight(0.0, self.sector_bias_m, self.sector_fade_s)     # refuses invalid values at start-up
+        self.bias, self.bias_faded_noted, self.t_start = None, False, None
+        self.sector_done = str(d('sector_done', 'help').value)
+        self.sector_done_ticks = int(d('sector_done_ticks', 10).value)
+        # sector_division: a region is DONE only below this unknown share of its box (PROVISIONAL, sector_division.py)
+        self.div_done_unknown_frac = float(d('div_done_unknown_frac', sector_division.DEFAULT_DONE_UNKNOWN_FRAC).value)
+        self.div_stall_ticks = int(d('div_stall_ticks', sector_division.DEFAULT_STALL_TICKS).value)
+        self.div_max_helpers = int(d('div_max_helpers', sector_division.DEFAULT_MAX_HELPERS).value)
+        self.div_share_min_m2 = float(d('div_share_min_m2', sector_division.DEFAULT_SHARE_MIN_M2).value)
+        self.div_done_stalled_unknown_m2 = float(d('div_done_stalled_unknown_m2',
+                                                   sector_division.DEFAULT_DONE_STALLED_UNKNOWN_M2).value)
+        # "leader orders enforced" (owner 2026-12-21): goal inside the robot's region, visit orders, compliance
+        self.div_goal_in_region = bool(d('div_goal_in_region', True).value)
+        self.div_goal_margin_m = float(d('div_goal_region_margin_m',
+                                         sector_division.DEFAULT_GOAL_REGION_MARGIN_M).value)
+        self.div_visit_tries = int(d('div_visit_tries', sector_division.DEFAULT_VISIT_TRIES).value)
+        # owner 2026-12-21 evening: robots never stand outside their region; one helper for the leader
+        self.div_goal_strict = bool(d('div_goal_strict', True).value)
+        self.div_help_mode = str(d('div_help_mode', sector_division.DEFAULT_HELP_MODE).value)
+        self.div_done_after_stalls = int(d('div_done_after_stalls', sector_division.DEFAULT_DONE_AFTER_STALLS).value)
+        # owner 2026-12-21 evening: a region is DONE when fully scanned (no frontier left in it); a goal spot may be
+        # up to div_inside_view_m from its frontier when it is inside the robot's region
+        self.div_done_rule = str(d('div_done_rule', sector_division.DEFAULT_DONE_RULE).value)
+        self.div_inside_view_m = float(d('div_inside_view_m', DEFAULT_INSIDE_VIEW_M).value)
+        # exploration sensor (config/sensors.yaml): a goal is chosen where the frontier is within its range, and a sensor
+        # that does not look all round must face it. Defaults = the 12 m, 360 deg LiDAR (nothing changes)
+        sensor_range = float(d('sensor_range', 12.0).value)
+        self.face = float(d('sensor_fov', 2 * math.pi).value) < 2 * math.pi - 0.05
+        if sensor_range <= 2.0:
+            raise ValueError('sensor_range must be more than 2 m')
+        self.xp.view_distance = min(self.xp.view_distance, sensor_range - 1.0)
+        self.div_inside_view_m = min(self.div_inside_view_m, sensor_range - 1.0)
+        # sector_division: drive at least this far per goal where the space allows it (alloc.rank min_hop)
+        self.div_min_hop_m = min(float(d('div_min_hop_m', sector_division.DEFAULT_MIN_HOP_M).value), sensor_range / 2)
+        self.visit_blocked = {}                         # region id -> visits a teammate blocked (not counted as tries)
+        self.visit_ids, self.visit_tries = {}, {}       # visit claim id -> (robot, region id); region id -> tries
+        self.sectors = None                              # sectors.SectorState once the leader's plan arrives
+        # strategy bands: the latest /team/bands, how many of its events are logged, convoy claims (id -> advance) and
+        # the advance each robot last got a convoy goal for
+        self.bands_d, self.band_events_logged, self.convoy_ids, self.convoy_sent = None, 0, {}, {}
+        # strategy sector_division: the latest /team/division, measurement claims (id -> seq), last seq sent per robot
+        self.division_d, self.measure_ids, self.measure_sent = None, {}, {}
+        # sector_division make-way (r3c 2026-12-20): blocker -> (blocked robot, its goal, t) from reservation
+        # refusals 'parked conflict with robotK'; make-way claim ids -> blocker
+        self.make_way_req, self.make_way_ids = {}, {}
+        # a robot that stands still keeps its old map (slam_toolbox adds a scan only after 0.5 m), so it may never see a
+        # goal: after NUDGE_IDLE_TICKS ticks without work in an open region it creeps ahead a little (explorer NUDGE)
+        # second phase (check_beyond): the hall's regions are finished, but there is more to explore (rooms behind a door)
+        self.cooperative = False
+        self.looked_at = set()          # keys of frontiers a robot has reached a goal for (alloc.rank closer)
+        self.failed_at = {}             # robot -> (x, y) where its last goal failed (forgive)
+        self.nudge_ids, self.idle_ticks, self.nudges_left = {}, {}, {}
+        self.back_off = set()           # robots whose make-way move failed: they creep away from the nearest teammate
+        self.waits_for = {}              # blocked robot -> make-way claim id it waits for (no goal until that move ends)
+        self.make_way_m = float(d('div_make_way_m', sector_division.DEFAULT_MAKE_WAY_M).value)
+        self.refusals = alloc.RefusalLimit()
+        self.gone = {}                  # claim id -> ticks in a row that its frontier was not there (call_off)
+        self.resting = {}               # robot -> ticks it is not ranked (cooperative phase, no candidate last time)
+        self.key_blacklist = alloc.FrontierBlacklist(bool(d('abort_blacklists_frontier', False).value))
+        self.params = {'claim_radius': self.claim_radius, 'gain_weight': self.gain_weight,
+                       'gain_discount': self.gain_discount, 'release_stale_claims': self.release_stale,
+                       'stale_ticks': self.stale.ticks, 'lease_s': alloc.LEASE_S, 'min_gain_m2': alloc.MIN_GAIN_M2,
+                       'gain_radius': alloc.GAIN_RADIUS, 'view_distance': self.xp.view_distance,
+                       'abort_blacklists_frontier': self.key_blacklist.enabled,
+                       'blacklist_expiry_s': self.blacklist.expiry_s, 'strategy': self.strategy,
+                       'sector_done': self.sector_done, 'sector_done_ticks': self.sector_done_ticks,
+                       'sector_bias_m': self.sector_bias_m, 'sector_fade_s': self.sector_fade_s}
+        self.get_logger().info(f'allocation parameters {self.params}')
+        # failure handling (health.py): lost or unfit robots get no goals, their claims and regions go to the others
+        self.health = health.TeamHealth(self.names, float(d('robot_lost_s', health.DEFAULT_LOST_S).value),
+                                        float(d('robot_unfit_s', health.DEFAULT_UNFIT_S).value))
+        self.division_wait_s = float(d('div_first_timeout_s', 30.0).value)
+        self.division_frozen = False
+        self.registry = alloc.ClaimRegistry(radius=self.claim_radius)
+        if self.strategy == 'sector_division':
+            self.registry.same_area = self.same_region
+        self.claim_gain, self.stale_marks, self.tick_ms = {}, [], []
+        self.phase_ms = {'extract': [], 'rank_assign': [], 'stale_check': []}   # per tick that ran the phase
+        self.report = {'extracted': False, 'candidates': None, 'frontiers': None, 'idle': 0}
+        self.sup = ExplorationSupervisor(max_consecutive_failures=10 ** 9, max_observations=2, recovery_enabled=False)
+        self.map_msg, self.map_seen, self.started = None, None, False
+        self.poses, self.status = {}, {}
+        self.counts = {'granted': 0, 'released': {}, 'no_work_cycles': {n: 0 for n in self.names},
+                       'extractions': 0, 'refusals': 0, 'grants_refused_by_registry': 0}
+        if self.strategy == 'bands':
+            self.counts.update(convoy_grants=0, convoy_results={}, convoy_wait_cycles={n: 0 for n in self.names})
+        if self.strategy == 'sector_division':
+            self.counts.update(measure_grants=0, measure_results={}, divisions=0, make_way_grants=0,
+                               make_way_results={}, goals_inside_region=0, goals_outside_region=0, visit_grants=0,
+                               visit_results={})
+        self.log = open(os.path.join(self._mk(), 'allocation.jsonl'), 'a', buffering=1)
+        self.create_subscription(OccupancyGrid, '/map', lambda m: setattr(self, 'map_msg', m), LATCHED)
+        # planning_map (launch argument, default false): reachability and path cost on /map_planning (merger.py,
+        # logic.gap_fill); frontiers and gain stay on /map
+        self.planning, self.plan_msg = bool(d('planning_map', False).value), None
+        if self.planning:
+            self.create_subscription(OccupancyGrid, '/map_planning', lambda m: setattr(self, 'plan_msg', m), LATCHED)
+        self.create_subscription(String, '/team/start', self.on_start, LATCHED)
+        self.create_subscription(String, '/team/pose', self.on_pose, 100)
+        self.create_subscription(String, '/team/status', self.on_status, 100)
+        self.create_subscription(String, '/team/result', self.on_result, 50)
+        self.assign_pub = self.create_publisher(String, '/team/assign', 50)
+        self.list_pub = self.create_publisher(String, '/team/frontiers', 5)
+        self.marker_pub = self.create_publisher(MarkerArray, '/team/frontier_markers', 5)
+        self.claim_pub = self.create_publisher(MarkerArray, '/team/claim_markers', 5)
+        if self.strategy in ('sector', 'sector_bias'):
+            self.create_subscription(String, '/team/sectors', self.on_sectors, LATCHED)
+        if self.strategy == 'bands':
+            self.create_subscription(String, '/team/bands', self.on_bands, LATCHED)
+        if self.strategy in ('sector', 'bands'):
+            self.sector_pub = self.create_publisher(String, '/team/sectors_active', LATCHED)
+        if self.strategy == 'sector_division':
+            self.create_subscription(String, '/team/division', self.on_division, LATCHED)
+            self.sector_pub = self.create_publisher(String, '/team/division_active', LATCHED)
+        # per tick: did this tick extract frontiers, and how many (robot, frontier) candidates were offered to idle
+        # robots. The coordinator's completion rule (stop_rule:=completion) reads it.
+        self.status_pub = self.create_publisher(String, '/team/allocator_status', 10)
+        self.create_timer(1.0, self.tick)
+
+    def check_team(self, now):
+        """Failure handling, once per tick: take work back from robots that are lost or unfit, replace a lost leader's
+        division (sector_division), and log every change."""
+        self.health.start(now)
+        out = self.health.update(now)
+        for e in self.health.take_events():
+            self.note(event='robot_' + e['state'], robot=e['robot'])
+            self.counts.setdefault('robot_health', []).append(dict(e, t=round(now, 1)))
+            self.get_logger().warning(f"{e['robot']} {e['state']}")
+        for robot in out:
+            claim = self.registry.claims.get(robot)
+            if claim is not None:
+                self.registry.release(robot)
+                for ids in (self.convoy_ids, self.make_way_ids, self.measure_ids, self.visit_ids, self.nudge_ids):
+                    ids.pop(claim.ident, None)
+                self.counts['released']['LOST'] = self.counts['released'].get('LOST', 0) + 1
+                self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': claim.ident})))
+                self.note(event='release', robot=robot, id=claim.ident, result='LOST', reason=out[robot],
+                          held_s=round(now - claim.granted, 1), centroid=claim.centroid)
+            self.make_way_req.pop(robot, None)
+        if self.strategy != 'sector_division':
+            return
+        if self.sectors is not None:
+            self.sectors.unavailable = set(out)
+        d, alive = self.division_d, [n for n in self.names if n not in out and n in self.poses]
+        if self.division_frozen or not alive:
+            return
+        if d is not None and d.get('leader') in out and (d.get('measuring') or d.get('startup')):
+            fallback = sector_division.freeze_division(d, d['leader'])
+        elif d is None and self.elapsed(now) > self.division_wait_s:
+            fallback = sector_division.fallback_division({n: self.poses[n] for n in alive}, self.names, alive[0], now)
+        else:
+            return
+        self.division_frozen = True
+        self.note(event='division_fallback', leader=None if d is None else d.get('leader'))
+        self.get_logger().warning('the leader is not available: the team goes on with a fallback division')
+        self.use_division(fallback)
+
+    def same_region(self, a, b):
+        """Robots a and b work in the same region (before the first division: as if they did, the full claim radius)."""
+        w = self.sectors.working if self.sectors is not None and not self.cooperative else {}
+        return w.get(a) is None or w.get(b) is None or w[a] == w[b]
+
+    def _mk(self):
+        os.makedirs(self.out_dir, exist_ok=True)
+        return self.out_dir
+
+    def now(self):
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def on_start(self, msg):
+        if not self.started:
+            self.started, self.t_start = True, self.now()
+
+    def elapsed(self, now):
+        """Sim seconds since the team start (0 before it)."""
+        return 0.0 if self.t_start is None else now - self.t_start
+
+    def note(self, **kw):
+        kw['t'] = round(self.now(), 1)
+        self.log.write(json.dumps(kw) + '\n')
+
+    def on_pose(self, msg):
+        d = json.loads(msg.data)
+        self.poses[d['robot']] = (d['x'], d['y'], d['yaw'])
+        self.health.on_heard(d['robot'], self.now())
+
+    def on_status(self, msg):
+        d = json.loads(msg.data)
+        self.status[d['robot']] = d
+        self.health.on_heard(d['robot'], self.now())
+        claim = self.registry.claims.get(d['robot'])
+        if d.get('assignment') is not None and (claim is None or claim.ident != d['assignment']):
+            # it drives to a goal that was taken back while it was out of contact: cancel it (again)
+            self.assign_pub.publish(String(data=json.dumps({'robot': d['robot'], 'cancel': d['assignment']})))
+
+    # ------------------------------------------------------------ results
+    def on_result(self, msg):
+        d = json.loads(msg.data)
+        robot, claim = d['robot'], self.registry.claims.get(d['robot'])
+        if claim is None or claim.ident != d['id']:
+            return                                      # already released (lease expired): stale report
+        self.registry.release(robot)
+        result = d['result']
+        if claim.ident not in self.nudge_ids:
+            self.health.on_result(robot, result, self.now(), self.poses.get(robot))
+        if self.strategy == 'sector_division' and result == 'BLOCKED':
+            blocker = sector_division.blocker_of(d.get('reason', ''))
+            if blocker is not None and blocker != robot:
+                self.make_way_req[blocker] = (robot, claim.goal, self.now(),
+                                              sector_division.conflict_point(d.get('reason', '')))
+        if claim.ident in self.make_way_ids:            # a make-way move: no frontier, nothing to black-list
+            self.make_way_ids.pop(claim.ident)
+            if result in ('BLOCKED', 'REJECTED', 'ABORTED'):
+                self.back_off.add(robot)              # no way out by a planned route: see dispatch_make_way
+            self.counts['make_way_results'][result] = self.counts['make_way_results'].get(result, 0) + 1
+            self.note(event='make_way_result', robot=robot, id=claim.ident, result=result,
+                      reason=d.get('reason', ''), goal=claim.goal)
+            return
+        if claim.ident in self.nudge_ids:               # a nudge: no frontier, nothing to black-list
+            self.nudge_ids.pop(claim.ident)
+            self.counts.setdefault('nudge_results', {})
+            self.counts['nudge_results'][result] = self.counts['nudge_results'].get(result, 0) + 1
+            self.note(event='nudge_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''))
+            return
+        if claim.ident in self.visit_ids:               # a visit order: no frontier; a failed spot is black-listed
+            _, k = self.visit_ids.pop(claim.ident)
+            self.counts['visit_results'][result] = self.counts['visit_results'].get(result, 0) + 1
+            if result in ('BLOCKED', 'DECLINED') and self.visit_blocked.get(k, 0) < VISIT_BLOCKED_MAX:
+                # a teammate was in the way: that says nothing about the spot and uses up no try (fastsim scatter start
+                # 2026-12-22: two passing teammates left 'band 2, right' unvisited, so it could never be DONE)
+                self.visit_blocked[k] = self.visit_blocked.get(k, 0) + 1
+                self.visit_tries[k] = max(0, self.visit_tries.get(k, 0) - 1)
+            elif result not in ('SUCCEEDED', 'DECLINED'):
+                self.blacklist.add(robot, claim.goal[:2], self.now())     # the next try picks another spot
+            self.note(event='visit_result', robot=robot, id=claim.ident, result=result, region=k,
+                      reason=d.get('reason', ''), goal=claim.goal)
+            return
+        if claim.ident in self.measure_ids:             # a measurement step: no frontier, nothing to black-list
+            seq = self.measure_ids.pop(claim.ident)
+            self.counts['measure_results'][result] = self.counts['measure_results'].get(result, 0) + 1
+            self.note(event='measure_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''),
+                      seq=seq, held_s=round(self.now() - claim.granted, 1), goal=claim.goal)
+            return
+        if claim.ident in self.convoy_ids:              # a convoy goal: no frontier, nothing to black-list
+            adv = self.convoy_ids.pop(claim.ident)
+            self.counts['convoy_results'][result] = self.counts['convoy_results'].get(result, 0) + 1
+            if result == 'DECLINED':                    # the robot was busy: it gets this advance's target again
+                self.convoy_sent.pop(robot, None)
+            self.note(event='convoy_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''),
+                      advance=adv, held_s=round(self.now() - claim.granted, 1), goal=claim.goal)
+            return
+        self.counts['released'][result] = self.counts['released'].get(result, 0) + 1
+        key = alloc.key_of(claim.centroid)
+        self.key_blacklist.on_result(robot, key, result)
+        self.refusals.on_result(robot, key, result, self.now())
+        if result in ('ABORTED', 'REJECTED') and robot in self.poses:
+            self.failed_at[robot] = self.poses[robot][:2]
+        if result == 'DECLINED':                      # the robot was not idle: nothing happened, nothing to learn
+            pass
+        elif result == 'SUCCEEDED':
+            self.sup.on_nav_result(claim.goal, key, result)
+            self.looked_at.add(tuple(key))
+            self.blacklist.clear(robot)
+        else:
+            # a refusal (REJECTED) is a result of this robot at this place, not a fault of the team
+            blocked = self.strategy == 'sector_division' and result == 'BLOCKED'
+            self.blacklist.add(robot, claim.goal[:2], self.now(), BLOCKED_BLACKLIST_S if blocked else None)
+            if blocked and self.sectors is not None and self.sectors.working.get(robot) in self.sectors.empty:
+                self.sectors.empty[self.sectors.working[robot]] = 0      # there IS work in its region
+            if result == 'REJECTED':
+                self.counts['refusals'] += 1
+        self.note(event='release', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''),
+                  held_s=round(self.now() - claim.granted, 1), centroid=claim.centroid)
+
+    # ------------------------------------------------------------ main loop
+    def tick(self):
+        t0 = time.perf_counter()
+        self.report = {'extracted': False, 'candidates': None, 'frontiers': None, 'idle': 0}
+        worked = self.step()
+        if worked:                                       # only ticks that extracted the frontier map are timed
+            self.tick_ms.append(1000 * (time.perf_counter() - t0))
+        self.status_pub.publish(String(data=json.dumps(dict(self.report, t=round(self.now(), 2)))))
+        self.publish_claims()
+
+    def grid(self):
+        m = self.map_msg
+        return OccGrid.from_msg_data(m.data, m.info.width, m.info.height, m.info.resolution,
+                                     m.info.origin.position.x, m.info.origin.position.y,
+                                     self.xp.free_threshold, self.xp.occupied_threshold)
+
+    def plan_grid(self):
+        """/map_planning on the window of the current /map message, built like grid() (same padding, same cells),
+        or None (planning_map off, or no planning message yet)."""
+        p, m = self.plan_msg, self.map_msg
+        if not self.planning or p is None or m is None:
+            return None
+        data = np.asarray(p.data, np.int8).reshape(p.info.height, p.info.width)
+        cells = window(data, (p.info.origin.position.x, p.info.origin.position.y), p.info.resolution,
+                       (m.info.origin.position.x, m.info.origin.position.y), (m.info.width, m.info.height))
+        return OccGrid.from_msg_data(cells.ravel().tolist(), m.info.width, m.info.height, m.info.resolution,
+                                     m.info.origin.position.x, m.info.origin.position.y,
+                                     self.xp.free_threshold, self.xp.occupied_threshold)
+
+    def extract(self, grid):
+        self.counts['extractions'] += 1
+        t0 = time.perf_counter()
+        fm = alloc.extract(grid, self.xp, self.plan_grid())    # the one frontier list
+        self.phase_ms['extract'].append(1000 * (time.perf_counter() - t0))
+        return fm
+
+    def release_stale_claims(self, grid, now):
+        """Cancel claims whose area has been mapped meanwhile (by anybody). Not a failure: no black-list."""
+        claims = self.registry.claims
+        gains, self.claim_gain = {}, {}
+        for robot, c in claims.items():
+            others = [o.goal[:2] for r, o in claims.items() if r != robot]
+            gains[c.ident] = self.claim_gain[robot] = alloc.claim_gain_m2(
+                grid, c, others, self.xp.view_distance, self.gain_discount)
+        for ident in self.stale.update(gains):
+            robot = next(r for r, c in claims.items() if c.ident == ident)
+            claim = self.registry.release(robot)
+            self.counts['released']['STALE'] = self.counts['released'].get('STALE', 0) + 1
+            self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': claim.ident})))
+            self.stale_marks.append((now, claim.centroid))
+            self.note(event='stale_release', robot=robot, id=claim.ident, gain_m2=round(gains[ident], 1),
+                      held_s=round(now - claim.granted, 1), centroid=claim.centroid)
+            self.write()
+
+    def step(self):
+        now = self.now()
+        for robot in self.registry.expired(now):
+            claim = self.registry.release(robot)
+            self.counts['released']['LEASE_EXPIRED'] = self.counts['released'].get('LEASE_EXPIRED', 0) + 1
+            self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': claim.ident})))
+            if self.convoy_ids.pop(claim.ident, None) is None and self.make_way_ids.pop(claim.ident, None) is None \
+                    and self.measure_ids.pop(claim.ident, None) is None:  # convoy / measure / make-way: no failed area
+                self.blacklist.add(robot, claim.goal[:2], now)
+            self.visit_ids.pop(claim.ident, None)        # an expired visit spot was black-listed above
+            self.nudge_ids.pop(claim.ident, None)
+            self.note(event='expire', robot=robot, id=claim.ident, held_s=round(now - claim.granted, 1))
+        if not self.started or self.map_msg is None:
+            return False
+        self.check_team(now)
+        grid = None
+        if self.release_stale and self.registry.claims:
+            grid = self.grid()                           # crops around the claims only: no frontier extraction
+            t0 = time.perf_counter()
+            self.release_stale_claims(grid, now)
+            self.phase_ms['stale_check'].append(1000 * (time.perf_counter() - t0))
+        if self.strategy != 'coop' and self.sectors is None and self.bias is None:
+            return False                                 # no sector plan from the leader yet: nothing is granted
+        if self.strategy == 'sector_division' and self.sectors is not None:
+            self.sectors.observe(self.poses)             # compliance monitor: one sample per robot per tick (1 s)
+        if self.bias is not None and not self.bias_faded_noted and self.bias.faded(self.elapsed(now)):
+            self.bias_faded_noted = True
+            self.counts['sector_bias_faded_at_s'] = round(self.elapsed(now), 1)
+            self.note(event='sector_bias_faded', elapsed_s=round(self.elapsed(now), 1))
+            self.get_logger().info('sector bias faded: allocation is coop from now on')
+        idle = [n for n in self.names if self.status.get(n, {}).get('state') == 'IDLE'
+                and n not in self.registry.claims and n in self.poses and n not in self.health.unavailable]
+        if self.strategy == 'bands':
+            idle = self.dispatch_convoy(idle, now)       # convoy robots get convoy goals, never frontiers
+        if self.strategy == 'sector_division':
+            idle = self.dispatch_measure(idle, now)      # robots on a measurement run get its goals, no frontiers
+            idle = self.dispatch_make_way(idle, now)     # a parked robot blocking a teammate moves aside first
+        if self.strategy == 'sector_division':
+            self.forgive(idle)
+        if not idle:
+            self.publish_view(None)
+            return grid is not None
+        regional = self.strategy == 'sector_division' and self.sectors is not None and not self.cooperative
+        fm = self.extract(grid if grid is not None else self.grid())
+        self.call_off(fm)
+        t0 = time.perf_counter()
+        # idle robots hold no claim, so "other robots' claims" is every active claim, the same for all of them
+        gains = alloc.discounted_gains(fm, [c.goal[:2] for c in self.registry.claims.values()],
+                                       self.xp.view_distance) if self.gain_discount else None
+        cands, reach, penalty = {}, {}, {}
+        # sector_division: measurement goals hold claims but no frontier space (2026-12-20 depot run: the rear robots'
+        # claims closed bands 1-2 to robots 4/5); every other strategy: skip is empty, unchanged
+        skip = {r for r, c in self.registry.claims.items() if c.ident in self.measure_ids}
+        outside = {}                                     # robot -> frontier ids whose goal is outside its region
+        centroids = [f.centroid for f in fm.frontiers]
+        for robot in idle:
+            loose = self.cooperative or (regional and bool(self.sectors.cleanup_regions(robot)))
+            if loose and self.resting.get(robot, 0) > 0:
+                # nothing for it a moment ago; ranking all seven robots every tick took 3.4 s (n7_factory_w2 2026-12-22)
+                self.resting[robot] -= 1
+                cands[robot], outside[robot] = {}, set()
+                continue
+            only, clean = None, set()
+            if regional:
+                # only the frontiers of the robot's own, still open region can be given to it: nothing else is ranked
+                # (every robot x every frontier took 1.35 s per 1 s tick in the runs of 2026-12-21)
+                clean = self.sectors.cleanup_regions(robot)
+                only = {i for i, c in enumerate(centroids) if self.sectors.sector_of(*c) in clean} if clean else \
+                    set() if self.sectors.working.get(robot) in self.sectors.done \
+                    else set(self.sectors.allowed(robot, centroids))
+            ok = self.key_blacklist.allowed(robot, fm, alloc.offered(fm, self.sup.is_exhausted, self.registry, robot,
+                                                                     gains, skip))
+            mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
+            prefer = (self.sectors.goal_mask(robot, self.div_goal_margin_m)
+                      if regional and self.div_goal_in_region and not clean
+                      else None)
+            outside[robot] = set()
+            ranked = alloc.rank(fm, self.poses[robot], mates, self.xp, self.blacklist.active(robot, now),
+                                self.gain_weight, gains, prefer=prefer, outside=outside[robot],
+                                prefer_view=self.div_inside_view_m if prefer is not None else None, only=only,
+                                face=self.face, min_hop=self.div_min_hop_m if self.strategy == 'sector_division' else 0.0,
+                                closer={i for i, k in enumerate(fm.keys) if tuple(k) in self.looked_at}
+                                if self.strategy == 'sector_division' else ())
+            if prefer is not None and self.div_goal_strict:
+                for i in outside[robot]:                 # no spot inside the region sees it: not this robot's goal
+                    ranked.pop(i, None)
+                self.counts['frontiers_skipped_no_spot_inside'] = \
+                    self.counts.get('frontiers_skipped_no_spot_inside', 0) + len(outside[robot])
+            if clean:
+                gain = self.work_gains(fm)
+                ok = [i for i in ok if i in only and gain[i] >= alloc.MIN_GAIN_M2]
+            elif self.sectors is not None and not self.cooperative:
+                ok = self.sectors.filter(robot, [f.centroid for f in fm.frontiers], self.work_gains(fm), ranked, ok,
+                                         alloc.MIN_GAIN_M2, reach)
+            if self.bias is not None:                    # soft: costs change, no frontier is removed
+                ranked, penalty[robot] = self.bias.apply(robot, ranked, [f.centroid for f in fm.frontiers],
+                                                         self.elapsed(now))
+            # a candidate whose frontier OR goal is within the claim radius of another robot's claim is not offered
+            cands[robot] = {i: ranked[i] for i in ok if i in ranked
+                            and not self.registry.owner_near(ranked[i][1][:2], ignore=robot, skip=skip)}
+            if self.strategy == 'sector_division':
+                cands[robot] = self.refusals.prefer_others(robot, fm.keys, cands[robot], now)
+            self.resting[robot] = REST_TICKS if loose and not cands[robot] else 0
+            if regional and cands[robot]:   # sweep from the inner margin outward
+                stripe = {i: self.sectors.stripe(robot, *fm.frontiers[i].centroid) for i in cands[robot]}
+                first = min(stripe.values())
+                cands[robot] = {i: c for i, c in cands[robot].items() if stripe[i] == first}
+        if regional:
+            idle = self.dispatch_visits(idle, cands, fm, now, reach)
+        if regional:
+            idle = self.dispatch_nudges(idle, cands, now)
+        elif self.cooperative:
+            idle = self.free_walled_in(idle, cands, fm, now)
+        if self.sectors is not None and not self.cooperative:
+            done_before = set(self.sectors.done)
+            self.sectors.busy = {self.sectors.working.get(r) for r in self.registry.claims} - {None}
+            extra_args = (self.unknown_by_region,) if self.strategy == 'sector_division' else ()
+            extra_kw = ({'frontier_m': self.frontier_m_by_region(fm)}
+                        if self.strategy == 'sector_division' and self.sectors.div_json is not None else {})
+            for sw in self.sectors.update(reach, self.poses, *extra_args, **extra_kw):
+                if sw.get('robot') is None:              # sector_division: a region stalled / opened again
+                    ev = 'region_stalled' if 'stalled' in sw else 'region_reopened'
+                    self.counts.setdefault('regions_stalled', []).append(dict(sw, event=ev, t=round(now, 1)))
+                    self.note(event=ev, **{k: v for k, v in sw.items() if k != 'robot'})
+                    self.get_logger().info(f'{ev} {sw}')
+                    continue
+                self.counts.setdefault('sector_switches', []).append(dict(sw, t=round(now, 1)))
+                self.note(event='help_switch' if self.strategy == 'bands' else 'sector_switch', **sw)
+                self.get_logger().info(f'sector switch {sw}')
+            if self.strategy in ('bands', 'sector_division'):
+                for k in sorted(self.sectors.done - done_before):
+                    self.counts.setdefault('regions_done', []).append(
+                        {'region': k, 't': round(now, 1), 'done_by': getattr(self.sectors, 'done_by', {}).get(k),
+                         'name': (self.sectors.region_names[k] if self.strategy == 'sector_division' else None),
+                         'frontier_left_m': getattr(self.sectors, 'frontier_left', {}).get(k, 0.0),
+                         **(self.given_up(fm, k) if self.strategy == 'sector_division' else {})})
+                    name = self.names[k] if self.strategy == 'bands' else self.sectors.region_names[k]
+                    self.note(event='region_done', region=k, name=name,
+                              **({'unknown_frac': self.sectors.unknown_frac.get(k),
+                                  'done_by': self.sectors.done_by.get(k)}
+                                 if self.strategy == 'sector_division' else {}))
+                    self.get_logger().info(f'region {name} done')
+            self.publish_sectors()
+            if regional:
+                self.check_beyond(fm)
+        grants = alloc.assign(cands, fm, self.claim_radius, self.registry.same_area)
+        self.phase_ms['rank_assign'].append(1000 * (time.perf_counter() - t0))
+        self.report = {'extracted': True, 'candidates': sum(len(c) for c in cands.values()),
+                       'frontiers': len(fm.frontiers), 'idle': len(idle),
+                       # every region closed and, in the cooperative phase, no frontier left at all
+                       'all_done': bool(self.strategy == 'sector_division' and self.sectors is not None
+                                        and self.sectors.div_json is not None and len(self.sectors.done) == self.sectors.n
+                                        and not (self.cooperative and any(g >= alloc.MIN_GAIN_M2 for g in self.work_gains(fm))))}
+        given = {r for r, *_ in grants}
+        for robot, i, cost, goal in grants:
+            f = fm.frontiers[i]
+            claim = self.registry.grant(robot, f.centroid, goal, now, fm.grid.to_xy(*f.rep))
+            if claim is None:                            # the registry is the last guard: it refused, nothing was sent
+                self.counts['grants_refused_by_registry'] += 1
+                continue
+            self.counts['granted'] += 1
+            gain = fm.gain_m2[i] if gains is None else gains[i]
+            msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in goal],
+                   'centroid': [round(v, 2) for v in f.centroid], 'gain_m2': round(gain, 1),
+                   'cost': round(cost, 2), 'lease_s': alloc.LEASE_S}
+            self.assign_pub.publish(String(data=json.dumps(msg)))
+            extra = {'gain_m2_undiscounted': round(fm.gain_m2[i], 1)} if gains is not None else {}
+            if robot in penalty:
+                extra['sector_penalty_m'] = round(penalty[robot].get(i, 0.0), 2)
+            if regional:
+                # where the goal really stands (margin 0), whether or not div_goal_in_region is on: the baseline run
+                # counted 49 inside / 0 outside with the rule off, while 19 of its goals stood outside
+                mask = self.sectors.goal_mask(robot, 0.0)
+                out_ = bool(mask is not None and not mask([goal[0]], [goal[1]])[0])
+                self.counts['goals_outside_region' if out_ else 'goals_inside_region'] += 1
+                extra['goal_outside_region'] = out_
+                extra['region'] = self.sectors.working.get(robot)
+                extra['no_spot_inside'] = i in outside.get(robot, ())   # the rule found no spot inside that sees it
+            self.note(event='grant', **msg, **extra, frontiers=len(fm.frontiers), idle_robots=len(idle))
+        for robot in idle:
+            if robot not in given:
+                self.counts['no_work_cycles'][robot] += 1
+                self.note(event='no_work', robot=robot, frontiers=len(fm.frontiers),
+                          candidates=len(cands[robot]))
+        self.publish_view(fm)
+        self.write()
+        return True
+
+    def on_sectors(self, msg):
+        if self.sectors is not None or self.bias is not None:
+            return
+        plan = json.loads(msg.data)
+        self.note(event='sector_plan', **plan)
+        self.get_logger().info(f"sector plan from {plan['leader']}: {plan['robot_sector']} ({self.strategy})")
+        if self.strategy == 'sector_bias':
+            self.bias = sector_bias.SectorBias(plan, self.sector_bias_m, self.sector_fade_s)
+            return
+        self.sectors = sectors.SectorState(plan, self.sector_done_ticks, self.sector_done)
+        self.publish_sectors()
+
+    # ------------------------------------------------------------ strategy bands
+    def on_bands(self, msg):
+        d = json.loads(msg.data)
+        self.bands_d = d
+        if self.sectors is None:
+            self.sectors = bands.BandState(self.names, self.sector_done_ticks, self.sector_done)
+        new = self.sectors.set_map(bands.BandMap.from_json(d))
+        for e in d['events'][self.band_events_logged:]:
+            self.counts.setdefault('band_events', []).append(e)
+            self.note(**dict(e, event='band_' + e['event'], band_t=e['t']))
+        self.band_events_logged = len(d['events'])
+        for robot, c in list(self.registry.claims.items()):    # released while on a convoy goal: give it back
+            if c.ident in self.convoy_ids and robot not in d['convoy']:
+                self.registry.release(robot)
+                self.convoy_ids.pop(c.ident)
+                self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': c.ident})))
+                self.note(event='convoy_cancel', robot=robot, id=c.ident, why='released into its region')
+        if new:
+            self.get_logger().info(f'band regions released: {new}')
+            self.publish_sectors()
+        self.write()
+
+    def ahead_moving(self, ahead, adv):
+        """The robot ahead in the convoy got its goal of this advance and is driving it, or that goal has ended."""
+        if self.convoy_sent.get(ahead) != adv:
+            return False
+        c = self.registry.claims.get(ahead)
+        return c is None or c.ident not in self.convoy_ids or self.status.get(ahead, {}).get('state') == 'DRIVE'
+
+    def train_gap_open(self, ahead, robot):
+        """The robot ahead is band_train_gap_m ahead along the band frame's u (see bands.DEFAULT_TRAIN_GAP_M), or its
+        convoy goal of this advance has ended (it is parked at its target, train_gap_m ahead of this robot's)."""
+        d = self.bands_d
+        c = self.registry.claims.get(ahead)
+        if c is None or c.ident not in self.convoy_ids:
+            return True
+        if ahead not in self.poses or robot not in self.poses:
+            return False
+        fr = d['frame']                                   # bands.Frame.to_json
+        h = fr['heading_rad']
+        u = {r: (self.poses[r][0] - fr['x0']) * math.cos(h) + (self.poses[r][1] - fr['y0']) * math.sin(h)
+             for r in (ahead, robot)}
+        gap = float(d['params'].get('band_train_gap_m', bands.DEFAULT_TRAIN_GAP_M))
+        return u[ahead] - u[robot] >= gap
+
+    def dispatch_convoy(self, idle, now):
+        """Convoy goals to idle convoy robots, front to back; returns the idle robots that may take frontiers (the
+        released ones). A follower is sent only once the robot ahead drives its goal of this advance and is
+        band_train_gap_m ahead (route reservation, see bands.DEFAULT_TRAIN_GAP_M): the train leaves one by one."""
+        d = self.bands_d
+        if d is None:
+            return []
+        convoy, targets, adv = d['convoy'], d['targets'], d['advance']
+        for k, robot in enumerate(convoy):
+            if robot not in idle:
+                continue
+            tgt = targets.get(robot)
+            ahead = next((r for r in reversed(convoy[:k]) if r in targets), None)
+            if tgt is None or self.convoy_sent.get(robot) == adv or \
+                    (ahead is not None and not (self.ahead_moving(ahead, adv) and self.train_gap_open(ahead, robot))):
+                self.counts['convoy_wait_cycles'][robot] += 1
+                continue
+            claim = self.registry.grant(robot, tuple(tgt[:2]), tuple(tgt), now, exclusive=False)
+            if claim is None:
+                self.counts['grants_refused_by_registry'] += 1
+                continue
+            self.convoy_ids[claim.ident], self.convoy_sent[robot] = adv, adv
+            self.counts['convoy_grants'] += 1
+            msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in tgt],
+                   'centroid': [round(v, 2) for v in tgt[:2]], 'gain_m2': 0.0, 'cost': 0.0, 'lease_s': alloc.LEASE_S,
+                   'kind': 'convoy', 'advance': adv}
+            self.assign_pub.publish(String(data=json.dumps(msg)))
+            self.note(event='convoy_grant', **msg)
+        return [r for r in idle if r not in convoy]
+
+    # ------------------------------------------------------------ strategy sector_division
+    def on_division(self, msg):
+        if self.division_frozen:                         # a leader that comes back must not restart the division
+            return
+        d = json.loads(msg.data)
+        if self.face and self.started:
+            # the division needs sensors that look all round: the rear robots measure the hall behind them, every robot
+            # scans the region it stands in. Run n2_rgbd_c4 2026-12-22 (forward camera): robot2's region lay behind it, no
+            # goal for 200 s, and the leader measured alone for 90 s. So: cooperative from the start
+            self.division_frozen = self.cooperative = True
+            self.counts['cooperative_from'] = {'t': round(self.now(), 1), 'whole_mission': True,
+                                               'why': 'the sensor does not look all round'}
+            self.note(event='cooperative', why='the sensor does not look all round')
+            d = sector_division.freeze_division(d, d['leader'])
+        self.use_division(d)
+
+    def use_division(self, d):
+        self.division_d = d
+        if self.sectors is None:
+            self.sectors = sector_division.DivisionState(self.names, self.sector_done_ticks, self.div_done_unknown_frac,
+                                                         self.div_stall_ticks, self.div_max_helpers,
+                                                         self.div_share_min_m2,
+                                                         self.div_done_stalled_unknown_m2, self.div_help_mode,
+                                                         self.div_done_after_stalls, self.div_done_rule)
+        self.cancel_finished_measure(d)
+        if self.sectors.set_division(d):
+            self.counts['divisions'] += 1
+            self.note(event='division', phase=d['phase'], edges=d['edges'], v_split=d['v_split'],
+                      regions={n: r['owner'] for n, r in d['regions'].items()}, working=self.sectors.working)
+            self.get_logger().info(f"division {self.counts['divisions']}: {d['labels']}")
+            self.publish_sectors()
+
+    def cancel_finished_measure(self, d):
+        """A measurement goal of a robot that is no longer on a run (its run ended at the division, e.g. 'front_seen')
+        is cancelled at once (run n7_helper1 2026-12-21: the division came at 66 s, the leader kept driving its last
+        step to u 17.8 m, ended nose against a pillar at 15.9 m and stayed there 220 s). The robot then takes normal
+        goals, which keep goal clearance."""
+        measuring = set(d.get('measuring', []))
+        for robot, c in list(self.registry.claims.items()):
+            if c.ident in self.measure_ids and robot not in measuring:
+                self.registry.release(robot)
+                self.measure_ids.pop(c.ident, None)
+                self.counts['measure_cancelled'] = self.counts.get('measure_cancelled', 0) + 1
+                self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': c.ident})))
+                self.note(event='measure_cancel', robot=robot, id=c.ident, why='run ended at the division')
+
+    def dispatch_measure(self, idle, now):
+        """Measurement goals of /team/division to idle robots on a run; returns the idle robots that may take
+        frontiers (those not on a run). The goal goes through the normal chain (explorer -> reservation -> guard)."""
+        d = self.division_d
+        if d is None:
+            return []
+        measuring = set(d['measuring'])
+        for robot in idle:
+            tgt = d['measure_targets'].get(robot)
+            if robot not in measuring or tgt is None or self.measure_sent.get(robot) == tgt['seq']:
+                continue
+            goal = (tgt['x'], tgt['y'], tgt['yaw'])
+            claim = self.registry.grant(robot, goal[:2], goal, now, exclusive=False)
+            if claim is None:
+                self.counts['grants_refused_by_registry'] += 1
+                continue
+            self.measure_ids[claim.ident], self.measure_sent[robot] = tgt['seq'], tgt['seq']
+            self.counts['measure_grants'] += 1
+            msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in goal],
+                   'centroid': [round(v, 2) for v in goal[:2]], 'gain_m2': 0.0, 'cost': 0.0, 'lease_s': alloc.LEASE_S,
+                   'kind': tgt.get('kind', 'measure'), 'seq': tgt['seq']}    # 'depart': a follower leaving the column
+            self.assign_pub.publish(String(data=json.dumps(msg)))
+            self.note(event=f"{msg['kind']}_grant", **msg)
+        return [r for r in idle if r not in measuring]
+
+    def dispatch_make_way(self, idle, now):
+        """An idle robot named in a teammate's 'parked conflict' refusal gets one make-way goal
+        (sector_division.make_way_target: div_make_way_m ahead and aside) through the normal chain, instead of a
+        frontier this tick. A request is served once; one older than the claim lease is dropped. The robot it makes
+        way for waits until the move has ended (run n7_rel_r5 2026-12-22: robots 1 and 6 got goals at the same time and
+        blocked each other for 60 s). The goal is the
+        nearest reachable spot clear of the teammate's way (alloc.make_way_goal on the merged map); without one, the
+        geometric target of sector_division.make_way_target."""
+        for robot in [r for r in idle if r in self.back_off]:
+            # its planned move failed (tight corner, the other robot is in the way too): creep away from the nearest teammate
+            self.back_off.discard(robot)
+            direction = sector_division.away_direction(self.poses[robot], [p for n, p in self.poses.items() if n != robot])
+            if self.nudge(robot, direction, now):
+                idle = [r for r in idle if r != robot]
+        fm = None
+        for blocker in sector_division.give_way(self.make_way_req):
+            blocked, goal, t_req, at = self.make_way_req[blocker]
+            if now - t_req > alloc.LEASE_S:
+                del self.make_way_req[blocker]
+                continue
+            here = self.poses.get(blocker)
+            if at is not None and here is not None and math.dist(here[:2], at) > MAKE_WAY_NEAR_M:
+                del self.make_way_req[blocker]            # it has moved on meanwhile: no longer in the way
+                continue
+            if blocker not in idle or blocked not in self.poses or blocker not in self.poses or self.sectors is None:
+                continue
+            if fm is None and self.map_msg is not None:
+                fm = self.extract(self.grid())
+            target = None
+            if fm is not None:
+                route = [self.poses[blocked][:2], *([at] if at else []), tuple(goal[:2])]
+                prefer = self.sectors.goal_mask(blocker, self.div_goal_margin_m) if self.div_goal_in_region else None
+                target = alloc.make_way_goal(fm, self.poses[blocker],
+                                             [p[:2] for n, p in self.poses.items() if n != blocker], self.xp, route,
+                                             prefer, self.blacklist.active(blocker, now))
+            if target is None:
+                target = sector_division.make_way_target(self.sectors, blocker, self.poses[blocker],
+                                                         self.poses[blocked], goal, self.make_way_m,
+                                                         keep_in_region=self.div_goal_in_region)
+            del self.make_way_req[blocker]
+            if target is None:
+                continue
+            claim = self.registry.grant(blocker, target[:2], target, now, exclusive=False,
+                                        radius=alloc.TRANSIT_RADIUS)
+            if claim is None:
+                self.counts['grants_refused_by_registry'] += 1
+                continue
+            self.make_way_ids[claim.ident] = blocker
+            self.waits_for[blocked] = claim.ident
+            self.counts['make_way_grants'] += 1
+            msg = {'robot': blocker, 'id': claim.ident, 'goal': [round(v, 3) for v in target],
+                   'centroid': [round(v, 2) for v in target[:2]], 'gain_m2': 0.0, 'cost': 0.0, 'lease_s': alloc.LEASE_S,
+                   'kind': 'make_way', 'for': blocked}
+            self.assign_pub.publish(String(data=json.dumps(msg)))
+            self.note(event='make_way_grant', **msg)
+            idle = [r for r in idle if r != blocker]
+        moving = {c.ident for c in self.registry.claims.values()}
+        self.waits_for = {r: ident for r, ident in self.waits_for.items() if ident in moving}
+        return [r for r in idle if r not in self.waits_for]
+
+    def dispatch_visits(self, idle, cands, fm, now, reach):
+        """Visit order (owner 2026-12-21; helpers2 run: 'band 2, left' / 'band 3, left' 97-99 % mapped, never entered,
+        never DONE, robot 5 looped until the time limit). An idle robot whose working region is open, not stalled,
+        not visited, after the start-up, and that has no frontier candidate this tick, gets one goal at the nearest
+        reachable spot inside that region (alloc.visit_goal, div_goal_region_margin_m inside its borders), at most
+        div_visit_tries per region. While a visit claim is active the region counts as having work (reach True), so
+        it does not stall before the robot arrives. Returns the idle robots that got no visit goal."""
+        active = {c.ident for c in self.registry.claims.values()}
+        for ident, (_, k) in list(self.visit_ids.items()):
+            if ident in active:
+                reach[k] = True
+        st = self.sectors
+        if st.div_json is None or st.div_json.get('startup', False):
+            return idle
+        for robot in list(idle):
+            k = st.working.get(robot)
+            if (cands.get(robot) or k is None or k in st.done or k in getattr(st, 'stalled', {}) or k in st.visited
+                    or self.visit_tries.get(k, 0) >= self.div_visit_tries or robot not in self.poses):
+                continue
+            if sector_division.in_region(*st.frame.uv(*self.poses[robot][:2]), st.region(k)):
+                continue                                 # already inside: update() marks the region visited this tick
+            mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
+            target = alloc.visit_goal(fm, self.poses[robot], mates, self.xp,
+                                      st.goal_mask(robot, self.div_goal_margin_m), self.blacklist.active(robot, now))
+            if target is None:
+                continue
+            claim = self.registry.grant(robot, target[:2], target, now, exclusive=False, radius=alloc.TRANSIT_RADIUS)
+            if claim is None:
+                self.counts['grants_refused_by_registry'] += 1
+                continue
+            self.visit_ids[claim.ident] = (robot, k)
+            self.visit_tries[k] = self.visit_tries.get(k, 0) + 1
+            self.counts['visit_grants'] += 1
+            reach[k] = True
+            msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in target],
+                   'centroid': [round(v, 2) for v in target[:2]], 'gain_m2': 0.0, 'cost': 0.0, 'lease_s': alloc.LEASE_S,
+                   'kind': 'visit', 'region': k, 'region_name': st.region_names[k], 'try': self.visit_tries[k]}
+            self.assign_pub.publish(String(data=json.dumps(msg)))
+            self.note(event='visit_grant', **msg)
+            idle = [r for r in idle if r != robot]
+        return idle
+
+    def check_beyond(self, fm):
+        """From regions to cooperative allocation (strategy coop: every robot takes the best frontier for it, claims 3 m
+        apart). The division knows one hall; what lies behind a door is found late, often inside a region that is already
+        DONE (fastsim hall_rooms 2026-12-22: COMPLETED with 54.5 %)."""
+        st = self.sectors
+        if st.div_json is None or st.div_json.get('startup', False) or st.div_json.get('measuring'):
+            return
+        left = sector_division.work_beyond(self.frontier_m_by_region(fm), st.done, st.frontier_left, st.n,
+                                           [k for r, k in st.working.items() if r not in self.health.unavailable],
+                                           st.leader_job())
+        if left is None:
+            return
+        self.cooperative = True
+        self.counts['cooperative_from'] = {'t': round(self.now(), 1), 'frontier_m': round(left, 1),
+                                           'regions_done': len(st.done), 'regions': st.n}
+        self.note(event='cooperative', frontier_m=round(left, 1), regions_done=len(st.done))
+        self.get_logger().info(f'the regions are finished and {left:.1f} m of frontier is left: cooperative exploration')
+
+    def forgive(self, idle):
+        """A robot that failed at a goal and has moved since (its own nudge, a make-way move) may try its black-listed goals
+        and frontiers again: run n7_rel_r7 2026-12-22, robot1 wedged near a wall, freed itself, and got no goal for 110 s
+        because its last frontier stayed black-listed until a success it could no longer have."""
+        for robot in idle:
+            at = self.failed_at.get(robot)
+            if at is not None and math.dist(at, self.poses[robot][:2]) > health.MOVED_M:
+                self.failed_at.pop(robot)
+                self.key_blacklist.clear(robot)
+                self.blacklist.clear(robot)
+
+    def dispatch_nudges(self, idle, cands, now):
+        """Idle robots of an open region that got no candidate for NUDGE_IDLE_TICKS ticks creep ahead a little (camera team,
+        fastsim rgbd_hall 2026-12-22: robots 6 and 7 idle for 534 s with a map from before the column left). Returns the
+        idle robots that got no nudge."""
+        st = self.sectors
+        if st.div_json is None or st.div_json.get('startup', False):
+            return idle
+        for robot in list(idle):
+            k = st.working.get(robot)
+            if cands.get(robot):
+                self.idle_ticks[robot], self.nudges_left[robot] = 0, NUDGE_TRIES
+                continue
+            if k is None or k in st.done:
+                continue
+            self.idle_ticks[robot] = self.idle_ticks.get(robot, 0) + 1
+            left = self.nudges_left.get(robot, NUDGE_TRIES)
+            # somebody else is at work in this region: its scans open the way, and a creeping robot only gets in its way
+            # (run n7_rel_r8 2026-12-22: robot6 crept into robot1's lane, both stood there for the last 50 s)
+            served = any(st.working.get(r) == k for r in self.registry.claims if r != robot)
+            if self.idle_ticks[robot] < NUDGE_IDLE_TICKS or left <= 0 or served:
+                continue
+            if self.nudge(robot, 1, now):
+                self.idle_ticks[robot], self.nudges_left[robot] = 0, left - 1
+                idle = [r for r in idle if r != robot]
+        return idle
+
+    def free_walled_in(self, idle, cands, fm, now):
+        """Cooperative phase: a robot that can reach no goal cell at all from its place on the map creeps to the freer side.
+        Run n4_rgbd_c9 2026-12-22: position drift had drawn nearby objects a second time, on top of robot4 and 0.15 m beside
+        robot2; both got no goal for the last 450 s with 12 and more frontiers left. Returns the idle robots left."""
+        if not any(g >= alloc.MIN_GAIN_M2 for g in fm.gain_m2):
+            return idle
+        for robot in list(idle):
+            if cands.get(robot):
+                self.idle_ticks[robot], self.nudges_left[robot] = 0, NUDGE_TRIES
+                continue
+            self.idle_ticks[robot] = ticks = self.idle_ticks.get(robot, 0) + 1
+            if self.nudges_left.get(robot, NUDGE_TRIES) <= 0:
+                if ticks < WALLED_IN_PAUSE:
+                    continue
+                self.nudges_left[robot] = NUDGE_TRIES
+            if ticks < WALLED_IN_TICKS:
+                continue
+            mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
+            if alloc.can_reach_a_goal(fm, self.poses[robot], mates, self.xp):
+                continue                                 # it could drive: there is just no work for it now
+            g = fm.grid
+            way = escape_direction(fm.clearance, g.res, (g.ox, g.oy), self.poses[robot], self.xp.corridor_clearance) or 1
+            if self.nudge(robot, way, now):
+                self.idle_ticks[robot] = 0
+                self.nudges_left[robot] = self.nudges_left.get(robot, NUDGE_TRIES) - 1
+                idle = [r for r in idle if r != robot]
+        return idle
+
+    def nudge(self, robot, direction, now):
+        """One short creep (explorer NUDGE) ahead (1) or back (-1), as a goal of kind 'nudge'. False: it holds a claim."""
+        here = self.poses[robot]
+        claim = self.registry.grant(robot, here[:2], here, now, exclusive=False, radius=alloc.TRANSIT_RADIUS)
+        if claim is None:
+            return False
+        self.nudge_ids[claim.ident] = robot
+        msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in here],
+               'centroid': [round(v, 2) for v in here[:2]], 'gain_m2': 0.0, 'cost': 0.0, 'lease_s': alloc.LEASE_S,
+               'kind': 'nudge', 'direction': direction}
+        self.assign_pub.publish(String(data=json.dumps(msg)))
+        self.note(event='nudge_grant', **msg)
+        return True
+
+    def call_off(self, fm):
+        """Release exploration claims whose frontier is gone for GONE_TICKS ticks: somebody else has mapped it, or it was seen on the way.
+        Run n7_real_all1 2026-12-22: the map was complete at 620 s, robot7 drove on to its goal until 644 s, the mission ended at 660 s."""
+        if self.strategy != 'sector_division':
+            return
+        special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids)
+        now, there = self.now(), [f.centroid for f, g in zip(fm.frontiers, fm.gain_m2) if g >= alloc.MIN_GAIN_M2]
+        for robot, c in list(self.registry.claims.items()):
+            if any(c.ident in s for s in special) or any(math.dist(c.centroid, f) <= GONE_RADIUS_M for f in there):
+                self.gone.pop(c.ident, None)
+                continue
+            self.gone[c.ident] = self.gone.get(c.ident, 0) + 1
+            if self.gone[c.ident] >= GONE_TICKS:
+                self.gone.pop(c.ident)
+                self.registry.release(robot)
+                self.counts['released']['GONE'] = self.counts['released'].get('GONE', 0) + 1
+                self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': c.ident})))
+                self.note(event='called_off', robot=robot, id=c.ident, centroid=c.centroid, held_s=round(now - c.granted, 1))
+
+    def work_gains(self, fm):
+        """Gain per frontier, 0 for one that is given up (two goals reached for it and it is still there): no robot is sent to it
+        any more, so it is no work left in its region. Run n7_factory_w1 2026-12-22: three such specks at shelf edges kept
+        'band 3, right' open until the mission ended with 7 of 8 regions. Other strategies: unchanged."""
+        if self.strategy != 'sector_division':
+            return fm.gain_m2
+        return [0.0 if self.sup.is_exhausted(k) else g for g, k in zip(fm.gain_m2, fm.keys)]
+
+    def given_up(self, fm, region):
+        """Length [m] and places [x, y] of the given-up frontiers of a region: listed in the checklist (owner 2026-12-22)."""
+        gone = [f for f, k, g in zip(fm.frontiers, fm.keys, fm.gain_m2)
+                if g >= alloc.MIN_GAIN_M2 and self.sup.is_exhausted(k) and self.sectors.sector_of(*f.centroid) == region]
+        return {'given_up_m': round(sum(f.size_m for f in gone), 2),
+                'given_up_at': [[round(v, 1) for v in f.centroid] for f in gone]}
+
+    def frontier_m_by_region(self, fm):
+        """Total frontier length [m] per region id this tick (frontier centroid inside the region; the allocator's
+        frontiers, >= min_frontier_size, with gain >= MIN_GAIN_M2: the same frontiers that count as work in
+        sectors.filter, so a region is never held open by one that no robot would be sent to). 'Fully scanned' = 0
+        (owner 2026-12-21 evening)."""
+        out, gains = {k: 0.0 for k in range(self.sectors.n)}, self.work_gains(fm)
+        for i, f in enumerate(fm.frontiers):
+            if gains[i] < alloc.MIN_GAIN_M2:
+                continue
+            k = self.sectors.sector_of(*f.centroid)
+            if k is not None:
+                out[k] += f.size_m
+        return out
+
+    def unknown_by_region(self):
+        """Unknown area (m2) per region id on the latest /map; called only when a robot is dispatched."""
+        m = self.map_msg
+        data = np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width)
+        rows, cols = np.nonzero(data < 0)
+        res = m.info.resolution
+        xs = m.info.origin.position.x + (cols + 0.5) * res
+        ys = m.info.origin.position.y + (rows + 0.5) * res
+        return sector_division.unknown_by_region_id(self.sectors, xs, ys, res * res)
+
+    def publish_sectors(self):
+        s = self.sectors
+        self.sector_pub.publish(String(data=json.dumps({'working': s.working, 'done': sorted(s.done),
+                                                        'stalled': sorted(getattr(s, 'stalled', {})),
+                                                        'empty_ticks': s.empty, 't': round(self.now(), 2)})))
+
+    def publish_view(self, fm):
+        if fm is None:
+            return
+        rows, markers = [], MarkerArray()
+        for i, f in enumerate(fm.frontiers):
+            owner = next((r for r, c in self.registry.claims.items()
+                          if math.hypot(c.centroid[0] - f.centroid[0], c.centroid[1] - f.centroid[1])
+                          < self.claim_radius), '')
+            rows.append({'centroid': [round(v, 2) for v in f.centroid], 'size_m': round(f.size_m, 2),
+                         'gain_m2': round(fm.gain_m2[i], 1), 'owner': owner,
+                         'observed_area': fm.gain_m2[i] < alloc.MIN_GAIN_M2})
+            mk = Marker()
+            mk.header.frame_id, mk.header.stamp = 'map', self.get_clock().now().to_msg()
+            mk.ns, mk.id, mk.type, mk.action = 'frontiers', i, Marker.SPHERE, Marker.ADD
+            mk.pose.position.x, mk.pose.position.y, mk.pose.position.z = f.centroid[0], f.centroid[1], 0.2
+            mk.pose.orientation.w = 1.0
+            mk.scale.x = mk.scale.y = mk.scale.z = 0.5 if owner else 0.3
+            r, g, b = self.colours[self.names.index(owner)] if owner else (0.75, 0.75, 0.75)
+            mk.color = ColorRGBA(r=r, g=g, b=b, a=0.95 if owner else 0.5)
+            mk.lifetime.sec = 3
+            markers.markers.append(mk)
+        self.list_pub.publish(String(data=json.dumps(rows)))
+        self.marker_pub.publish(markers)
+
+    def publish_claims(self):
+        """RViz check of the claim radius and of stale releases: per active claim a ring of claim_radius around the
+        goal and around the frontier centroid, a line goal -> centroid and a label with id and current gain."""
+        now, stamp, arr = self.now(), self.get_clock().now().to_msg(), MarkerArray()
+        clear = Marker()
+        clear.action = Marker.DELETEALL
+        arr.markers.append(clear)
+        k = 0
+
+        def marker(kind, colour, width=0.05):
+            nonlocal k
+            mk = Marker()
+            mk.header.frame_id, mk.header.stamp = 'map', stamp
+            mk.ns, mk.id, mk.type, mk.action = 'claims', k, kind, Marker.ADD
+            mk.pose.orientation.w = 1.0
+            mk.scale.x = mk.scale.y = mk.scale.z = width
+            mk.color = ColorRGBA(r=colour[0], g=colour[1], b=colour[2], a=0.9)
+            k += 1
+            arr.markers.append(mk)
+            return mk
+
+        def ring(x, y, r, colour):
+            mk = marker(Marker.LINE_STRIP, colour)
+            mk.points = [Point(x=x + r * math.cos(a), y=y + r * math.sin(a), z=0.05)
+                         for a in (2 * math.pi * j / 48 for j in range(49))]
+
+        for robot, c in self.registry.claims.items():
+            col = self.colours[self.names.index(robot)]
+            radius = self.claim_radius if c.radius is None else c.radius
+            ring(c.goal[0], c.goal[1], radius, col)
+            ring(c.centroid[0], c.centroid[1], radius, col)
+            ln = marker(Marker.LINE_LIST, col, 0.04)
+            ln.points = [Point(x=c.goal[0], y=c.goal[1], z=0.05), Point(x=c.centroid[0], y=c.centroid[1], z=0.05)]
+            tx = marker(Marker.TEXT_VIEW_FACING, (1.0, 1.0, 1.0), 0.45)
+            tx.pose.position.x, tx.pose.position.y, tx.pose.position.z = c.goal[0], c.goal[1], 0.8
+            g = self.claim_gain.get(robot)
+            tx.text = f'{robot} #{c.ident}' + ('' if g is None else f' gain {g:.1f} m2')
+        self.stale_marks = [(t, p) for t, p in self.stale_marks if now - t < 15.0]
+        for _, (x, y) in self.stale_marks:
+            mk = marker(Marker.LINE_LIST, (1.0, 0.0, 0.0), 0.12)
+            mk.points = [Point(x=x - 0.6, y=y - 0.6, z=0.1), Point(x=x + 0.6, y=y + 0.6, z=0.1),
+                         Point(x=x - 0.6, y=y + 0.6, z=0.1), Point(x=x + 0.6, y=y - 0.6, z=0.1)]
+        self.claim_pub.publish(arr)
+
+    def write(self):
+        if self.strategy == 'sector_division' and self.sectors is not None:
+            self.counts['region_compliance'] = self.sectors.compliance_report()
+        data = dict(self.counts, params=self.params, working_tick_time=alloc.timing(self.tick_ms),
+                    phase_time={k: alloc.timing(v) for k, v in self.phase_ms.items()},
+                    active_claims={r: {'id': c.ident, 'centroid': c.centroid}
+                                   for r, c in self.registry.claims.items()})
+        path = os.path.join(self.out_dir, 'allocator.json')
+        with open(path + '.tmp', 'w') as fh:
+            json.dump(data, fh, indent=1)
+        os.replace(path + '.tmp', path)
+
+
+def main():
+    rclpy.init()
+    try:
+        rclpy.spin(Allocator())
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == '__main__':
+    main()

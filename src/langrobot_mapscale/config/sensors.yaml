@@ -1,0 +1,23 @@
+# Exploration sensor profiles (launch argument sensor:=<name>). Everything that depends on the range sensor is here:
+# replacing the LiDAR by a depth camera, or a camera by another model, changes this file and nothing in the code.
+# The ultrasonic safety sensors are separate (langrobot_bringup/config/ultrasonic.yaml) and stay on with every profile.
+#   pose_in_base   [x m, y m, yaw rad] of the scan frame in base_footprint
+#   fov            [rad] horizontal field of view; what is outside is NOT SEEN, never "free"
+#   range          [min, max] m that is used
+#   link           URDF link the scan is stamped with (prefixed with <robot>/)
+lidar:                      # sensors.xacro lidar_joint x 0.125 yaw pi, base.xacro base_joint x -0.13
+  kind: lidar
+  link: lidar_link
+  pose_in_base: [-0.005, 0.0, 3.141592653589793]
+  fov: 6.283185307179586
+  range: [0.15, 12.0]
+rgbd:                       # typical indoor depth camera. PROVISIONAL: replace by the data sheet and the calibration
+  kind: depth               # of the real camera before it is used on a robot
+  link: camera_link         # sensors.xacro camera_joint x 0.23 z 0.1 (base_joint x -0.13): x 0.10
+  pose_in_base: [0.10, 0.0, 0.0]
+  fov: 1.5184               # 87 deg
+  range: [0.3, 6.0]
+  image: [320, 200]         # px, simulated image
+  rate_hz: 5
+  height: 0.1194            # [m] camera above the floor: base_joint z (0.0325 - 0.0131) + camera_joint z 0.1
+  obstacle_height: [0.04, 0.40]    # [m] above the floor: lower returns are floor, higher ones pass over the robot
