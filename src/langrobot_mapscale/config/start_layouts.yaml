@@ -1,0 +1,119 @@
+# Start layouts: world-frame spawn poses [x m, y m, yaw rad] of base_footprint, keyed world -> layout.
+# A team of n robots uses the FIRST n poses, so a robot starts at the same place in every team size.
+# Robot k (robotk) gets pose k. Checked offline against the true map by eval/check_worlds.py
+# (clearance, 2 m start-up drive ahead of each robot, all starts in one reachable region).
+# The launch file, the merger, the spawn TF, team_awareness and the scorer all read the same resolved
+# poses (launch argument layout:=..., optional seeded jitter, recorded in the run manifest).
+factory:
+  # the 1/2/7 campaign (formerly logic.START_POSES): a row at y 8.0 facing +y
+  row_default:
+    - [6.0, 8.0, 1.5707963267948966]
+    - [7.2, 8.0, 1.5707963267948966]
+    - [4.8, 8.0, 1.5707963267948966]
+    - [8.4, 8.0, 1.5707963267948966]
+    - [3.6, 8.0, 1.5707963267948966]
+    - [9.6, 8.0, 1.5707963267948966]
+    - [2.4, 8.0, 1.5707963267948966]
+factory_real:                 # the same poses as factory (same contact outlines)
+  row_default:
+    - [6.0, 8.0, 1.5707963267948966]
+    - [7.2, 8.0, 1.5707963267948966]
+    - [4.8, 8.0, 1.5707963267948966]
+    - [8.4, 8.0, 1.5707963267948966]
+    - [3.6, 8.0, 1.5707963267948966]
+    - [9.6, 8.0, 1.5707963267948966]
+    - [2.4, 8.0, 1.5707963267948966]
+factory_plant:                # side by side at the goods-in gates, looking into the hall (+x), robot1 in the middle
+  row_default:
+    - [3.5, 20.0, 0.0]
+    - [3.5, 21.5, 0.0]
+    - [3.5, 18.5, 0.0]
+    - [3.5, 23.0, 0.0]
+    - [3.5, 17.0, 0.0]
+    - [3.5, 24.5, 0.0]
+    - [3.5, 15.5, 0.0]
+warehouse:
+  # factory_large keeps the campaign row valid (make_factory_large.py checks it): same poses as factory
+  row_default:
+    - [6.0, 8.0, 1.5707963267948966]
+    - [7.2, 8.0, 1.5707963267948966]
+    - [4.8, 8.0, 1.5707963267948966]
+    - [8.4, 8.0, 1.5707963267948966]
+    - [3.6, 8.0, 1.5707963267948966]
+    - [9.6, 8.0, 1.5707963267948966]
+    - [2.4, 8.0, 1.5707963267948966]
+  # one robot per area: NW room, SE room, NE, rack aisle, SW press shop, north, east
+  spread:
+    - [-10.0, 9.0, 0.0]
+    - [17.5, -7.0, 1.5707963267948966]
+    - [22.0, 10.0, 3.141592653589793]
+    - [-1.0, -1.4, 0.0]
+    - [-8.0, -10.0, 1.5707963267948966]
+    - [6.0, 12.0, 0.0]
+    - [13.0, -1.0, 1.5707963267948966]
+  # strategy:=sector start: langrobot_formation catalogue 'column', 7 robots, spacing 2.7 m (owner 2026-12-19: column
+  # instead of circle; the circle r=1.2 m and the catalogue column at 0.8 m are refused by check_layout because the
+  # 2 m start-up drives come < 0.6 m apart; 2.7 m = 2 m drive + 0.6 m + margin). Spawned assembled in the slots,
+  # formation control does not run. Slot 0 = leader (front), followers behind it in order. A team of n uses the first
+  # n poses (n=2: leader + next follower). Placed by eval/place_formation.py warehouse column 7 spacing=2.7 (offline,
+  # true map): centre (10.5, 9.0), heading 0, smallest start clearance 1.78 m, 7.2 m free ahead of the leader.
+  # A column has no lateral slots, so for n=7 the side sectors are assigned by the Hungarian tie-break, not by
+  # direction (sectors.plan: robot1 FRONT, robot4 FRONT-LEFT, robot7 LEFT, robot5 BACK-LEFT, robot6 BACK-RIGHT,
+  # robot2 RIGHT, robot3 FRONT-RIGHT).
+  formation:
+    - [18.6, 9.0, 0.0]
+    - [15.9, 9.0, 0.0]
+    - [13.2, 9.0, 0.0]
+    - [10.5, 9.0, 0.0]
+    - [7.8, 9.0, 0.0]
+    - [5.1, 9.0, 0.0]
+    - [2.4, 9.0, 0.0]
+  # strategy:=bands T4 (owner's prompt 2026-12-20): the same 7-robot column (catalogue 'column', spacing 2.7 m) facing
+  # west. Placed by eval/place_formation.py warehouse column 7 spacing=2.7 heading_deg=180 (offline, true map):
+  # centre (16.0, 9.0), heading 180 deg, smallest start clearance 1.65 m, 7.6 m free ahead of the leader;
+  # check_layout: no problems.
+  formation_west:
+    - [7.9, 9.0, 3.141593]
+    - [10.6, 9.0, 3.141593]
+    - [13.3, 9.0, 3.141593]
+    - [16.0, 9.0, 3.141593]
+    - [18.7, 9.0, 3.141593]
+    - [21.4, 9.0, 3.141593]
+    - [24.1, 9.0, 3.141593]
+  # drive-through tests of the narrow passages (eval/drive_through.sh, one robot, explorer:=false): the robot starts
+  # 2.8 m before the passage on its centre line, facing it (config/worlds.yaml warehouse.passages)
+  passage_rack_door:
+    - [-3.15, -6.0, 1.5707963267948966]
+  passage_corridor:
+    - [2.0, 13.825, 0.0]
+depot:
+  # strategy:=bands on the owner's warehouse (ackermann_simulation/worlds/warehouse.sdf = worlds/depot.sdf, 2026-12-20):
+  # the assembled 7-robot column (catalogue 'column', spacing 2.7 m), leader (slot 0) in front. Placed by
+  # eval/place_formation.py depot column 7 spacing=2.7 (offline, true map of the depot_collision boxes): centre
+  # (7.7, 2.5), heading 180 deg (west), smallest start clearance 1.24 m, 7.1 m free ahead of the leader;
+  # check_layout: no problems. The true map has no Fuel Tugbot (2.75, 1.0): robot2 starts 1.57 m from its centre.
+  formation:
+    - [-0.4, 2.5, 3.141593]
+    - [2.3, 2.5, 3.141593]
+    - [5.0, 2.5, 3.141593]
+    - [7.7, 2.5, 3.141593]
+    - [10.4, 2.5, 3.141593]
+    - [13.1, 2.5, 3.141593]
+    - [15.8, 2.5, 3.141593]
+  # The owner's assembled column (2026-12-20: "start from the formation as assembled"): the end poses of the Gazebo
+  # assembly run validation_logs/20261219/formation_cli_seed2_l2/20261219_122450_column_n7_sp0.8_l2 (same world file,
+  # sha256 1717f64b..., ASSEMBLED, slot errors <= 0.07 m), robots renamed front to back. result.json _fleet_final gives
+  # poses in the leader's SLAM map frame; converted to world with the leader spawn (manifest layout.poses.leader
+  # 11.1427, 7.3539, -2.7863). Result: leader at the rendezvous (0, 0, 0) of langrobot_bringup/config/
+  # swarm_warehouse.yaml, column back to x = -4.8. (The first version of this layout used the map-frame numbers
+  # unconverted: wrong place, run T3_n7_depot_assembled08 stopped by the owner.)
+  # Spacing 0.78-0.83 m: check_layout reports 21 problems (starts < 1.0 m apart, start-up drives overlap); usable only
+  # with ALLOW_LAYOUT_PROBLEMS=1 (owner's decision for one watched bands run).
+  assembled_column_08:
+    - [-0.013, -0.005, 0.007]   # robot1 = leader
+    - [-0.833, 0.008, 0.052]   # robot2 = follower_2
+    - [-1.622, -0.007, 0.002]   # robot3 = follower_3
+    - [-2.399, -0.001, -0.054]   # robot4 = follower_5
+    - [-3.19, -0.0, -0.018]   # robot5 = follower_4
+    - [-3.981, 0.005, -0.027]   # robot6 = follower_1
+    - [-4.776, -0.013, -0.03]   # robot7 = follower_6

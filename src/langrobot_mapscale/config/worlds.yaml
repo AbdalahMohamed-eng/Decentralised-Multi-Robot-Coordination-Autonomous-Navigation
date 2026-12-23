@@ -1,0 +1,54 @@
+# Per-world settings, keyed by the world file name without .sdf. Experiments use ONE world, warehouse; factory is
+# kept unchanged as the link to the 1/2/7 campaign. Read by launch/mapscale.launch.py (merge
+# canvas, overhead camera) and eval/manifest.py / eval/score.py (scoring region). Nothing here describes
+# the inside of a world: the canvas is only an extent, chosen before any run, that contains the hall.
+#
+#   canvas.origin [m]  world position of the lower-left corner of canvas cell (0, 0)
+#   canvas.size        [width, height] in cells of logic.CANVAS_RES (0.05 m)
+#   score_box [m]      [x0, y0, x1, y1] of the hall interior: denominator of unknown-space % (METRICS.md)
+#   overhead_camera    [x, y, z] of the video camera, looking straight down (horizontal FOV: launch argument
+#                      video_camera_hfov, default 1.0 rad)
+#   file               where the world file is, relative to the langrobot_mapscale package
+#                      (bringup: langrobot_bringup/worlds of the same repository)
+factory:                      # the 1/2/7 campaign; canvas = logic.py constants, unchanged
+  file: bringup/factory.sdf
+  canvas: {origin: [-20.0, -20.0], size: [1400, 1200]}      # x -20..50, y -20..40
+  score_box: [0.0, 0.0, 30.0, 20.0]                         # score.py HALL of the campaign
+  overhead_camera: [15.0, 10.0, 28.0]                       # launch file value of the campaign
+factory_real:                 # worlds/make_factory_real.py: the contact outlines of factory, realistic looks (2026-12-22)
+  file: worlds/factory_real.sdf
+  canvas: {origin: [-20.0, -20.0], size: [1400, 1200]}
+  score_box: [0.0, 0.0, 30.0, 20.0]
+  overhead_camera: [15.0, 10.0, 28.0]
+factory_plant:                # worlds/make_factory_plant.py: large plant, interior 60 x 40 m, two production lines (2026-12-22)
+  file: worlds/factory_plant.sdf
+  canvas: {origin: [-5.0, -5.0], size: [1400, 1000]}        # x -5..65, y -5..45
+  score_box: [0.0, 0.0, 60.0, 40.0]
+  overhead_camera: [30.0, 20.0, 58.0]
+warehouse:                    # worlds/make_worlds.py <- factory_large.sdf, interior 40 x 30 m
+  file: worlds/warehouse.sdf
+  canvas: {origin: [-19.0, -19.0], size: [1000, 800]}       # x -19..31, y -19..21
+  score_box: [-14.0, -14.0, 26.0, 16.0]
+  overhead_camera: [6.0, 1.0, 38.0]
+  # narrow passages (worlds/make_worlds.py NARROW), each driven through in Gazebo by eval/drive_through.sh: start =
+  # the layout, through = passage centre [x, y], goal [x, y, yaw] beyond it. width [m] between the two objects.
+  passages:
+    - name: rack_door              # 1.4 m door through rack row A, then the 2.6 m aisle and the row B cross aisle
+      layout: passage_rack_door
+      width: 1.4
+      through: [-3.15, -3.2]
+      goal: [-3.15, 3.0, 1.5707963267948966]
+    - name: corridor               # 1.55 m x 4 m corridor between corridor_wall and north_bench
+      layout: passage_corridor
+      width: 1.55
+      through: [5.5, 13.825]
+      goal: [10.0, 13.825, 0.0]
+depot:                        # ackermann_simulation/worlds/warehouse.sdf copied byte-identical (owner 2026-12-20: "the
+                              # warehouse" for strategy bands). Fuel Depot building (visual) + depot_collision boxes,
+                              # interior x -7.8..22.2, y -6.5..8.4 (walls 30.2 x 15.4 m). Also a Fuel Tugbot at (2.75, 1.0)
+                              # that the true map (worldmap, boxes only) does not contain.
+  file: worlds/depot.sdf
+  canvas: {origin: [-12.8, -11.5], size: [800, 500]}       # x -12.8..27.2, y -11.5..13.5
+  score_box: [-7.8, -6.5, 22.2, 8.4]
+  overhead_camera: [7.2, 1.0, 8.0]                          # below the 9 m walls (the Depot has a roof); fov 1.0 rad
+  passages: []

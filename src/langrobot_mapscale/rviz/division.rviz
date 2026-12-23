@@ -1,0 +1,254 @@
+# RViz for strategy:=sector_division (live, eval/rviz_check.sh; or replaying the video_bag, eval/make_video.sh).
+# As rviz/bands.rviz with /team/division_markers (division_leader.py): band cuts, the left/right split line (red),
+# translucent region fills, "Robot K - band B, side" labels, measurement targets.
+# Also robot footprints (Nav2 published_footprint, live only: needs TF), robots as labelled arrows (/video/robots), frontiers, claims, Nav2 plans.
+# The view is centred on the warehouse (worlds.yaml score_box [-14, -14, 26, 16]).
+Panels:
+- Class: rviz_common/Displays
+  Name: Displays
+  Help Height: 0
+  Tree Height: 400
+Visualization Manager:
+  Class: ''
+  Enabled: true
+  Name: root
+  Displays:
+  - Class: rviz_default_plugins/Map
+    Name: Merged map (live /map)
+    Enabled: true
+    Topic:
+      Value: /map
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Alpha: 0.85
+    Color Scheme: map
+  - Class: rviz_default_plugins/Map
+    Name: Merged map (/video/map, bag replay)
+    Enabled: true
+    Topic:
+      Value: /video/map
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Alpha: 0.85
+    Color Scheme: map
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Division (band cuts, left/right split, regions, "Robot K - band B, side", measurement targets)
+    Enabled: true
+    Topic:
+      Value: /team/division_markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Frontiers (colour = owner)
+    Enabled: true
+    Topic:
+      Value: /team/frontier_markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Goals / claims
+    Enabled: true
+    Topic:
+      Value: /team/claim_markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  - Class: rviz_default_plugins/Path
+    Name: robot1 plan
+    Enabled: true
+    Topic:
+      Value: /robot1/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 229; 30; 30
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot2 plan
+    Enabled: true
+    Topic:
+      Value: /robot2/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 30; 89; 255
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot3 plan
+    Enabled: true
+    Topic:
+      Value: /robot3/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 30; 204; 51
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot4 plan
+    Enabled: true
+    Topic:
+      Value: /robot4/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 255; 209; 0
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot5 plan
+    Enabled: true
+    Topic:
+      Value: /robot5/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 0; 214; 214
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot6 plan
+    Enabled: true
+    Topic:
+      Value: /robot6/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 214; 51; 214
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot7 plan
+    Enabled: true
+    Topic:
+      Value: /robot7/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 255; 127; 0
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Polygon
+    Name: robot1 footprint
+    Enabled: true
+    Topic:
+      Value: /robot1/local_costmap/published_footprint
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 20; 20; 20
+    Alpha: 1
+  - Class: rviz_default_plugins/Polygon
+    Name: robot2 footprint
+    Enabled: true
+    Topic:
+      Value: /robot2/local_costmap/published_footprint
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 20; 20; 20
+    Alpha: 1
+  - Class: rviz_default_plugins/Polygon
+    Name: robot3 footprint
+    Enabled: true
+    Topic:
+      Value: /robot3/local_costmap/published_footprint
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 20; 20; 20
+    Alpha: 1
+  - Class: rviz_default_plugins/Polygon
+    Name: robot4 footprint
+    Enabled: true
+    Topic:
+      Value: /robot4/local_costmap/published_footprint
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 20; 20; 20
+    Alpha: 1
+  - Class: rviz_default_plugins/Polygon
+    Name: robot5 footprint
+    Enabled: true
+    Topic:
+      Value: /robot5/local_costmap/published_footprint
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 20; 20; 20
+    Alpha: 1
+  - Class: rviz_default_plugins/Polygon
+    Name: robot6 footprint
+    Enabled: true
+    Topic:
+      Value: /robot6/local_costmap/published_footprint
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 20; 20; 20
+    Alpha: 1
+  - Class: rviz_default_plugins/Polygon
+    Name: robot7 footprint
+    Enabled: true
+    Topic:
+      Value: /robot7/local_costmap/published_footprint
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 20; 20; 20
+    Alpha: 1
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Robots ("Robot K")
+    Enabled: true
+    Topic:
+      Value: /video/robots
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  Global Options:
+    Fixed Frame: map
+    Background Color: 255; 255; 255
+    Frame Rate: 10
+  Tools:
+  - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 28
+      X: 6
+      Y: 1
+      Target Frame: <Fixed Frame>
+Window Geometry:
+  Width: 1400
+  Height: 900
+  X: 0
+  Y: 0
+  Hide Left Dock: true

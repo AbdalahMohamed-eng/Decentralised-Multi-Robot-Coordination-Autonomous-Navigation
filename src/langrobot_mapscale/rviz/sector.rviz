@@ -1,0 +1,165 @@
+# RViz for strategy:=sector (live with video_bag:=..., or replaying that bag: eval/make_video.sh).
+# Only eval/video_feed.py and team topics, no TF: merged map (/video/map, every 5 sim s), sector boundaries, fills and
+# labels (/team/sector_markers), robots as labelled arrows (/video/robots), frontiers, claims (goals) and Nav2 plans.
+# The view is centred on the warehouse (worlds.yaml score_box [-14, -14, 26, 16]).
+Panels:
+- Class: rviz_common/Displays
+  Name: Displays
+  Help Height: 0
+  Tree Height: 400
+Visualization Manager:
+  Class: ''
+  Enabled: true
+  Name: root
+  Displays:
+  - Class: rviz_default_plugins/Map
+    Name: Merged map
+    Enabled: true
+    Topic:
+      Value: /video/map
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Alpha: 0.85
+    Color Scheme: map
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Sectors (boundaries, fill, "Robot K - SECTOR")
+    Enabled: true
+    Topic:
+      Value: /team/sector_markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Frontiers (colour = owner)
+    Enabled: true
+    Topic:
+      Value: /team/frontier_markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Goals / claims
+    Enabled: true
+    Topic:
+      Value: /team/claim_markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  - Class: rviz_default_plugins/Path
+    Name: robot1 plan
+    Enabled: true
+    Topic:
+      Value: /robot1/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 229; 30; 30
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot2 plan
+    Enabled: true
+    Topic:
+      Value: /robot2/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 30; 89; 255
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot3 plan
+    Enabled: true
+    Topic:
+      Value: /robot3/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 30; 204; 51
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot4 plan
+    Enabled: true
+    Topic:
+      Value: /robot4/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 255; 209; 0
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot5 plan
+    Enabled: true
+    Topic:
+      Value: /robot5/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 0; 214; 214
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot6 plan
+    Enabled: true
+    Topic:
+      Value: /robot6/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 214; 51; 214
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/Path
+    Name: robot7 plan
+    Enabled: true
+    Topic:
+      Value: /robot7/plan
+      Depth: 1
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 255; 127; 0
+    Line Style: Lines
+    Alpha: 1
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Robots ("Robot K")
+    Enabled: true
+    Topic:
+      Value: /video/robots
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  Global Options:
+    Fixed Frame: map
+    Background Color: 255; 255; 255
+    Frame Rate: 10
+  Tools:
+  - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 28
+      X: 6
+      Y: 1
+      Target Frame: <Fixed Frame>
+Window Geometry:
+  Width: 1400
+  Height: 900
+  X: 0
+  Y: 0
+  Hide Left Dock: true

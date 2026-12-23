@@ -1,0 +1,318 @@
+# RViz for the overlap-reduction check (mapscale.launch.py rviz:=true). Robots 1-2 shown; 3-7 off.
+Panels:
+- Class: rviz_common/Displays
+  Name: Displays
+  Help Height: 0
+  Tree Height: 600
+Visualization Manager:
+  Class: ''
+  Enabled: true
+  Name: root
+  Displays:
+  - Class: rviz_default_plugins/Grid
+    Name: Grid
+    Enabled: true
+    Cell Size: 1
+    Plane Cell Count: 60
+    Alpha: 0.25
+  - Class: rviz_default_plugins/Map
+    Name: Merged map /map
+    Enabled: true
+    Topic:
+      Value: /map
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    Alpha: 0.8
+    Color Scheme: map
+  - Class: rviz_default_plugins/TF
+    Name: TF
+    Enabled: true
+    Show Names: false
+    Show Axes: true
+    Marker Scale: 0.5
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Claims (goal, claim radius, gain)
+    Enabled: true
+    Topic:
+      Value: /team/claim_markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  - Class: rviz_default_plugins/MarkerArray
+    Name: Frontiers (colour = owner)
+    Enabled: true
+    Topic:
+      Value: /team/frontier_markers
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+  - Class: rviz_default_plugins/RobotModel
+    Name: robot1 model
+    Enabled: true
+    Description Source: Topic
+    Description Topic:
+      Value: /robot1/robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    TF Prefix: ''
+  - Class: rviz_default_plugins/LaserScan
+    Name: robot1 scan_filtered
+    Enabled: true
+    Topic:
+      Value: /robot1/scan_filtered
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Size (m): 0.05
+    Style: Points
+    Color Transformer: FlatColor
+    Color: 230; 31; 31
+  - Class: rviz_default_plugins/Path
+    Name: robot1 plan
+    Enabled: true
+    Topic:
+      Value: /robot1/plan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 230; 31; 31
+    Line Style: Lines
+  - Class: rviz_default_plugins/RobotModel
+    Name: robot2 model
+    Enabled: true
+    Description Source: Topic
+    Description Topic:
+      Value: /robot2/robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    TF Prefix: ''
+  - Class: rviz_default_plugins/LaserScan
+    Name: robot2 scan_filtered
+    Enabled: true
+    Topic:
+      Value: /robot2/scan_filtered
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Size (m): 0.05
+    Style: Points
+    Color Transformer: FlatColor
+    Color: 31; 89; 255
+  - Class: rviz_default_plugins/Path
+    Name: robot2 plan
+    Enabled: true
+    Topic:
+      Value: /robot2/plan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 31; 89; 255
+    Line Style: Lines
+  - Class: rviz_default_plugins/RobotModel
+    Name: robot3 model
+    Enabled: false
+    Description Source: Topic
+    Description Topic:
+      Value: /robot3/robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    TF Prefix: ''
+  - Class: rviz_default_plugins/LaserScan
+    Name: robot3 scan_filtered
+    Enabled: false
+    Topic:
+      Value: /robot3/scan_filtered
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Size (m): 0.05
+    Style: Points
+    Color Transformer: FlatColor
+    Color: 31; 204; 51
+  - Class: rviz_default_plugins/Path
+    Name: robot3 plan
+    Enabled: false
+    Topic:
+      Value: /robot3/plan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 31; 204; 51
+    Line Style: Lines
+  - Class: rviz_default_plugins/RobotModel
+    Name: robot4 model
+    Enabled: false
+    Description Source: Topic
+    Description Topic:
+      Value: /robot4/robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    TF Prefix: ''
+  - Class: rviz_default_plugins/LaserScan
+    Name: robot4 scan_filtered
+    Enabled: false
+    Topic:
+      Value: /robot4/scan_filtered
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Size (m): 0.05
+    Style: Points
+    Color Transformer: FlatColor
+    Color: 255; 209; 0
+  - Class: rviz_default_plugins/Path
+    Name: robot4 plan
+    Enabled: false
+    Topic:
+      Value: /robot4/plan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 255; 209; 0
+    Line Style: Lines
+  - Class: rviz_default_plugins/RobotModel
+    Name: robot5 model
+    Enabled: false
+    Description Source: Topic
+    Description Topic:
+      Value: /robot5/robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    TF Prefix: ''
+  - Class: rviz_default_plugins/LaserScan
+    Name: robot5 scan_filtered
+    Enabled: false
+    Topic:
+      Value: /robot5/scan_filtered
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Size (m): 0.05
+    Style: Points
+    Color Transformer: FlatColor
+    Color: 0; 214; 214
+  - Class: rviz_default_plugins/Path
+    Name: robot5 plan
+    Enabled: false
+    Topic:
+      Value: /robot5/plan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 0; 214; 214
+    Line Style: Lines
+  - Class: rviz_default_plugins/RobotModel
+    Name: robot6 model
+    Enabled: false
+    Description Source: Topic
+    Description Topic:
+      Value: /robot6/robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    TF Prefix: ''
+  - Class: rviz_default_plugins/LaserScan
+    Name: robot6 scan_filtered
+    Enabled: false
+    Topic:
+      Value: /robot6/scan_filtered
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Size (m): 0.05
+    Style: Points
+    Color Transformer: FlatColor
+    Color: 214; 51; 214
+  - Class: rviz_default_plugins/Path
+    Name: robot6 plan
+    Enabled: false
+    Topic:
+      Value: /robot6/plan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 214; 51; 214
+    Line Style: Lines
+  - Class: rviz_default_plugins/RobotModel
+    Name: robot7 model
+    Enabled: false
+    Description Source: Topic
+    Description Topic:
+      Value: /robot7/robot_description
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Transient Local
+    TF Prefix: ''
+  - Class: rviz_default_plugins/LaserScan
+    Name: robot7 scan_filtered
+    Enabled: false
+    Topic:
+      Value: /robot7/scan_filtered
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Best Effort
+      Durability Policy: Volatile
+    Size (m): 0.05
+    Style: Points
+    Color Transformer: FlatColor
+    Color: 255; 128; 0
+  - Class: rviz_default_plugins/Path
+    Name: robot7 plan
+    Enabled: false
+    Topic:
+      Value: /robot7/plan
+      Depth: 5
+      History Policy: Keep Last
+      Reliability Policy: Reliable
+      Durability Policy: Volatile
+    Color: 255; 128; 0
+    Line Style: Lines
+  Global Options:
+    Fixed Frame: map
+    Background Color: 48; 48; 48
+    Frame Rate: 15
+  Tools:
+  - Class: rviz_default_plugins/MoveCamera
+  - Class: rviz_default_plugins/Measure
+    Line color: 128; 128; 0
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 25
+      X: 12
+      Y: 10
+      Target Frame: <Fixed Frame>
+Window Geometry:
+  Width: 1400
+  Height: 900
+  X: 0
+  Y: 0

@@ -1,0 +1,9 @@
+# slam_profile:=light — overrides applied at launch on top of ackermann_bringup/config/slam.yaml (which is not edited).
+# Purpose: n=7 map->odom lag (docs/TEST_RESULTS.md 5j: lag up to 9.9 s at n=7 even with Gazebo at 0.1x; the nodes run at
+# wall rate, and 7 slam_toolbox instances publishing TF at 50 Hz feed every TF listener). Owner step 2, 2026-12-19.
+# NOT YET RUN IN GAZEBO. map_update_interval is already 5.0 s in slam.yaml and is not changed.
+transform_publish_period: 0.1   # was 0.02 (50 Hz -> 10 Hz map->odom); TF traffic of 7 robots 350 -> 70 msg/s. Only how
+                                # often the latest correction is re-published; the correction itself is unchanged
+minimum_time_interval: 0.5      # was 0.2; a scan is matched at most every 0.5 s (the value before the 0.2 s tuning noted
+                                # in slam.yaml); fewer scan matches per robot, slower odometry-drift correction
+throttle_scans: 2               # was 1; slam_toolbox considers every 2nd scan; halves scan-callback work
