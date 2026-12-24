@@ -6,7 +6,6 @@ Each feature has one branch and one guide. `main` holds the newest version. The 
 flowchart LR
   F[feature/formation] --> S[feature/sector-division] --> D[feature/leader-direction] --> T[feature/terminal] --> M[main]
   T --> C[feature/depth-camera]
-  X[feat/semantic-offline]
 ```
 
 | Branch | In one sentence | Guide |
@@ -16,7 +15,6 @@ flowchart LR
 | `feature/leader-direction` | the leader chooses how the hall is cut | [leader-direction.md](leader-direction.md) |
 | `feature/terminal` | one command for everything, installer, automatic checks | [terminal.md](terminal.md) |
 | `feature/depth-camera` | depth cameras instead of LiDARs, one to seven robots | [depth-camera.md](depth-camera.md) |
-| `feat/semantic-offline` | separate study, not in `main`: naming the objects in a map | [semantic-offline.md](semantic-offline.md) |
 
 To work with one branch:
 

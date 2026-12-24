@@ -73,7 +73,6 @@ Documentation index: [docs/README.md](docs/README.md). The single robot this pro
 | `feature/leader-direction` | the leader chooses a vertical or horizontal division |
 | `feature/depth-camera` | robots with a depth camera instead of the LiDAR |
 | `feature/terminal` | the `./langrobot` command, installer, automatic checks |
-| `feat/semantic-offline` | separate work, not in `main`: recognising objects of a factory in the map |
 
 ## Credits and licence
 
