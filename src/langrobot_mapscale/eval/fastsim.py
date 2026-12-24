@@ -41,7 +41,7 @@ MAP_DELAY_S = 3.0             # [s] scan -> /map: map_update_interval 2 s + merg
 BODY = 0.17                   # [m] robot seen by a teammate's sensor, and the contact distance to a wall / 2
 CONTACT_ROBOTS = 0.25         # [m] centre distance counted as contact (width 0.20 m plus 0.05)
 CONTACT_WALL = 0.10           # [m] half width: the centre this close to a true obstacle is a contact
-RAYS = {'lidar': 360, 'rgbd': 174}
+RAYS = {'lidar': 360, 'rgbd': 174, 'rgbd_mast': 174, 'd455_mast': 174}
 SENSORS = sorted(RAYS)        # profiles of config/sensors.yaml
 
 
@@ -191,6 +191,7 @@ class Sim:
         import layouts
         import sector_division
         a, bus, n = self.a, self.bus, self.a.n
+        import yaml
         flat, out = layouts.flat(self.start), a.out
         groups = sector_division.Division(self.start, 0, self.names, 'higher').groups if n > 1 else [[]]
         rear = set(groups[0]) if len(groups) > 1 else set()
@@ -203,7 +204,22 @@ class Sim:
         for kv in a.param:
             k, _, v = kv.partition('=')
             extra[k] = json.loads(v) if re.fullmatch(r'-?[\d.]+|true|false', v) else v
+        extra.setdefault('nav_reverse', self.fov < 6.0)
         extra.setdefault('curve_radius_m', 0.7 if self.fov < 6.0 else 0.0)              # as the launch file
+        self.shots, self.planner = {}, None                             # --pictures: when each camera takes one, as picture_recorder.py
+        if a.pictures:
+            import pictures
+            import views
+            with open(os.path.join(PKG, 'config', 'sensors.yaml')) as fh:
+                color = yaml.safe_load(fh)[a.sensor]['color']
+            yaws = [math.radians(float(v)) for v in a.picture_yaws.split(',')] if a.picture_yaws else \
+                [math.radians(m['yaw']) for m in color['cameras'].values()]
+            self.picture_fov = color['fov']
+            self.shots = {(k, y): pictures.Selection(0.3, math.radians(15)) for k in self.names for y in yaws}
+            self.wanted, self.wanted_t = views.Wanted() if a.picture_rule == 'needed' else None, -1e9
+            extra.setdefault('view_round', True)
+            self.planner = bus.make(load_script('view_planner').ViewPlanner, 'station', out_dir=out, map_topic='/map_planning', camera_yaws=yaws,
+                                    camera_fovs=[color['fov']] * len(yaws))
         self.allocator = bus.make(S['allocator'].Allocator, 'station', n_robots=n, out_dir=out, strategy=a.strategy,
                                   planning_map=True, abort_blacklists_frontier=True, blacklist_expiry_s=120.0, sensor_range=self.rmax,
                                   sensor_fov=self.fov, **extra)
@@ -241,7 +257,11 @@ class Sim:
         p = goal.goal.pose.position
         path = None if self.rng.random() < self.a.refuse else self.plan(k, (p.x, p.y))
         res = fake_ros.Msg(status=4 if path else 6)
-        res.result.path.poses = [fake_ros.Msg(pose=fake_ros.Msg(position=fake_ros.Msg(x=x, y=y))) for x, y in path or []]
+        path = path or []
+        ahead = [math.atan2(b[1] - a[1], b[0] - a[0]) for a, b in zip(path, path[1:], strict=False)]       # it drives forward only
+        M = fake_ros.Msg                                                                                  # noqa: N806
+        res.result.path.poses = [M(pose=M(position=M(x=x, y=y), orientation=M(z=math.sin(h / 2), w=math.cos(h / 2))))
+                                 for (x, y), h in zip(path, [*ahead, *ahead[-1:]], strict=False)]
         o = goal.goal.pose.orientation
         res.result.path.goal_yaw = 2.0 * math.atan2(o.z, o.w)
         handle.result_future.set(res)
@@ -365,7 +385,9 @@ class Sim:
             return
         filt, raw, ang, reach = self.cast(k)
         # angles in the scan frame, which is turned by sensor_in_base yaw against the base (pi for the LiDAR)
-        msg = {'angle_min': float(ang[0]) - self.sensor_in_base[2], 'angle_increment': float(ang[1] - ang[0]), 'range_min': self.rmin}
+        stamp = fake_ros.Msg(sec=int(self.bus.t), nanosec=int(self.bus.t % 1 * 1e9))
+        msg = {'header': fake_ros.Msg(stamp=stamp),
+               'angle_min': float(ang[0]) - self.sensor_in_base[2], 'angle_increment': float(ang[1] - ang[0]), 'range_min': self.rmin}
         self.bus.publish(f'/{k}/scan', fake_ros.Msg(ranges=raw, **msg), k)
         self.bus.publish(f'/{k}/scan_filtered', fake_ros.Msg(ranges=filt, **msg), k)
         p, q = r.pose, r.scan_from
@@ -488,6 +510,16 @@ class Sim:
             if k % 5 == 0:
                 for name in self.names:
                     self.sense(name)
+            if k % 4 == 0:
+                for (name, turn), key in self.shots.items():
+                    x, y, yaw = self.robots[name].pose
+                    shot = (x + self.err[name][0], y + self.err[name][1], yaw + turn, self.picture_fov)
+                    if name not in self.bus.dead and key.wants(x, y, yaw, self.needed(shot)):
+                        key.saved(x, y, yaw)
+                        if self.wanted:
+                            self.wanted.saved(shot)
+                        self.bus.publish('/team/pictures', String(data=json.dumps(
+                            dict(zip(('x', 'y', 'yaw', 'fov'), shot, strict=True), robot=name, camera='c'))), name)
             if k % 10 == 0:
                 self.merge()
             self.fail_now()
@@ -495,6 +527,17 @@ class Sim:
             self.move()
             k += 1
         return self.report(time.time() - wall)
+
+    def needed(self, shot):
+        """The question of picture_recorder.py with save_rule needed."""
+        m = self.planner.map_msg
+        if self.wanted is None or m is None:
+            return None
+        if self.bus.t - self.wanted_t >= 5.0:
+            import views
+            self.wanted_t, o = self.bus.t, m.info.origin.position
+            self.wanted.use_map(views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y)))
+        return lambda: self.wanted.wants(shot)
 
     def report(self, wall):
         reach = self.reachable()
@@ -510,6 +553,8 @@ class Sim:
                'regions_done': f'{len(done)}/{n_reg}', 'granted': a.counts['granted'], 'released': a.counts['released'],
                'visits': a.counts.get('visit_results'), 'make_way': a.counts.get('make_way_results'),
                'no_work_s': a.counts['no_work_cycles'], 'path_m': {k: round(r.path_m, 1) for k, r in self.robots.items()},
+               **({} if self.planner is None else {'views': a.counts.get('views'), 'view_goals': a.counts.get('view_results'),
+                                                       'view_goals_near': a.counts.get('view_grants_near'), 'run_ups': a.counts.get('run_up_results')}),
                'contacts': len({(c[1], c[2], int(c[0] // 5)) for c in self.contacts}), 'contact_list': self.contacts[:3],
                'wall_s': round(wall, 1)}
         return out
@@ -551,6 +596,9 @@ def parser():
     p.add_argument('--refuse', type=float, default=0.0, help='probability that a plan request is refused')
     p.add_argument('--no-team-map', dest='team_map', action='store_false', help='planner as before nav_team_map')
     p.add_argument('--fail', action='append', default=[], help='dead|mute|scan|slow|block|spin:robotK@T[+DURATION]')
+    p.add_argument('--pictures', action='store_true', help='picture cameras and the picture round, as pictures:=true')
+    p.add_argument('--picture-rule', choices=('needed', 'all'), default='needed', help='as the launch argument picture_rule')
+    p.add_argument('--picture-yaws', default='', help='[deg] other directions of the picture cameras, e.g. 0 or 45,-45')
     p.add_argument('--param', action='append', default=[], help='allocator / leader parameter name=value')
     p.add_argument('--out', default='', help='node output folder (default: temporary)')
     p.add_argument('--png', default='')

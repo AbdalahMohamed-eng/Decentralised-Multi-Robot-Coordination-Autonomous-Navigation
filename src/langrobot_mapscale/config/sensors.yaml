@@ -5,6 +5,7 @@
 #   fov            [rad] horizontal field of view; what is outside is NOT SEEN, never "free"
 #   range          [min, max] m that is used
 #   link           URDF link the scan is stamped with (prefixed with <robot>/)
+#   scan_frame     only when the sensor does not sit at that link: name of a frame at pose_in_base, added by the launch file; the scan is stamped with it
 lidar:                      # sensors.xacro lidar_joint x 0.125 yaw pi, base.xacro base_joint x -0.13
   kind: lidar
   link: lidar_link
@@ -21,3 +22,62 @@ rgbd:                       # typical indoor depth camera. PROVISIONAL: replace 
   rate_hz: 5
   height: 0.1194            # [m] camera above the floor: base_joint z (0.0325 - 0.0131) + camera_joint z 0.1
   obstacle_height: [0.04, 0.40]    # [m] above the floor: lower returns are floor, higher ones pass over the robot
+  color:                    # pictures:=true: the same camera also gives colour pictures, for a 2D-to-3D model (ADR 0005)
+    image: [640, 400]       # px, the same field of view as the depth image
+    fov: 1.5184
+    rate_hz: 2.5            # at 0.45 m/s and 0.75 rad/s: a picture every 0.18 m or 17 deg
+    far: 40.0               # [m] of the exact depth picture that is saved with it (simulation only)
+    cameras: {front: {x: 0.10, y: 0.0, z: 0.1194, yaw: 0.0, up: 0.0}}     # x forward, y left, z above the floor [m]; yaw to the left, up [deg]
+rgbd_mast:                  # the same camera on a short mast (owner 2026-12-23: the robot has ONE camera, in front): it steers and takes the pictures
+  kind: depth
+  link: camera_link
+  pose_in_base: [0.10, 0.0, 0.0]
+  fov: 1.5184
+  range: [0.3, 6.0]
+  image: [320, 200]
+  rate_hz: 5
+  # 0.35 m: below the 0.40 m that is checked for obstacles anyway. 15 deg up: from 16 deg below to 46 deg above the horizon, so 2.4 m high from
+  # 2 m away and 4.4 m (the top of a rack) from 4 m. The price: closer than 1.1 m it does not see what is lower than 0.04 m, closer than 0.9 m
+  # nothing lower than 0.10 m; there only the ultrasonic sensors help. In factory_real nothing is lower than 0.9 m
+  height: 0.35
+  up: 15.0                  # [deg]
+  obstacle_height: [0.04, 0.40]
+  # Margins against the errors of a real camera, chosen on 198 depth pictures of n7_pictures_front5 with the errors below (2026-12-24): a camera that sits
+  # 1 deg further down than believed made 75 % of all directions an obstacle, with these margins 0 %; nothing nearer than 1.5 m was missed. The price:
+  # a box of 0.10 m is seen from 1.5 m instead of 5 m, one of 0.15 m from 3 m
+  min_pixels: 2             # an obstacle needs so many pixels in a column of the picture
+  floor_slack_deg: 1.0      # the lower limit of obstacle_height rises by this angle with the distance
+  # Errors of the simulated camera with camera_noise:=true. PROVISIONAL: typical values of an active stereo camera with a baseline of 95 mm, not measured
+  noise: {baseline_m: 0.095, shift_px: 0.1, own_width: 848, patch_px: 3, bias: 0.01, holes: 0.02, edge: 0.10}
+  color:
+    image: [640, 400]
+    fov: 1.5184
+    rate_hz: 2.5
+    far: 40.0
+    cameras: {front: {x: 0.10, y: 0.0, z: 0.35, yaw: 0.0, up: 15.0}}
+d455_mast:                  # Intel RealSense D455, the camera of the real robot (owner 2026-12-24), on the same mast. [DS] = data sheet 337029-013
+  kind: depth
+  link: camera_link
+  # The depth is measured from the LEFT lens, 47.5 mm beside the tripod screw [DS table 4-19]. With the screw on the middle line of the robot the scan
+  # therefore comes from a frame of its own, which the launch file adds; the robot model stays as it is
+  scan_frame: camera_depth
+  pose_in_base: [0.10, 0.0475, 0.0]
+  fov: 1.5184               # 87 deg x 58 deg at 16:9 [DS table 3-48]
+  range: [0.35, 6.0]        # nearest: 0.35 m at 848 x 480 (0.52 m at 1280 x 720, 0.26 m at 640 x 360) [DS table 4-11]; 6 m: the maker's "ideal" range ends there
+  image: [320, 180]         # the shape of 848 x 480, smaller
+  rate_hz: 5
+  # Lower picture than rgbd_mast: from 13 deg below to 43 deg above the horizon. The floor comes into the picture 1.5 m ahead, a box of 0.10 m 1.1 m ahead
+  height: 0.35              # [m] of the lens, not of the screw: the lens sits 14.5 mm above the underside
+  up: 15.0
+  obstacle_height: [0.04, 0.40]
+  min_pixels: 2             # as rgbd_mast
+  floor_slack_deg: 1.0
+  # [DS table 4-14] promises: distance within 2 %, noise within 2 %, 99 % of the pixels measured, up to 4 m on a good surface. These values make 1 %, 0.9 %
+  # at 4 m, 98 %. near_m: nearer there is no measurement; left_band: the strip on the left that only one lens sees [DS 4.5]
+  noise: {baseline_m: 0.095, shift_px: 0.1, own_width: 848, patch_px: 3, bias: 0.01, holes: 0.02, edge: 0.10, near_m: 0.35, left_band: true}
+  color:                    # the real one: 90 x 65 deg, 1280 x 800, global shutter [DS table 3-19]. The software cuts out the part the network was trained with
+    image: [640, 400]
+    fov: 1.5184
+    rate_hz: 2.5
+    far: 40.0
+    cameras: {front: {x: 0.10, y: -0.0115, z: 0.35, yaw: 0.0, up: 15.0}}     # 59 mm to the right of the left lens (realsense2_description, approximate)

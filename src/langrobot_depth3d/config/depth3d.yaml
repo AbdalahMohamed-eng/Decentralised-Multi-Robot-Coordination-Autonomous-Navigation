@@ -1,0 +1,44 @@
+# 2D pictures -> 3D hall (langrobot_depth3d). ~ is the home folder.
+network:                      # not part of the repository: docs/features/2d-to-3d.md says how to get it
+  python: ~/LangRobot_2d3d/env/bin/python     # Python with PyTorch and transformers; ROS's own Python stays untouched
+  model: ~/LangRobot_2d3d/model               # Depth Anything V2 Metric Indoor Small
+  weights: ~/LangRobot_2d3d/weights.pt        # trained further on our pictures
+  size: [336, 210]            # [px] input, multiples of 14; the size it was trained with
+cloud:                        # tuned 2026-12-24 on 404 pictures of n7_pictures_front5 that are neither in the training nor in the test
+  cube_m: 0.05                # as fine as the map
+  near_m: 0.3
+  far_m: 5.0                  # beyond it the network's error is larger than a cube by far
+  step_px: 4                  # every fourth pixel: 1 cm apart at 1 m, 6 cm at 5 m
+  min_points: 3
+  align_rounds: 3             # pictures correct each other. Points at most 10 cm wrong: 81 -> 84 %; the best possible with one factor is 92 %
+  align_within: 0.25
+  align_points: 200
+  agree: 0.10
+  min_agree: 3                # together with max_through: points at most 10 cm wrong 67 -> 73 %, found 75 -> 74 %
+  max_through: 0.5
+places:                       # the robots' positions drift: lay on top of each other what several robots saw. Chosen on the same 404 pictures
+  rounds: 8                   # 0: take the positions as the robots believed them
+  piece_m: 2.5                # inside such a piece of a robot's way its positions fit together
+  piece_pictures: 12
+  start_m: 0.05               # expected errors: at the start, where the robots were put by hand,
+  start_deg: 0.5
+  believed_m: 0.3             # later (n7_pictures_front5: 0.2 m on average, at most 0.4 m)
+  believed_deg: 1.5
+  pair_weight: 3.0            # so many independent points is one pair of pieces worth. 40 trusted the errors of a real camera too much (2026-12-24)
+  camera_share: 0.01          # every camera may measure up to so much too long or too short; found together with the places. Camera places wrong on a whole hall
+                              # with the errors of a real camera, before / after: n7_pictures_real1 0.130 / 0.065 m, real2 0.089 / 0.043 m (weight 40 without
+                              # this unknown: 0.143 m), front5 0.189 / 0.099 m
+places_model:                 # other values when the depth of the pictures was not saved and the network's distances have to decide: they are 10 % wrong, so
+  camera_share: 0.0           # the network's distances get a factor per picture instead (cloud.align)
+  pair_weight: 3.0            # the pictures count less and the robots' own heading more. Tuning pictures, camera places 0.19 m wrong: 0.12 m (measured depth: 0.01 m)
+  step_deg: 0.05
+  start_deg: 0.3
+  believed_deg: 0.2
+training:                     # values of the training of 2026-12-24
+  batch: 4
+  learn_blocks: 4             # the last 4 of 12 encoder layers and the whole depth head learn, about 40 % of the numbers
+  rate_head: 1.0e-4
+  rate_blocks: 1.0e-5
+  weight_decay: 0.01
+  far_m: 10.0                 # farther pixels do not count: a robot needs what is near
+  check_pictures: 120

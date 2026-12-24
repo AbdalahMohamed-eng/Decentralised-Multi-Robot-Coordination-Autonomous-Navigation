@@ -160,7 +160,7 @@ def install():
 
     class Action(Msg):
         Goal = Msg
-    for pkg, names in (('nav_msgs', ['OccupancyGrid']), ('sensor_msgs', ['LaserScan']),
+    for pkg, names in (('nav_msgs', ['OccupancyGrid', 'Path']), ('sensor_msgs', ['LaserScan']),
                        ('geometry_msgs', ['Point', 'PoseStamped', 'Twist', 'TwistStamped']),
                        ('std_msgs', ['ColorRGBA', 'String']), ('visualization_msgs', ['Marker', 'MarkerArray'])):
         mod(pkg)

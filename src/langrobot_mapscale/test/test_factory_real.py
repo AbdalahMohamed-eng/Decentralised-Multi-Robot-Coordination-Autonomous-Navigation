@@ -88,6 +88,25 @@ def test_everything_a_robot_can_hit_is_drawn_at_its_place(z):
         assert beyond(shape, p).max() <= 0.002, f'{name} at {z} m: drawn {beyond(shape, p).max():.3f} m outside its contact outline'
 
 
+def test_steel_is_worn():
+    """A 2D-to-3D model needs something to hold on to. The pictures of n7_pictures_front1 (2026-12-23) showed brand-new steel: git had put the new
+    surfaces into factory_plant, whose old files were the same."""
+    import cv2
+    for name in ('yellowsteel', 'bluesteel', 'orangesteel', 'greysteel', 'greymachine'):
+        img = cv2.imread(os.path.join(WORLDS, 'factory_real', 'textures', f'{name}.jpg'), cv2.IMREAD_GRAYSCALE)
+        assert img.shape == (1024, 1024), name                             # 1 m of steel, 1 mm per pixel
+        half = cv2.resize(img, (512, 512), interpolation=cv2.INTER_AREA)
+        strong = cv2.cornerMinEigenVal(half, 5) > 4e-4
+        tiles = [strong[r:r + 64, c:c + 64].any() for r in range(0, 512, 64) for c in range(0, 512, 64)]
+        assert np.mean(tiles) > 0.8, f'{name}: only {np.mean(tiles):.0%} of the surface has marks'
+
+
+def test_no_light_marker_in_the_pictures():
+    """Gazebo draws a green marker at every light, also into camera and depth pictures (n7_pictures_check2 2026-12-23)."""
+    lights = list(ET.parse(REAL).getroot().iter('light'))
+    assert len(lights) == 6 and all(li.findtext('visualize') == 'false' for li in lights)
+
+
 def test_nothing_without_contact_hangs_low():
     tri = triangles()
     assert tri['roof'][:, :, 2].min() > 2.5

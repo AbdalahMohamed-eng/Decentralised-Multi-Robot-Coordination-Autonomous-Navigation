@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>langrobot_depth3d</name>
+  <version>0.1.0</version>
+  <description>Turns the colour pictures of a run into a 3D model of the hall: depth from single pictures, joined into one cloud.</description>
+  <maintainer email="dev@langrobot.local">LangRobot</maintainer>
+  <license>Apache-2.0</license>
+  <exec_depend>langrobot_mapscale</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <test_depend>python3-pytest</test_depend>
+  <export><build_type>ament_python</build_type></export>
+</package>

@@ -28,6 +28,8 @@ START_SD = math.radians(0.5)  # error of the known start heading
 DRIFT_SD = math.radians(0.35)     # per sqrt(m): recorded 1 to 10 deg after 50 to 190 m (n4_rgbd_c8, c9)
 DRIFT_TURN_SD = math.radians(0.35)    # per sqrt(rad) turned: scale error of the gyro
 BETTER = 0.7                  # a teammate's w is taken over when its standard deviation is below this share of the own one
+AGREE_SHARE = 0.05            # of the way to the team's mean, per message (1 a second from every robot): after some seconds all hold the same w
+HEARD_LOOKS = 300             # own messages heard until a silent teammate's value no longer counts
 LEARN = 6                     # walls that must agree before w counts as known
 AGREE = math.radians(3.0)
 GATE = 3.0                    # standard deviations
@@ -77,6 +79,7 @@ class WallHeading:
         self.p = np.diag([START_SD ** 2, 0.0])              # covariance of (c, w)
         self.first = deque(maxlen=RELEARN)                  # directions seen while w is unknown, or refused since the last wall that fitted
         self.used, self.refused, self.relearned = 0, 0, 0
+        self.team, self.heard = {}, 0                       # teammate -> (w, sd, when heard)
         self.way, self.looked, self.counted = 0.0, -math.inf, -math.inf     # [m] driven so far, at the last look, at the last counted refusal
 
     def moved(self, way: float, turned: float) -> None:
@@ -113,12 +116,24 @@ class WallHeading:
             self.p[0, 0] = max(self.p[0, 0], math.radians(0.1) ** 2)
         return total
 
-    def tell(self, w: float, sd: float) -> None:
-        """A teammate's wall direction in this robot's odometry frame. It is taken over, not averaged: averaging would count the same walls again and
-        again when the robots repeat their messages."""
-        if sd > 0.0 and math.isfinite(w) and (self.w is None or sd < BETTER * self.sd):
+    def tell(self, w: float, sd: float, who: str = '') -> None:
+        """A teammate's wall direction in this robot's odometry frame. A clearly better one is taken over. Otherwise w moves a little to the mean of the team,
+        weighted by how well each robot knows its own; the own uncertainty stays, because the same messages come again and again. Without that
+        every robot kept a value of its own once all were equally sure: in n7_pictures_front5 (2026-12-23) from -0.8 to 1.1 degrees, for the whole run,
+        and the merged map had double walls 0.3 m apart."""
+        if not (sd > 0.0 and math.isfinite(w)):
+            return
+        self.heard += 1
+        self.team[who] = (w, sd, self.heard)
+        if self.w is None or sd < BETTER * self.sd:
             self.w = quarter(w)
             self.p = np.diag([self.p[0, 0], sd ** 2])
+            return
+        # left out: one that knows clearly less (it takes over a better value itself, as above), and one that is farther off than both can be wrong
+        others = [(d, s ** -2) for d, s in ((quarter(v - self.w), s) for v, s, at in self.team.values() if self.heard - at <= HEARD_LOOKS)
+                  if BETTER * s <= self.sd and abs(d) <= max(GATE * math.hypot(s, self.sd), AGREE)]
+        mean = sum(d * k for d, k in others) / (sum(k for _, k in others) + self.sd ** -2)
+        self.w = quarter(self.w + AGREE_SHARE * mean)
 
     @property
     def sd(self) -> float:

@@ -91,4 +91,11 @@ for r, c in sorted((a.get('region_compliance') or {}).items()):
           f"{c.get('pct_transit')} %)")
 PY
 # the collective map of all robots' LiDAR and the "part done" checklist (owner 2026-12-21 evening)
-python3 "$PKG/eval/final_map.py" "$RUN"
+python3 "$PKG/eval/final_map.py" "$RUN"; done_rc=$?
+# pictures:=true: the data set for a 2D-to-3D model, with its checks (report.json)
+if [ -d "$RUN/pictures" ]; then
+  echo "== pictures: data set and checks (some minutes)"
+  nice -n 10 python3 "$PKG/eval/pictures_dataset.py" "$RUN" > "$RUN/pictures.log" 2>&1 || echo "the data set could not be made, see $RUN/pictures.log" >&2
+  tail -n 60 "$RUN/pictures.log"
+fi
+exit $done_rc

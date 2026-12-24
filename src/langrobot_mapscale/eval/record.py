@@ -151,6 +151,9 @@ class Recorder(Node):
             if keys and k not in keys:
                 continue
             o = m.info.origin.position
+            if len(m.data) != m.info.height * m.info.width:          # one bad message must not end the recording of the whole run
+                self.get_logger().error(f'map {k!r}: {len(m.data)} cells for {m.info.height} x {m.info.width}: not saved')
+                continue
             data[k] = np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width)
             data[k + '_info'] = np.array([m.info.resolution, o.x, o.y])
         if data:

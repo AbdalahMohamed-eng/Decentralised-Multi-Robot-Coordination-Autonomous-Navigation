@@ -105,6 +105,19 @@ def test_make_way_goal_is_reachable_and_off_the_route():
     assert nowhere is not None                                             # no preferred spot: any reachable one
 
 
+def test_a_robot_that_looks_the_wrong_way_drives_away_and_comes_back():
+    """Offline 2026-12-24: a robot stood 8 cm from the last place of the picture round and looked elsewhere; no goal was possible, 19 pieces stayed open."""
+    fm, xp = room(), alloc.explore_params()
+    offer = {'x': 10.0, 'y': 5.0, 'yaw': math.pi / 2, 'gain': 8.0, 'at': [10.0, 7.0]}
+    here = (10.0, 4.95, -math.pi / 2)
+    assert alloc.view_goal(fm, here, [], xp, [offer], 0.3, 4.0) is None
+    i, spot, way = alloc.run_up_goal(fm, here, [], xp, [offer])
+    assert i == 0 and way > 0 and alloc.RUN_UP_M[0] <= math.dist(spot[:2], (10.0, 5.0)) <= alloc.RUN_UP_M[1]
+    assert abs(math.remainder(spot[2] - math.atan2(5.0 - spot[1], 10.0 - spot[0]), 2 * math.pi)) < 1e-6          # it looks at the place
+    assert alloc.view_goal(fm, spot, [], xp, [offer], 0.3, 4.0) is not None                                       # and gets there from it
+    assert alloc.run_up_goal(fm, (3.0, 5.0, 0.0), [], xp, [offer]) is None                                        # far away: that is not the reason
+
+
 def test_only_the_own_open_regions_frontiers_are_ranked():
     fm, xp = room(), alloc.explore_params()
     fm.grid.state[:, 150:] = 0                                              # unknown on the right: one frontier

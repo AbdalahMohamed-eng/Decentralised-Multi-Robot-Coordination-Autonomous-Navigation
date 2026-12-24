@@ -22,8 +22,10 @@ def eval_script(root: str, name: str) -> str:
 
 
 def explore(root: str, cfg: RunConfig, layout: str, name: str, tests: bool = False, video: bool = False) -> Command:
-    env = {'N': str(cfg.robots), 'WORLD': WORLDS[cfg.world].name, 'LAYOUT': layout, 'SENSOR': cfg.sensor,
-           'RTF': f'{cfg.real_time_factor:g}', 'ARGS': f'div_direction:={cfg.direction}', 'TESTS': str(int(tests)),
+    env = {'N': str(cfg.robots), 'WORLD': WORLDS[cfg.world].name, 'LAYOUT': layout, 'SENSOR': cfg.profile,
+           'RTF': f'{cfg.real_time_factor:g}', 'ARGS': f'div_direction:={cfg.direction}' + (' pictures:=true' if cfg.pictures else '')
+           + (' camera_noise:=true' if cfg.camera_errors else ''),
+           'TESTS': str(int(tests)),
            'VIDEO': str(int(video))}
     if cfg.watch:
         env.update(WATCH='1', RECORD='0')
@@ -34,7 +36,7 @@ def explore(root: str, cfg: RunConfig, layout: str, name: str, tests: bool = Fal
 def preview(root: str, cfg: RunConfig, layout: str, out: str) -> Command:
     x, y, yaw = layout.split('@')[1].split(',')
     return Command(['python3', eval_script(root, 'fastsim.py'), '--world', WORLDS[cfg.world].name, '--layout', layout, '-n', str(cfg.robots),
-                    '--sensor', cfg.sensor, '--limit', str(cfg.limit_s), '--param', f'div_direction={cfg.direction}', '--png', out],
+                    '--sensor', cfg.profile, '--limit', str(cfg.limit_s), '--param', f'div_direction={cfg.direction}', '--png', out],
                    note=f'plays the mission without Gazebo, start at x {x} m, y {y} m, heading {yaw} deg')
 
 
@@ -63,6 +65,15 @@ def change_formation(cfg: RunConfig) -> Command:
                    {'ROS_DOMAIN_ID': '0', 'ROS_LOCALHOST_ONLY': '1'}, 'sends the formation to the running leader-follower simulation')
 
 
+def to_3d(root: str, run: str, source: str, every: int, python: str) -> Command:
+    """python: the one with PyTorch; ROS's own is enough for the depth that the camera measured."""
+    src = os.path.join(root, 'src')
+    argv = [python if source == 'model' else 'python3', '-m', 'langrobot_depth3d.convert', run, '--source', source]
+    return Command(argv + (['--every', str(every)] if every > 1 else []),
+                   {'PYTHONPATH': ':'.join(os.path.join(src, p) for p in ('langrobot_depth3d', 'langrobot_mapscale'))},
+                   'joins the pictures of a run into one 3D model of the hall')
+
+
 def build() -> Command:
     return Command(['colcon', 'build', '--base-paths', 'src'], note='builds every package of this repository')
 
@@ -73,5 +84,7 @@ def tests(root: str) -> list:
     return [Command(['bash', eval_script(root, 'test_fast.sh')], note='mapping, sector division, safety'),
             Command(['python3', '-m', 'pytest', '-q', '-p', 'no:cacheprovider', os.path.join(src, 'langrobot_formation', 'test')],
                     note='formations, followers, assembly'),
+            Command(['python3', '-m', 'pytest', '-q', '-p', 'no:cacheprovider', os.path.join(src, 'langrobot_depth3d', 'test')],
+                    note='pictures to 3D'),
             Command(['python3', '-m', 'pytest', '-q', '-p', 'no:cacheprovider', os.path.join(src, 'langrobot_cli', 'test')],
                     note='this command')]

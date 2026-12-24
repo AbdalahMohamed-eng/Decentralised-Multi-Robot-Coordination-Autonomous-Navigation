@@ -706,7 +706,8 @@ def test_robot_is_called_off_when_its_frontier_is_gone(allocator_mod):
     sent, claims = [], {'robot7': SimpleNamespace(ident=9, centroid=(18.6, 8.5), granted=0.0),
                         'robot1': SimpleNamespace(ident=8, centroid=(3.0, 3.0), granted=0.0),
                         'robot2': SimpleNamespace(ident=7, centroid=(18.6, 8.5), granted=0.0)}
-    me = SimpleNamespace(strategy='sector_division', visit_ids={7: ('robot2', 1)}, make_way_ids={}, measure_ids={}, nudge_ids={}, convoy_ids={}, gone={},
+    me = SimpleNamespace(strategy='sector_division', visit_ids={7: ('robot2', 1)}, make_way_ids={}, measure_ids={}, nudge_ids={}, view_ids={},
+                         convoy_ids={}, gone={},
                          registry=SimpleNamespace(claims=claims, release=claims.pop), now=lambda: 30.0, counts={'released': {}}, note=lambda **k: None,
                          assign_pub=SimpleNamespace(publish=sent.append))
     # the second one has moved by 2.8 m (n7_rel_r18)

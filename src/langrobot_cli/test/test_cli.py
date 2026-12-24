@@ -55,9 +55,48 @@ def test_many_camera_robots_get_a_slower_simulation():
     assert RunConfig(sensor='rgbd', robots=2).real_time_factor == RunConfig(robots=2).real_time_factor
 
 
+def test_pictures_need_camera_robots():
+    with pytest.raises(ConfigError, match='--sensor rgbd'):
+        RunConfig(pictures=True)
+    c = commands.explore('/r', RunConfig(sensor='rgbd', pictures=True), 'l', 'n')
+    assert c.env['SENSOR'] == 'rgbd_mast'                      # the one camera sits higher and looks slightly up
+    assert c.env['ARGS'] == 'div_direction:=vertical pictures:=true' and 'pictures' not in commands.explore('/r', RunConfig(), 'l', 'n').env['ARGS']
+
+
+def test_the_simulated_camera_can_make_the_errors_of_a_real_one():
+    c = commands.explore('/r', RunConfig(sensor='rgbd', pictures=True, camera_errors=True), 'l', 'n')
+    assert c.env['ARGS'].endswith('pictures:=true camera_noise:=true')
+    with pytest.raises(ConfigError, match='--pictures'):
+        RunConfig(sensor='rgbd', camera_errors=True)
+
+
+def test_the_camera_of_the_real_robot():
+    """Always on its mast, with or without pictures; the simulation is as slow as with the other camera; and it says that it has not run yet."""
+    c = RunConfig(sensor='d455', camera_errors=True)
+    assert commands.explore('/r', c, 'l', 'n').env['SENSOR'] == 'd455_mast' == RunConfig(sensor='d455', pictures=True).profile
+    assert c.real_time_factor == RunConfig(sensor='rgbd').real_time_factor and any('D455' in w for w in c.warnings())
+    assert RunConfig(sensor='rgbd').profile == 'rgbd' and RunConfig().profile == 'lidar'
+
+
+def test_a_run_becomes_a_3d_model(tmp_path, monkeypatch, repo, capsys):
+    run = tmp_path / '20261224' / 'sector_division' / 'my_run'
+    run.mkdir(parents=True)
+    monkeypatch.setenv('LANGROBOT_RUNS', str(tmp_path))
+    for name in ('my_run', str(run)):                          # by its name or by its folder
+        assert main.main(['to-3d', name, '--source', 'sensor', '--dry-run']) == 0
+        out = capsys.readouterr().out
+        assert f'python3 -m langrobot_depth3d.convert {run} --source sensor' in out
+    assert main.main(['to-3d', 'my_run', '--every', '3', '--dry-run']) == 0
+    assert 'python -m langrobot_depth3d.convert' in capsys.readouterr().out       # the Python that has PyTorch
+    for wrong in (['no_such_run'], ['my_run', '--every', '0']):
+        assert main.main(['to-3d', *wrong]) == 2
+    assert repo == []
+
+
 def test_untested_choices_are_named():
     assert any('plant' in w for w in RunConfig(world='plant').warnings())
     assert any('camera' in w for w in RunConfig(sensor='rgbd', world='factory').warnings())
+    assert not any('camera' in w for w in RunConfig(sensor='rgbd', world='factory', pictures=True).warnings())
     assert RunConfig(sensor='rgbd', robots=1).warnings() == []
     assert RunConfig(direction='vertical').warnings() == []
 

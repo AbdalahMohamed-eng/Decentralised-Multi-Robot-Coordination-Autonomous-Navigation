@@ -127,3 +127,32 @@ def test_the_correction_turns_the_odometry_from_now_on():
     o.turn(90 * DEG)
     x, y, yaw = o.on_wheels(0.2, 0.8, 0.0, 0.4)
     assert (x, y, yaw) == pytest.approx((0.4, 0.4, 90 * DEG), abs=1e-6)
+
+
+def test_the_team_agrees_on_one_direction():
+    """n7_pictures_front5 2026-12-23: all robots equally sure, each with its own direction from -0.8 to 1.1 deg, for 700 s: double walls in the merged map."""
+    own = [0.07, 0.61, 0.54, 1.13, 0.28, -0.81, 0.62]
+    team = [wh.WallHeading() for _ in own]
+    for robot, w in zip(team, own, strict=True):
+        robot.w, robot.p = math.radians(w), np.diag([math.radians(0.3) ** 2, math.radians(0.4) ** 2])
+    for _ in range(40):                                              # 40 s, everybody tells everybody once a second
+        said = [(r.w, r.sd) for r in team]
+        for i, r in enumerate(team):
+            for k, (w, sd) in enumerate(said):
+                if k != i:
+                    r.tell(w, sd, f'robot{k + 1}')
+    got = [math.degrees(r.w) for r in team]
+    assert max(got) - min(got) < 0.02 and got[0] == pytest.approx(sum(own) / 7, abs=0.02)
+    assert all(r.sd == pytest.approx(math.radians(0.4)) for r in team)           # hearing the same again makes nobody surer
+
+
+def test_a_robot_that_is_unsure_hardly_moves_the_others_and_a_silent_one_is_forgotten():
+    a = wh.WallHeading()
+    a.w, a.p = 0.0, np.diag([1e-5, math.radians(0.3) ** 2])
+    for _ in range(100):
+        a.tell(math.radians(4.0), math.radians(3.0), 'robot2')
+    assert abs(math.degrees(a.w)) < 0.06
+    a.tell(math.radians(2.0), math.radians(0.3), 'robot3')           # said once, then silent
+    for _ in range(wh.HEARD_LOOKS + 200):
+        a.tell(0.0, math.radians(0.3), 'robot4')
+    assert abs(math.degrees(a.w)) < 0.01

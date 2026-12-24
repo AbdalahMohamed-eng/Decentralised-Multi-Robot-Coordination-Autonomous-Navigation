@@ -72,6 +72,18 @@ GONE_RADIUS_M = 6.0            # [m] nothing left to see this close to where the
 REST_TICKS = 2                 # cooperative phase: a robot without a candidate is looked at again after this many ticks
 WALLED_IN_TICKS = 5            # PROVISIONAL: ticks without a reachable goal before a robot creeps out (cooperative phase)
 WALLED_IN_PAUSE = 60           # PROVISIONAL: ticks until it gets NUDGE_TRIES new tries; the map around it changes meanwhile
+VIEW_IDLE_TICKS = 2            # ticks without a frontier to go to before a robot takes a place of the picture round
+VIEW_PER_TICK = 2              # robots that are ranked for the picture round per tick (0.15 s each)
+VIEW_TRIES = 2                 # goals per place and direction, reached or not
+VIEW_AT_M = 0.30               # [m] the goal may be this far from the offered place
+VIEW_HEAD_START_M = 4.0        # [m] a place is worth gain / (way + this): near places first, but not for a few facets
+VIEW_STALL_GOALS = 3           # x team size: that many finished goals without 1 % more ready facets end the round
+VIEW_NEAR_M = 0.0              # [m] with 4: a robot that still explores photographs a place this near first. OFF: offline in the warehouse, mean of 3 start
+#                                formations, 570 instead of 449 s and 569 instead of 535 m of way (95 instead of 92 % finished); six small halls: 9 % less way
+VIEW_NEAR_FACETS = 12          # only when this many facets (3 m of outline) wait there; with 8, small rests stay everywhere (93 instead of 95 % finished)
+VIEW_RUN_UPS = 2               # per place and direction: a robot that stands there but looks elsewhere drives away first (alloc.run_up_goal)
+VIEW_STUCK_S = 30.0            # [s] places are left, nobody drives, nobody can reach one: the round ends. All robots are asked 3 times in that time
+VIEWS_SILENT_S = 30.0          # [s] no word from view_planner.py for so long: the mission ends without it
 VISIT_BLOCKED_MAX = 4          # visits of one region that teammates may block before a blocked one counts as a try
 DEFAULT_INSIDE_VIEW_M = 11.0   # PROVISIONAL [m]: LiDAR range 12 m minus 1 m (see alloc.rank prefer_view)
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -140,6 +152,7 @@ class Allocator(Node):
         self.xp.view_distance = min(self.xp.view_distance, sensor_range - 1.0)
         self.div_inside_view_m = min(self.div_inside_view_m, sensor_range - 1.0)
         # sector_division: drive at least this far per goal where the space allows it (alloc.rank min_hop)
+        self.reverse = bool(d('nav_reverse', False).value)              # the robots can back out (launch nav_reverse): alloc.rank reverse
         self.curve_radius = float(d('curve_radius_m', 0.0).value)       # forward camera (launch: 0.7): count the loops (alloc.rank)
         self.div_min_hop_m = min(float(d('div_min_hop_m', sector_division.DEFAULT_MIN_HOP_M).value), sensor_range / 2)
         self.visit_blocked = {}                         # region id -> visits a teammate blocked (not counted as tries)
@@ -160,6 +173,12 @@ class Allocator(Node):
         self.looked_at = set()          # keys of frontiers a robot has reached a goal for (alloc.rank closer)
         self.failed_at = {}             # robot -> (x, y) where its last goal failed (forgive)
         self.nudge_ids, self.idle_ticks, self.nudges_left = {}, {}, {}
+        # picture round (view_planner.py): claim id -> place key; place key -> goals given for it; ticks without other work
+        self.view_ids, self.view_tries, self.view_wait = {}, {}, {}
+        self.views, self.view_over, self.view_mark, self.view_since, self.view_last = None, None, (0, 0), None, -1e9
+        self.view_round, self.view_time = bool(d('view_round', False).value), float(d('view_time_s', 900.0).value)
+        self.run_ups = {}                                # place key -> how often a robot drove away to come back to it
+        self.view_near, self.view_stuck = float(d('view_near_m', VIEW_NEAR_M).value), None
         self.back_off = set()           # robots whose make-way move failed: they creep away from the nearest teammate
         self.waits_for = {}              # blocked robot -> make-way claim id it waits for (no goal until that move ends)
         self.make_way_m = float(d('div_make_way_m', sector_division.DEFAULT_MAKE_WAY_M).value)
@@ -192,6 +211,8 @@ class Allocator(Node):
         self.poses, self.status = {}, {}
         self.counts = {'granted': 0, 'released': {}, 'no_work_cycles': {n: 0 for n in self.names},
                        'extractions': 0, 'refusals': 0, 'grants_refused_by_registry': 0}
+        if self.view_round:
+            self.counts.update(view_grants=0, view_results={})
         if self.strategy == 'bands':
             self.counts.update(convoy_grants=0, convoy_results={}, convoy_wait_cycles={n: 0 for n in self.names})
         if self.strategy == 'sector_division':
@@ -219,6 +240,8 @@ class Allocator(Node):
             self.create_subscription(String, '/team/bands', self.on_bands, LATCHED)
         if self.strategy in ('sector', 'bands'):
             self.sector_pub = self.create_publisher(String, '/team/sectors_active', LATCHED)
+        if self.view_round:
+            self.create_subscription(String, '/team/views', self.on_views, LATCHED)
         if self.strategy == 'sector_division':
             self.create_subscription(String, '/team/division', self.on_division, LATCHED)
             self.sector_pub = self.create_publisher(String, '/team/division_active', LATCHED)
@@ -240,7 +263,7 @@ class Allocator(Node):
             claim = self.registry.claims.get(robot)
             if claim is not None:
                 self.registry.release(robot)
-                for ids in (self.convoy_ids, self.make_way_ids, self.measure_ids, self.visit_ids, self.nudge_ids):
+                for ids in (self.convoy_ids, self.make_way_ids, self.measure_ids, self.visit_ids, self.nudge_ids, self.view_ids):
                     ids.pop(claim.ident, None)
                 self.counts['released']['LOST'] = self.counts['released'].get('LOST', 0) + 1
                 self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': claim.ident})))
@@ -331,6 +354,21 @@ class Allocator(Node):
             self.counts.setdefault('nudge_results', {})
             self.counts['nudge_results'][result] = self.counts['nudge_results'].get(result, 0) + 1
             self.note(event='nudge_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''))
+            return
+        if claim.ident in self.view_ids:                # a place of the picture round: no frontier
+            key, self.view_last = self.view_ids.pop(claim.ident), self.now()
+            if key is None:                             # only the run-up to a place
+                r = self.counts.setdefault('run_up_results', {})
+                r[result] = r.get(result, 0) + 1
+                self.note(event='run_up_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''), goal=claim.goal)
+                return
+            self.counts['view_results'][result] = self.counts['view_results'].get(result, 0) + 1
+            if result in ('BLOCKED', 'DECLINED'):       # a teammate was in the way: that says little about the place
+                self.view_tries[key] = self.view_tries.get(key, 1) - 0.5
+            elif result != 'SUCCEEDED':
+                self.blacklist.add(robot, claim.goal[:2], self.now())
+            self.note(event='view_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''),
+                      held_s=round(self.now() - claim.granted, 1), goal=claim.goal)
             return
         if claim.ident in self.visit_ids:               # a visit order: no frontier; a failed spot is black-listed
             _, k = self.visit_ids.pop(claim.ident)
@@ -447,6 +485,7 @@ class Allocator(Node):
                 self.blacklist.add(robot, claim.goal[:2], now)
             self.visit_ids.pop(claim.ident, None)        # an expired visit spot was black-listed above
             self.nudge_ids.pop(claim.ident, None)
+            self.view_ids.pop(claim.ident, None)
             self.note(event='expire', robot=robot, id=claim.ident, held_s=round(now - claim.granted, 1))
         if not self.started or self.map_msg is None:
             return False
@@ -516,7 +555,8 @@ class Allocator(Node):
             ranked = alloc.rank(fm, self.poses[robot], mates, self.xp, self.blacklist.active(robot, now),
                                 self.gain_weight, gains, prefer=prefer, outside=outside[robot],
                                 prefer_view=self.div_inside_view_m if prefer is not None else None, only=only,
-                                face=self.face, curve_radius=self.curve_radius, min_hop=self.div_min_hop_m if self.strategy == 'sector_division' else 0.0,
+                                face=self.face, curve_radius=self.curve_radius, reverse=self.reverse,
+                                min_hop=self.div_min_hop_m if self.strategy == 'sector_division' else 0.0,
                                 closer={i for i, k in enumerate(fm.keys) if tuple(k) in self.looked_at}
                                 if self.strategy == 'sector_division' else ())
             if prefer is not None and self.div_goal_strict:
@@ -548,6 +588,7 @@ class Allocator(Node):
         if regional:
             idle = self.dispatch_nudges(idle, cands, now)
         elif self.cooperative:
+            idle = self.dispatch_views(idle, cands, fm, now)
             idle = self.free_walled_in(idle, cands, fm, now)
         if self.sectors is not None and not self.cooperative:
             done_before = set(self.sectors.done)
@@ -589,6 +630,8 @@ class Allocator(Node):
                        'all_done': bool(self.strategy == 'sector_division' and self.sectors is not None
                                         and self.sectors.div_json is not None and len(self.sectors.done) == self.sectors.n
                                         and not (self.cooperative and any(g >= alloc.MIN_GAIN_M2 for g in self.work_gains(fm))))}
+        if self.view_round:                              # the mission is not over while there is something to photograph
+            self.view_report(bool(grants), now)
         given = {r for r, *_ in grants}
         for robot, i, cost, goal in grants:
             f = fm.frontiers[i]
@@ -967,6 +1010,104 @@ class Allocator(Node):
                 idle = [r for r in idle if r != robot]
         return idle
 
+    # ------------------------------------------------------------ picture round
+    def on_views(self, msg):
+        self.views = dict(json.loads(msg.data), heard=self.now())
+
+    def open_views(self):
+        """The offered places that have not been given VIEW_TRIES times: [(key, offer)]."""
+        v = self.views
+        if not self.view_round or self.view_over or v is None or self.now() - v['heard'] > VIEWS_SILENT_S:
+            return []
+        keys = [(round(o['x'] / 0.5), round(o['y'] / 0.5), round(math.degrees(o['yaw']) / 30.0) % 12) for o in v['offers']]
+        return [(k, o) for k, o in zip(keys, v['offers'], strict=True) if self.view_tries.get(k, 0) < VIEW_TRIES]
+
+    def dispatch_views(self, idle, cands, fm, now):
+        """Robots with nothing left to explore take pictures of what has not been seen from enough sides (views.py). The offered place with
+        the most facets per metre of way, kept free of the other claims. A robot that still explores does so only for many facets close to it
+        (view_near_m), before it drives on. Returns the idle robots that got none."""
+        offers = self.open_views()
+        for robot in self.names:
+            self.view_wait[robot] = self.view_wait.get(robot, 0) + 1 if robot in idle and not cands.get(robot) else 0
+        ranked = 0
+        for robot in sorted(idle, key=lambda r: -self.view_wait[r]):
+            if not offers or ranked >= VIEW_PER_TICK:
+                break
+            waits, near = self.view_wait[robot] >= VIEW_IDLE_TICKS, self.view_near if cands.get(robot) else 0.0
+            if not waits and near <= 0:
+                continue
+            free = [(k, o) for k, o in offers if not self.registry.owner_near((o['x'], o['y']), ignore=robot)]
+            if near:
+                here = self.poses[robot]
+                free = [(k, o) for k, o in free if o['gain'] >= VIEW_NEAR_FACETS and math.dist((o['x'], o['y']), here[:2]) <= near]
+                if not free:
+                    continue
+            ranked += 1
+            mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
+            best = alloc.view_goal(fm, self.poses[robot], mates, self.xp, [o for _, o in free], VIEW_AT_M, VIEW_HEAD_START_M,
+                                   self.blacklist.active(robot, now)) if free else None
+            if near and (best is None or best[2] > near):
+                continue                                 # it explores on
+            run_up = False
+            if best is None:
+                turn = [(k, o) for k, o in free if self.run_ups.get(k, 0) < VIEW_RUN_UPS]
+                best = alloc.run_up_goal(fm, self.poses[robot], mates, self.xp, [o for _, o in turn], self.blacklist.active(robot, now)) if turn else None
+                if best is None:
+                    self.view_wait[robot] = 0            # the others first; its turn comes again
+                    continue
+                run_up, free = True, turn
+            (key, offer), goal, way = free[best[0]], best[1], best[2]
+            claim = self.registry.grant(robot, goal[:2], goal, now, radius=alloc.TRANSIT_RADIUS)
+            if claim is None:
+                self.counts['grants_refused_by_registry'] += 1
+                continue
+            self.view_ids[claim.ident] = None if run_up else key
+            tries, count = (self.run_ups, 'view_run_ups') if run_up else (self.view_tries, 'view_grants')
+            tries[key] = tries.get(key, 0) + 1
+            self.counts[count] = self.counts.get(count, 0) + 1
+            self.counts['view_grants_near'] = self.counts.get('view_grants_near', 0) + bool(near)
+            msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in goal], 'centroid': offer['at'], 'gain_m2': 0.0,
+                   'cost': round(way, 2), 'lease_s': alloc.LEASE_S, 'kind': 'view', 'facets': offer['gain']}
+            self.assign_pub.publish(String(data=json.dumps(msg)))
+            self.note(event='run_up' if run_up else 'view_grant', **msg, ready=self.views['ready'], possible=self.views['possible'])
+            idle = [r for r in idle if r != robot]
+            offers = [(k, o) for k, o in offers if k != key]
+        return idle
+
+    def view_report(self, exploring, now):
+        """Keeps the mission open while places are offered, and ends the round when it no longer helps: no 1 % of progress during
+        VIEW_STALL_GOALS goals per robot, nobody can reach what is left (offline mission 2026-12-24: the last pictures at 578 s, the robots
+        stood until 893 s and would have for longer), or view_time_s after the last frontier was given to a robot."""
+        v, done = self.views, sum(self.counts['view_results'].values())
+        if v is not None and v['ready'] >= self.view_mark[0] + max(1, 0.01 * v['possible']):
+            self.view_mark = (v['ready'], done)
+        if exploring:
+            self.view_since = None
+        elif self.view_since is None:
+            self.view_since = now
+        if exploring or self.registry.claims or not self.open_views():
+            self.view_stuck = None
+        elif self.view_stuck is None:
+            self.view_stuck = now
+        if not self.view_over:
+            if self.view_stuck is not None and now - self.view_stuck > VIEW_STUCK_S:
+                self.view_over = 'nobody can reach the rest'
+            elif done - self.view_mark[1] >= VIEW_STALL_GOALS * len(self.names):
+                self.view_over = 'no progress'
+            elif self.view_since is not None and now - self.view_since > self.view_time:
+                self.view_over = 'time'
+            if self.view_over:
+                self.note(event='view_round_over', why=self.view_over)
+                self.get_logger().info(f'picture round over: {self.view_over}')
+        left = len(self.open_views())
+        # the planner has not answered yet, or not since the last picture was taken
+        waiting = not self.view_over and (self.elapsed(now) < VIEWS_SILENT_S if v is None else
+                                          v['t'] < self.view_last + 1.0 and now - self.view_last < VIEWS_SILENT_S)
+        self.report['candidates'] += max(left, int(waiting))
+        self.report['all_done'] = bool(self.report['all_done'] and not left and not waiting)
+        self.report['views'] = {'left': left, **({} if v is None else {k: v[k] for k in ('ready', 'possible', 'facets', 'pictures')})}
+        self.counts['views'] = dict(self.report['views'], over=self.view_over)
+
     def nudge(self, robot, direction, now):
         """One short creep (explorer NUDGE) ahead (1) or back (-1), as a goal of kind 'nudge'. False: it holds a claim."""
         here = self.poses[robot]
@@ -986,7 +1127,7 @@ class Allocator(Node):
         Run n7_real_all1 2026-12-22: the map was complete at 620 s, robot7 drove on to its goal until 644 s, the mission ended at 660 s."""
         if self.strategy != 'sector_division':
             return
-        special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids)
+        special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids, self.view_ids)
         now, there = self.now(), [f.centroid for f, g in zip(fm.frontiers, fm.gain_m2, strict=False) if g >= alloc.MIN_GAIN_M2]
         for robot, c in list(self.registry.claims.items()):
             if any(c.ident in s for s in special) or any(math.dist(c.centroid, f) <= GONE_RADIUS_M for f in there):

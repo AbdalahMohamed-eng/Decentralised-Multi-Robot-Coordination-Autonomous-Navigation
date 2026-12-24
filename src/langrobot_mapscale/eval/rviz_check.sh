@@ -22,7 +22,10 @@ mkdir -p "$OUT"
 echo "wall_s,pid,cpu_s,rss_kb,script,ns" > "$OUT/proc_cpu.csv"
 exec 9>"$LANGROBOT_LOCK"
 flock -n 9 || { echo "another validation simulation is running" >&2; exit 3; }
-export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-77} ROS_LOCALHOST_ONLY=1 IGN_IP=127.0.0.1 ROS_LOG_DIR=$OUT/ros_log PYTHONUNBUFFERED=1
+# config/dds_one_computer.xml keeps the messages on this computer, as ROS_LOCALHOST_ONLY=1 does; with that variable set the ROS layer would add its own shared
+# memory with the standard values
+export FASTRTPS_DEFAULT_PROFILES_FILE=$PKG/config/dds_one_computer.xml ROS_LOCALHOST_ONLY=0
+export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-77} IGN_IP=127.0.0.1 ROS_LOG_DIR=$OUT/ros_log PYTHONUNBUFFERED=1
 langrobot_source || exit 1
 get() { local k=$1 d=${!#}; shift; for a in "$@"; do case $a in $k:=*) echo "${a#*:=}"; return;; esac; done; echo "$d"; }
 WN=$(get world "$@" factory)
@@ -54,6 +57,9 @@ python3 "$PKG/eval/manifest.py" "$OUT" "$N" --world "$WORLD" --time-limit "$LIMI
   --div-lateral-report-max-m "$(get div_lateral_report_max_m "$@" 11.5)" --measure-timeout-s "$(get measure_timeout_s "$@" 150.0)" \
   --measure-max-run-m "$(get measure_max_run_m "$@" 30.0)" --measure-max-step-m "$(get measure_max_step_m "$@" 12.0)" \
   --measure-min-step-m "$(get measure_min_step_m "$@" 1.0)" --measure-goal-margin-m "$(get measure_goal_margin_m "$@" 1.0)" \
+  --nav-reverse "$(get nav_reverse "$@" auto)" --pictures "$(get pictures "$@" false)" --picture-step-m "$(get picture_step_m "$@" 0.3)" --picture-turn-deg "$(get picture_turn_deg "$@" 15.0)" \
+  --picture-rule "$(get picture_rule "$@" needed)" --view-near-m "$(get view_near_m "$@" 0.0)" \
+  --view-round "$(get view_round "$@" true)" --view-time-s "$(get view_time_s "$@" 900.0)" \
   --extent-rate-hz "$(get extent_rate_hz "$@" 1.0)" \
   --div-follow-clear-m "$(get div_follow_clear_m "$@" 3.0)" --div-depart-timeout-s "$(get div_depart_timeout_s "$@" 150.0)" \
   --div-reverse-hold-s "$(get div_reverse_hold_s "$@" 3.0)" --div-done-unknown-frac "$(get div_done_unknown_frac "$@" 0.20)" \
@@ -73,10 +79,10 @@ if [ "$(get strategy "$@" coop)" = bands ] && [ -z "$(get rviz_config "$@" '')" 
 if [ "$(get strategy "$@" coop)" = sector_division ] && [ -z "$(get rviz_config "$@" '')" ]; then ARGS+=("rviz_config:=$PKG/rviz/division.rviz"); fi
 { echo "kind: FUNCTIONAL CHECK with RViz (not isolated, not a measurement)"; echo "date: $(date -Is)"
   echo "launch: mapscale.launch.py n:=$N time_limit:=$LIMIT rviz:=$RV gui:=$GZ out_dir:=$OUT ${ARGS[*]}"
-  echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID ROS_LOCALHOST_ONLY=1 RMW_IMPLEMENTATION=$RMW_IMPLEMENTATION"; uptime; echo "$PRE"; } > "$OUT/meta.txt"
+  echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID RMW_IMPLEMENTATION=$RMW_IMPLEMENTATION FASTRTPS_DEFAULT_PROFILES_FILE=$FASTRTPS_DEFAULT_PROFILES_FILE"; uptime; echo "$PRE"; } > "$OUT/meta.txt"
 # SPLIT=1: the start-up of physical robots, one launch per computer (eval/launch_split.sh)
 CMD=(ros2 launch langrobot_mapscale mapscale.launch.py n:=$N)
-[ "${SPLIT:-0}" = 1 ] && { CMD=(bash "$PKG/eval/launch_split.sh" "$N"); echo "start-up: SPLIT (gazebo, station, one launch per robot)" >> "$OUT/meta.txt"; }
+[ "${SPLIT:-0}" = 1 ] && { CMD=(bash "$PKG/eval/launch_split.sh" "$N"); echo "start-up: SPLIT (gazebo, station, one launch per robot) CAMERA_DRIVER=${CAMERA_DRIVER:-0}" >> "$OUT/meta.txt"; }
 setsid "${CMD[@]}" time_limit:=$LIMIT rviz:=$RV gui:=$GZ out_dir:=$OUT "${ARGS[@]}" \
   > "$OUT/launch.log" 2>&1 & L=$!
 # DEV_BAG=1: also records odometry, gyro, scans and the true poses, to replay the camera robots' odometry offline (eval/heading_replay.py)
@@ -99,6 +105,9 @@ while ! field result; do
   # a healthy start takes at most 187 s wall (25 runs of 2026-12-22); n7_rel_r15 stood still for ever: gz_ros2_control lost the answer to
   # its request for robot1's description and blocked Gazebo. sequence.sh starts the run again on exit status 4
   if ! field t_start && [ $el -gt "${START_WAIT_S:-400}" ]; then echo "team never started" | tee -a "$OUT/meta.txt"; rc=4; break; fi
+  # truth.csv is written at every step of the simulated clock from the first second on: when it stands, the start is lost, no need to wait longer
+  if ! field t_start && [ "$(wc -l 2>/dev/null < "$OUT/truth.csv" || echo 0)" -gt 1 ] && [ $(($(date +%s) - $(stat -c %Y "$OUT/truth.csv"))) -gt "${CLOCK_WAIT_S:-90}" ]; then
+    echo "team never started: the simulated clock no longer arrives" | tee -a "$OUT/meta.txt"; rc=4; break; fi
   if [ $el -gt 14400 ]; then echo "wall timeout" | tee -a "$OUT/meta.txt"; rc=1; break; fi
   if [ $audited = 0 ] && field t_start; then
     sleep 30
@@ -137,7 +146,7 @@ sleep 10
 [ "$RV" = true ] && bash "$PKG/eval/rviz_shot.sh" "$OUT/rviz_end.png" >> "$OUT/meta.txt" 2>&1
 # SAVE_MAPS=1: after the stop, while the simulation is still up, save the merged map and every robot's own map with
 # nav2 map_saver (pgm + yaml) into $OUT/maps (first-observer PNG: division.png from score.py)
-if [ "${SAVE_MAPS:-0}" = 1 ]; then
+if [ "${SAVE_MAPS:-0}" = 1 ] && [ $rc != 4 ]; then       # 4: nothing has started, there is no map; the tries would take 7 minutes
   mkdir -p "$OUT/maps"
   for t in /map $(for i in $(seq 1 $N); do echo /robot$i/map; done); do
     f=$OUT/maps/$(echo "${t#/}" | tr / _)
@@ -152,7 +161,11 @@ if [ "${SAVE_MAPS:-0}" = 1 ]; then
   done
 fi
 [ -n "${BAG:-}" ] && { kill -INT "$BAG"; wait "$BAG"; }
-kill -INT $R; wait $R
+# the recorder saves the last map and closes. n7_pictures_real2 (2026-12-24): it hung like every other program of a start that never came to life, and the run
+# waited for it for ever instead of starting again. Saving takes a few seconds
+kill -INT $R; for _ in $(seq 1 90); do kill -0 $R 2>/dev/null || break; sleep 1; done
+kill -0 $R 2>/dev/null && { echo "the recorder did not close in 90 s: KILL" >> "$OUT/meta.txt"; kill -KILL $R; }
+wait $R 2>/dev/null
 # the launch runs in its own process group (setsid): stop the whole group, Gazebo and RViz included
 kill -INT -- -$L; for _ in $(seq 1 30); do kill -0 $L 2>/dev/null || break; sleep 1; done
 kill -0 $L 2>/dev/null && { kill -TERM -- -$L; sleep 5; }

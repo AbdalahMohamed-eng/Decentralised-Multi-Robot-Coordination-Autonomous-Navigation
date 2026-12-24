@@ -17,6 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 RNG = np.random.default_rng(7)
+WEAR = np.random.default_rng(23)      # own numbers for the wear of paint: the crates on the racks stay where they are
 HALL = (30.0, 20.0)
 WALL_H = 6.0
 FONT = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
@@ -34,7 +35,10 @@ class Mesh:
         self.faces = {}
 
     def quad(self, mat, p, uv):
-        self.faces.setdefault(mat, []).append((np.asarray(p, float), np.asarray(uv, float)))
+        uv = np.asarray(uv, float)
+        if mat in WORN:                       # every surface shows another part of the worn paint: no two beams look alike
+            uv = uv + WEAR.random(2)
+        self.faces.setdefault(mat, []).append((np.asarray(p, float), uv))
 
     def box(self, mat, a, b, tile=1.0, faces='xXyYzZ', fit=None):
         """Axis-parallel box from corner a to b. tile: metres per texture repeat; fit: faces that show the whole texture once."""
@@ -114,6 +118,42 @@ def paint(base, h=512, w=512, dirt=5.0, grain=2.5):
     img = np.ones((h, w, 3), np.float32) * np.array(base, np.float32)
     d = noise(h, w, 90, dirt) + noise(h, w, 20, dirt / 2) + RNG.normal(0, grain, (h, w)).astype(np.float32)
     return np.clip(img + d[..., None], 0, 255).astype(np.uint8)
+
+
+def worn(base, n=1024, rust=1.0):
+    """1 x 1 m of used, painted steel: mottled paint, scratches, chips down to primer and rust, grease, small labels. New paint of one colour gives a
+    picture-to-3D model nothing to hold on to, and no factory looks like that."""
+    base = np.array(base, np.float32)
+    dark = float(base.mean()) < 90
+
+    def soft(scale, amp):
+        k = WEAR.normal(0, 1, (n // scale + 2, n // scale + 2)).astype(np.float32)
+        return cv2.resize(k, (n, n), interpolation=cv2.INTER_CUBIC) * amp
+    img = np.ones((n, n, 3), np.float32) * base + (soft(180, 7) + soft(45, 5) + soft(12, 3) + WEAR.normal(0, 2.0, (n, n)).astype(np.float32))[..., None]
+    grease = np.clip(soft(110, 1.0) - 0.9, 0, 1)[..., None]
+    img *= 1 - 0.35 * grease
+    lay = np.zeros((n, n), np.uint8)
+    for _ in range(170):                                             # scratches, 1 to 2 mm wide
+        x, y, a, w = WEAR.integers(0, n), WEAR.integers(0, n), WEAR.normal(0.15, 0.5), WEAR.exponential(70) + 12
+        cv2.line(lay, (int(x), int(y)), (int(x + w * math.cos(a)), int(y + w * math.sin(a))), int(WEAR.integers(90, 230)), int(WEAR.integers(1, 3)), cv2.LINE_AA)
+    k = lay[..., None].astype(np.float32) / 255
+    img = img * (1 - k) + k * ((150, 150, 148) if dark else base * 0.45 + 95 * (base.mean() < 170))
+    for _ in range(int(150 * rust)):                                 # chips: a rim of primer, rust or bare steel inside
+        x, y, r = WEAR.integers(0, n), WEAR.integers(0, n), WEAR.exponential(5) + 2.5
+        a = np.linspace(0, 2 * math.pi, 9, endpoint=False)
+        q = np.stack([x + np.cos(a) * r * WEAR.uniform(0.5, 1.4, 9) * WEAR.uniform(0.6, 1.9), y + np.sin(a) * r * WEAR.uniform(0.5, 1.4, 9)], 1).astype(np.int32)
+        inner = (96, 60, 40) if WEAR.random() < 0.55 else (118, 120, 122)
+        cv2.fillPoly(img, [q], tuple(float(v) for v in np.clip(base * 0.55 + 40, 0, 255)), cv2.LINE_AA)
+        cv2.fillPoly(img, [((q - (x, y)) * 0.7 + (x, y)).astype(np.int32)], tuple(float(v) for v in inner), cv2.LINE_AA)
+    im = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
+    d = ImageDraw.Draw(im)
+    for _ in range(7):                                               # inspection and load labels, 6 x 3 cm
+        x, y, col = int(WEAR.integers(0, n - 70)), int(WEAR.integers(0, n - 36)), [(238, 238, 232), (240, 208, 40), (206, 226, 240)][int(WEAR.integers(0, 3))]
+        d.rectangle((x, y, x + 62, y + 32), fill=col, outline=(40, 40, 40))
+        d.text((x + 4, y + 1), f'{WEAR.integers(100, 999)}', font=font(15), fill=(25, 25, 25))
+        for i in range(12):
+            d.line((x + 5 + 4 * i, y + 19, x + 5 + 4 * i, y + 28), fill=(25, 25, 25), width=int(WEAR.integers(1, 3)))
+    return np.asarray(im)
 
 
 def hazard(h=256, w=256):
@@ -483,11 +523,15 @@ MATERIALS = {
 PLAIN = {'lamp': ((255, 250, 235), 1.0), 'lampgreen': ((40, 210, 80), 0.6), 'lampyellow': ((245, 200, 30), 0.35), 'lampred': ((220, 30, 24), 0.35)}
 
 
+WORN = set(MATERIALS) - {'mesh'}
+
+
 def textures(folder, shapes):
     def save(name, img, q=88):
         Image.fromarray(img).save(os.path.join(folder, f'{name}.jpg'), quality=q)
     for k, (c, _, _) in MATERIALS.items():
-        save(k, paint(c, 256, 256, 6 if k != 'concrete' else 12, 2.5))
+        plain = paint(c, 256, 256, 6 if k != 'concrete' else 12, 2.5)       # also keeps the numbers of RNG for everything after it
+        save(k, worn(c, rust=0.4 if k in ('chrome', 'white', 'concrete') else 1.0) if k in WORN else plain, 82)
     save('hazard', hazard())
     save('wood', wood())
     for i, (c, t) in enumerate((((196, 154, 104), 'LR-2041'), ((178, 134, 86), 'LR-7730'), ((208, 172, 124), 'LR-0318'))):
@@ -566,7 +610,7 @@ def main(src, out):
     fl.quad('floor', [(0, 0, 0.001), (HALL[0], 0, 0.001), (HALL[0], HALL[1], 0.001), (0, HALL[1], 0.001)], [(0, 0), (1, 0), (1, 1), (0, 1)])
     text = open(src).read()
     head = text[text.index("    <physics"):text.index('    <scene>')]
-    lights = ''.join(f"    <light type='point' name='hall_{i}'><pose>{x} {y} 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity>"
+    lights = ''.join(f"    <light type='point' name='hall_{i}'><visualize>false</visualize><pose>{x} {y} 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity>"
                      '<diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant>'
                      '<linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>\n'
                      for i, (x, y) in enumerate([(5, 5), (5, 15), (15, 10), (25, 5), (25, 15)]))
@@ -582,6 +626,7 @@ def main(src, out):
       <grid>0</grid>
     </scene>
     <light type='directional' name='sun'>
+      <visualize>false</visualize>
       <cast_shadows>1</cast_shadows>
       <pose>0 0 20 0 0 0</pose>
       <diffuse>0.75 0.73 0.68 1</diffuse>

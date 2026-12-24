@@ -20,17 +20,18 @@
       <grid>0</grid>
     </scene>
     <light type='directional' name='sun'>
+      <visualize>false</visualize>
       <cast_shadows>1</cast_shadows>
       <pose>0 0 20 0 0 0</pose>
       <diffuse>0.75 0.73 0.68 1</diffuse>
       <specular>0.25 0.25 0.25 1</specular>
       <direction>-0.35 0.3 -0.9</direction>
     </light>
-    <light type='point' name='hall_0'><pose>5 5 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
-    <light type='point' name='hall_1'><pose>5 15 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
-    <light type='point' name='hall_2'><pose>15 10 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
-    <light type='point' name='hall_3'><pose>25 5 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
-    <light type='point' name='hall_4'><pose>25 15 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
+    <light type='point' name='hall_0'><visualize>false</visualize><pose>5 5 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
+    <light type='point' name='hall_1'><visualize>false</visualize><pose>5 15 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
+    <light type='point' name='hall_2'><visualize>false</visualize><pose>15 10 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
+    <light type='point' name='hall_3'><visualize>false</visualize><pose>25 5 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
+    <light type='point' name='hall_4'><visualize>false</visualize><pose>25 15 4.8 0 0 0</pose><cast_shadows>0</cast_shadows><intensity>0.55</intensity><diffuse>1 0.97 0.9 1</diffuse><specular>0.25 0.25 0.25 1</specular><attenuation><range>14</range><constant>0.35</constant><linear>0.08</linear><quadratic>0.02</quadratic></attenuation></light>
     <model name='ground_plane'>
       <static>1</static>
       <link name='link'>

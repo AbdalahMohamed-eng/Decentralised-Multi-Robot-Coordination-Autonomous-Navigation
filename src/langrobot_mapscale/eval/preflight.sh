@@ -20,6 +20,16 @@ if [ -n "$left" ]; then
   echo "$left"
   exit 3
 fi
+# A run that was stopped hard leaves the shared memory of its messages behind (mailboxes and their locks, /dev/shm/*fastrtps_*). n7_pictures_front2
+# (2026-12-23) started with 72 such files: five sixths of the messages were lost, no gyro, and the team never started, twice. "fastdds shm clean" left
+# 56 of them. Removed is only what no process has open (fuser), and only here, where no simulation runs.
+gone=0
+if command -v fuser >/dev/null 2>&1; then
+  for f in /dev/shm/fastrtps_* /dev/shm/sem.fastrtps_*; do
+    [ -e "$f" ] && ! fuser -s "$f" 2>/dev/null && rm -f -- "$f" && gone=$((gone + 1))
+  done
+fi
+[ "$gone" -gt 0 ] && echo "preflight: removed $gone shared-memory files that earlier runs had left behind"
 t0=$(date +%s)
 while :; do
   l1=$(cut -d' ' -f1-3 /proc/loadavg)

@@ -38,6 +38,31 @@ def mismatch(ranges0, pose0, ranges1, pose1, angle_min, angle_inc, lidar=(0.0, 0
     return float(np.median(e)) if e.size >= MIN_BEAMS else 0.0
 
 
+class PoseTrack:
+    """Where the robot was at the moment of a scan. Positions and scans both come 5 times a second, but not at the same time. Compared as they came,
+    the mismatch of a robot that does not slip reached 0.73 m in curves, with the position at the moment of the scan 0.29 m (tools hall_test 2026-12-23,
+    one camera robot, 220 s, messages 0.14 s late in the middle). Whether this caused the false alarm of n7_rgbd_wedge_w4 at 293 s is not known."""
+
+    def __init__(self, keep_s: float = 3.0):
+        self.keep, self.poses = keep_s, []
+
+    def add(self, t: float, pose) -> None:
+        if self.poses and t <= self.poses[-1][0]:
+            if t > self.poses[-1][0] - 1.0:
+                return                                          # the same transform once more
+            self.poses = []                                     # the clock was set back
+        self.poses = [p for p in self.poses if t - p[0] <= self.keep] + [(t, pose)]
+
+    def at(self, t: float):
+        """(x, y, yaw) at time t between two positions, or None: outside of them, or a gap of more than 1 s."""
+        for (ta, a), (tb, b) in zip(self.poses, self.poses[1:]):              # noqa: B905 (neighbours)
+            if ta <= t <= tb and tb - ta <= 1.0:
+                f = (t - ta) / (tb - ta)
+                turn = math.remainder(b[2] - a[2], 2 * math.pi)
+                return a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1]), a[2] + f * turn
+        return None
+
+
 class SlipWatch:
     """Feed it (time, pose, scan) while driving; True: the wheels turn but the robot does not go where the pose says."""
 

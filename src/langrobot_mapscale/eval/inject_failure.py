@@ -11,8 +11,9 @@ import time
 
 
 def robot_processes(robot, proc='/proc'):
-    """Pids of the ROS nodes of this robot: started with -r __ns:=/<robot>, or its spawn transform (<robot>_spawn_tf)."""
-    mark = re.compile(rf'__ns:=/{re.escape(robot)}(\s|$)|__node:={re.escape(robot)}_spawn_tf(\s|$)')
+    """Pids of the ROS nodes of this robot: started with -r __ns:=/<robot>. Its fixed frames come from a process of the whole team
+    and stay, as a static transform does anyway."""
+    mark = re.compile(rf'__ns:=/{re.escape(robot)}(\s|$)')
     out = []
     for pid in filter(str.isdigit, os.listdir(proc)):
         try:

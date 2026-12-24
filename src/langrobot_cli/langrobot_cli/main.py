@@ -4,6 +4,7 @@
   ./langrobot explore  --robots 7 --distance 0.8 --formation wedge --world warehouse --direction auto --watch
   ./langrobot preview  ...           the same mission without Gazebo, in about a minute (planned, not a Gazebo result)
   ./langrobot direction-test ...     is the leader's choice, vertical or horizontal, the best one?
+  ./langrobot to-3d RUN              the pictures of a run (explore --sensor rgbd --pictures) become a 3D model of the hall
   ./langrobot assemble --formation diamond --distance 1.0      scattered robots drive into the formation
   ./langrobot follow                 a leader with LiDAR and six followers without
   ./langrobot formation wedge        a new formation for the running 'follow' simulation
@@ -12,12 +13,14 @@
 Add --dry-run to see the command without starting it, --help after a command for its options.
 Exit codes: 0 done, 1 failed, 2 wrong input (nothing was started)."""
 import argparse
+import glob
 import os
 import shutil
 import subprocess
 import sys
 import time
 
+import yaml
 from langrobot_formation import assembly_params as ap
 
 from langrobot_cli import ask, commands, placement
@@ -51,6 +54,8 @@ def build_parser():
     e.add_argument('--watch', action='store_true', help='open Gazebo and RViz')
     e.add_argument('--name', default='', help='name of the run folder (default: from the settings and the time)')
     e.add_argument('--with-tests', action='store_true', help='run the offline tests first')
+    e.add_argument('--pictures', action='store_true', help='save colour pictures for a 2D-to-3D model (needs --sensor rgbd or d455)')
+    e.add_argument('--camera-errors', action='store_true', help='the simulated camera makes the errors of a real one (needs --pictures)')
     e.add_argument('--video', action='store_true', help='record a video (needs the desktop, takes longer)')
     v = sub.add_parser('preview', help='the same mission without Gazebo')
     _team(v)
@@ -70,11 +75,16 @@ def build_parser():
     g = sub.add_parser('formation', help="new formation for the running 'follow' simulation")
     g.add_argument('formation', metavar='NAME', help=', '.join(ap.FORMATIONS))
     g.add_argument('--distance', type=float, default=ap.DEFAULT_SPACING_M, metavar='METRES')
+    t = sub.add_parser('to-3d', help='the pictures of a run become a 3D model of the hall')
+    t.add_argument('run', metavar='RUN', help='run folder, or the name of a run in the folder runs')
+    t.add_argument('--source', choices=('model', 'sensor'), default='model',
+                   help='model: distances from the colour pictures alone, by the neural network; sensor: the depth the camera measured (default %(default)s)')
+    t.add_argument('--every', type=int, default=1, metavar='N', help='only every Nth picture: faster, less complete')
     sub.add_parser('list', help='formations, worlds, directions')
     sub.add_parser('build', help='build every package')
     sub.add_parser('test', help='every offline test')
     sub.add_parser('doctor', help='is everything installed?')
-    for s in (e, v, d, a, f, g):
+    for s in (e, v, d, a, f, g, t):
         s.add_argument('--dry-run', action='store_true', help='show the command, start nothing')
     return p
 
@@ -169,6 +179,21 @@ def doctor(root):
     return OK if ok else FAILED
 
 
+def to_3d(root, a):
+    if a.every < 1:
+        raise ConfigError('--every: 1 or more')
+    runs = os.environ.get('LANGROBOT_RUNS') or os.path.join(root, 'runs')
+    here = os.path.abspath(os.path.expanduser(a.run))
+    found = [here] if os.path.isdir(here) else sorted(glob.glob(os.path.join(runs, '*', '*', glob.escape(a.run))))
+    if not found:
+        raise ConfigError(f'no run folder {a.run!r}, neither here nor in {runs}')
+    with open(os.path.join(root, 'src', 'langrobot_depth3d', 'config', 'depth3d.yaml')) as fh:
+        python = os.path.expanduser(yaml.safe_load(fh)['network']['python'])
+    if a.source == 'model' and not a.dry_run and not os.path.exists(python):
+        raise ConfigError(f'{python} is missing: docs/features/2d-to-3d.md says how to set up the neural network; --source sensor works without it')
+    return start(commands.to_3d(root, found[-1], a.source, a.every, python), root, a.dry_run)
+
+
 def dispatch(a, root):
     if a.task == 'list':
         return listing()
@@ -180,6 +205,8 @@ def dispatch(a, root):
         rc = [start(c, root, False) for c in commands.tests(root)]
         print('all offline tests passed' if not any(rc) else 'SOME TESTS FAILED, see above')
         return OK if not any(rc) else FAILED
+    if a.task == 'to-3d':
+        return to_3d(root, a)
     if a.task == 'follow':
         return start(commands.follow(root, a.world, a.seed, not a.no_windows), root, a.dry_run)
     if a.task == 'formation':
@@ -192,7 +219,8 @@ def dispatch(a, root):
             raise ConfigError(f'--start {a.start} is not one of {", ".join(map(str, ap.LAYOUTS))}')
         show(cfg)
         return start(commands.assemble(cfg, a.start, a.seed, out_dir(root, 'assembly'), a.plan_only), root, a.dry_run)
-    cfg = RunConfig(a.robots, a.distance, a.formation, a.world, getattr(a, 'direction', 'vertical'), a.sensor, a.time, getattr(a, 'watch', False))
+    cfg = RunConfig(a.robots, a.distance, a.formation, a.world, getattr(a, 'direction', 'vertical'), a.sensor, a.time, getattr(a, 'watch', False),
+                    getattr(a, 'pictures', False), getattr(a, 'camera_errors', False))
     if a.task == 'explore':
         return explore(root, cfg, a)
     place = placement.find(cfg)

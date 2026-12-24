@@ -17,7 +17,7 @@ from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseStamped
 from geometry_msgs.msg import Twist
 from nav2_msgs.action import ComputePathToPose, FollowPath
-from nav_msgs.msg import OccupancyGrid
+from nav_msgs.msg import OccupancyGrid, Path
 from rclpy.action import ActionClient
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
@@ -27,11 +27,12 @@ from std_msgs.msg import String
 from scipy import ndimage
 
 from langrobot_formation.frontiers import OccGrid, effective_free, path_is_safe
-from arrival import Arrival, run_out
+from arrival import NEAR_M, Arrival, run_out
 from interrobot import teammate_ahead
+from legs import Behind, length, split
 from logic import LIDAR_IN_BASE, creep_length, direction_seen, escape_direction, free_along, free_in_map, freer_side
 from measure import TrainCreep
-from slip import SlipWatch
+from slip import PoseTrack, SlipWatch
 
 NUDGE_AFTER = 3      # refusals in a row, without moving, before the robot creeps
 NUDGE_HELD_S = 8.0   # [s] a backward creep that has not moved after this long is given up
@@ -51,6 +52,10 @@ RELAX_FOR_S = 8.0    # [s] how long the small discs stay
 NEAR_MATE_M = 1.3    # [m] a goal that ends ABORTED / stalled with a teammate this close ahead was held by the separation
 #                      guard (interrobot.D_SLOW 1.25): reported as BLOCKED by that teammate, so that the allocator asks
 #                      it to make way instead of black-listing the frontier (n7_final_r2..r4 2026-12-21)
+MISFIT_M, MISFIT_DEG = 0.30, 30.0     # a leg that ends farther from its end than this: the rest of the path does not fit, it is planned again
+LOOKS_PAST_DEG = 35.0  # half the camera's view is 43 deg: turned away farther, the robot does not see what it was sent to see. With a reverse gear it
+#                        turns on the spot in two or three moves, so the goal is planned once more
+REPLANS = 2            # per goal
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
 STATUS = {GoalStatus.STATUS_SUCCEEDED: 'SUCCEEDED', GoalStatus.STATUS_ABORTED: 'ABORTED',
           GoalStatus.STATUS_CANCELED: 'CANCELED'}
@@ -69,6 +74,10 @@ class Explorer(Node):
         self.path_clearance = float(d('path_clearance', 0.28).value)
         # run_out (sensor:=rgbd): a straight piece behind the goal, so that a forward camera arrives with the wanted heading (arrival.py)
         self.run_out, self.arrival = bool(d('run_out', False).value), None
+        self.beyond, self.last_line = [], False
+        self.reverse_gear = bool(d('nav_reverse', False).value)       # the planner may drive backward (launch nav_reverse)
+        self.replans, self.reached = 0, False            # of the present goal; reached: the robot was there, but looked past it
+        self.legs = []                                   # what is still to be driven of the path: [(way, poses)] (legs.py)
         self.use_reservation = bool(d('use_reservation', False).value)
         self.route_retries, self.stall_s, self.stall_m = 3, 25.0, 0.15
         self.map_msg, self.started, self.stopped = None, False, ''
@@ -126,10 +135,14 @@ class Explorer(Node):
         if self.boot_mode == 'scan_limited' or self.reverse is not None:
             self.create_subscription(LaserScan, f'/{self.ns}/scan', lambda s: setattr(self, 'scan', s),
                                      qos_profile_sensor_data)
+            # for the slip check: a teammate that drives in front of a camera fills most of the picture and moves by itself. n7_rgbd_wedge_w4
+            # (2026-12-23): "wheels slipping" with a position that was right to 0.12 m, 43 s lost; this is a possible cause, not a proven one
+            self.create_subscription(LaserScan, f'/{self.ns}/scan_filtered', self.on_scan_alone,
+                                     qos_profile_sensor_data)
         self.refusals, self.refusal_from, self.nudges, self.nudge_dir = 0, None, [], 1
         self.drive_from, self.stuck_aborts, self.stuck_nudges = None, 0, 0
         self.vain, self.far_nudge = 0, None        # creeps since the last plan; length of a long one
-        self.slip, self.slips = SlipWatch(self.sensor), []
+        self.slip, self.slips, self.scans_alone, self.track = SlipWatch(self.sensor), [], [], PoseTrack()
         self.state, self.since = 'WAIT', 0.0
         self.goal = self.future = self.goal_handle = self.grid = self.entry = self.clearance = self.free_like = None
         self.goals, self.boot_attempts, self.boot_result = [], 0, ''
@@ -140,6 +153,7 @@ class Explorer(Node):
         d = json.loads(msg.data)
         if d['robot'] == self.ns:
             self.my_pose = (d['x'], d['y'], d['yaw'])
+            self.track.add(float(d.get('t', self.now())), self.my_pose)
             self.watch_arrival()
         else:
             self.mates[d['robot']] = (d['x'], d['y'])
@@ -182,6 +196,7 @@ class Explorer(Node):
     def finish(self, state):
         self.release_route(state if state != 'SETTLE' else 'done')
         self.route_tries, self.route_answer, self.relaxed = 0, None, None
+        self.replans, self.reached = 0, False
         self.assignment = self.goal = self.goal_handle = self.future = self.entry = None
         self.set(state)
 
@@ -394,7 +409,8 @@ class Explorer(Node):
                 return
             self.goal_handle, self.future = answer, answer.get_result_async()
             return
-        poses = [(p.pose.position.x, p.pose.position.y) for p in answer.result.path.poses]
+        full = [(p.pose.position.x, p.pose.position.y, 2 * math.atan2(p.pose.orientation.z, p.pose.orientation.w)) for p in answer.result.path.poses]
+        poses = [p[:2] for p in full]
         if answer.status != GoalStatus.STATUS_SUCCEEDED or len(poses) < 2:
             if self.relax(now):
                 return
@@ -405,9 +421,13 @@ class Explorer(Node):
             self.reject(f'path too narrow or through unknown at ({bad[0]:.2f}, {bad[1]:.2f})')
             return
         self.path_msg = answer.result.path
-        beyond = run_out(self.goal, self.usable, self.mates.values()) if self.run_out else []
-        self.arrival = Arrival(self.goal, poses, bool(beyond))
-        self.path_msg.poses.extend(self.stamped(*q, self.goal[2]) for q in beyond)
+        self.legs = split(full)
+        way = self.legs[-1][0]
+        beyond = run_out(self.goal, self.usable, self.mates.values(), way=way) if self.run_out else []
+        self.last_line = bool(beyond)
+        if len(self.legs) == 1:
+            self.path_msg.poses.extend(self.stamped(*q, self.goal[2]) for q in beyond)
+        self.beyond = beyond
         poses += beyond
         if self.use_reservation:
             self.route_id = self.assignment['id']
@@ -431,13 +451,28 @@ class Explorer(Node):
         return True
 
     def begin_drive(self):
-        goal = FollowPath.Goal()
-        goal.path, goal.controller_id, goal.goal_checker_id = self.path_msg, 'FollowPath', 'general_goal_checker'
-        self.goal_handle, self.future = None, self.nav.send_goal_async(goal)
-        self.progress, self.vain = None, 0
+        self.vain = 0
         self.drive_from = self.pose()
         self.slip.reset()
+        if len(self.legs) > 1:
+            self.entry['legs'] = [[way, round(length(leg), 2)] for way, leg in self.legs]
+        self.drive_leg(self.path_msg if len(self.legs) == 1 else None)
         self.set('DRIVE')
+
+    def drive_leg(self, whole=None):
+        """Send the next leg to the path follower (whole: the planner's own message, when the path is one leg)."""
+        way, leg = self.legs.pop(0)
+        last = not self.legs
+        goal = FollowPath.Goal()
+        if whole is None:
+            whole = Path()
+            whole.header.frame_id, whole.header.stamp = 'map', self.get_clock().now().to_msg()
+            whole.poses = [self.stamped(*p) for p in leg] + ([self.stamped(*q, self.goal[2]) for q in self.beyond] if last else [])
+        goal.path, goal.controller_id, goal.goal_checker_id = whole, 'FollowPath', 'general_goal_checker'
+        self.arrival = Arrival(self.goal if last else leg[-1], [p[:2] for p in leg], self.last_line if last else True, way)
+        self.behind = Behind(self.clearance, self.grid.res, (self.grid.ox, self.grid.oy)) if way < 0 else None
+        self.goal_handle, self.future = None, self.nav.send_goal_async(goal)
+        self.progress = None
 
     def on_route_reply(self, msg):
         d = json.loads(msg.data)
@@ -464,6 +499,8 @@ class Explorer(Node):
         if self.route_tries < self.route_retries and not parked:
             self.set('REPLAN_WAIT')
             return
+        if self.there_already(why):
+            return
         self.record('BLOCKED', why)
         self.send_result('BLOCKED', why)
         self.refusals = 0
@@ -479,12 +516,32 @@ class Explorer(Node):
                 return
             self.goal_handle, self.future = answer, answer.get_result_async()
         elif self.future.done():
+            self.note_leg_end()
             result, why = STATUS.get(self.future.result().status, 'UNKNOWN'), ''
             arrived = self.entry.get('arrived')
             if arrived in ('line', 'passed'):               # stopped by watch_arrival, or the follower was done in the same moment
                 result = 'SUCCEEDED'
+            elif arrived == 'close_behind':                 # good enough when another leg follows or the goal is near; else it plans again
+                result = 'SUCCEEDED' if self.legs or self.fits(NEAR_M, 180.0) else 'ABORTED'
             elif arrived:
                 result, why = 'ABORTED', 'circling: driven much farther than the path is long'
+            if result == 'SUCCEEDED' and self.legs and not any(self.entry.get(k) for k in ('slipping', 'timeout', 'stalled')):
+                self.entry.pop('arrived', None)             # here the path turns back on itself: on with the next leg
+                if self.fits(MISFIT_M, MISFIT_DEG) or self.replans >= REPLANS:
+                    self.drive_leg()
+                else:
+                    self.again()
+                return
+            if result == 'SUCCEEDED' and self.reverse_gear and self.replans < 1 and not self.fits(math.inf, LOOKS_PAST_DEG):
+                self.reached = True
+                self.again()
+                return
+            if result == 'ABORTED' and not why and self.entry.get('legs') and self.replans < REPLANS and not self.entry.get('slipping') \
+                    and teammate_ahead(self.pose(), self.mates, NEAR_MATE_M) is None:
+                self.again()                                # stuck in a path that changes its direction: it does not fit from here
+                return
+            if self.reached and not self.entry.get('slipping'):
+                result, why = 'SUCCEEDED', why and f'looks past it; second try: {why}'
             if result == 'SUCCEEDED' and self.pose() is not None:
                 self.entry['looks_past_deg'] = round(self.arrival.turned_deg(self.pose()), 1)
             if self.entry.get('slipping'):
@@ -535,6 +592,37 @@ class Explorer(Node):
                     self.entry['stalled'] = True
                     self.goal_handle.cancel_goal_async()
 
+    def note_leg_end(self):
+        """For the evaluation: where the robot stopped, seen from the end of the leg: [m ahead of it, m to its left, deg turned further left, why]."""
+        pose, (gx, gy, yaw) = self.pose(), self.arrival.goal
+        if pose is not None and self.entry is not None:
+            dx, dy = pose[0] - gx, pose[1] - gy
+            self.entry.setdefault('leg_ends', []).append([round(dx * math.cos(yaw) + dy * math.sin(yaw), 2), round(dy * math.cos(yaw) - dx * math.sin(yaw), 2),
+                                                          round(self.arrival.turned_deg(pose), 1), self.entry.get('arrived', '')])
+
+    def fits(self, far, turned) -> bool:
+        """The robot stands where the leg just driven should end: at most `far` [m] away and `turned` [deg] off."""
+        pose = self.pose()
+        return pose is None or math.dist(pose[:2], self.arrival.goal[:2]) <= far and abs(self.arrival.turned_deg(pose)) <= turned
+
+    def again(self):
+        """Plan the present goal again from here."""
+        self.replans += 1
+        self.release_route('replan')
+        self.get_logger().info(f'goal {self.assignment["id"]}: planned again from here')
+        self.step_start()
+        self.entry['replans'] = self.replans
+
+    def there_already(self, why) -> bool:
+        """The second try failed, but the robot had been at the goal: that counts."""
+        if not self.reached:
+            return False
+        self.record('SUCCEEDED', f'looks past it; second try: {why}')
+        self.send_result('SUCCEEDED', why)
+        self.refusals = 0
+        self.finish('IDLE')
+        return True
+
     def usable(self, x, y):
         """Known free with the clearance of a path: a run-out may go here."""
         return path_is_safe(self.grid, self.clearance, [(x, y)], self.path_clearance, 0.0, self.free_like)[0]
@@ -544,14 +632,20 @@ class Explorer(Node):
         if self.state != 'DRIVE' or self.goal_handle is None or self.arrival is None or 'arrived' in self.entry:
             return
         how = self.arrival.step(self.my_pose)
+        if self.behind is not None and self.behind.step(self.my_pose):
+            how = how or 'close_behind'
         if how:
             self.entry['arrived'] = how
             self.goal_handle.cancel_goal_async()
 
+    def on_scan_alone(self, scan):
+        self.scans_alone = [*self.scans_alone[-4:], (scan.header.stamp.sec + scan.header.stamp.nanosec * 1e-9, scan)]
+
     def slipping(self, now):
-        """The wheels turn but the scan stays: the position is getting wrong (slip.py). Needs the raw scan (boot_mode scan_limited)."""
-        pose, s = self.pose(), self.scan
-        if pose is None or s is None or not self.slip.step(now, pose, s.ranges, s.angle_min, s.angle_increment):
+        """The wheels turn but the scan stays: the position is getting wrong (slip.py). Needs the scan without teammates (boot_mode scan_limited)."""
+        # the newest scan whose moment lies between two known positions (slip.PoseTrack)
+        t, s, pose = next(((t, s, p) for t, s in reversed(self.scans_alone) if (p := self.track.at(t)) is not None), (0.0, None, None))
+        if s is None or not self.slip.step(t, pose, s.ranges, s.angle_min, s.angle_increment):
             return False
         self.slips.append({'t': round(now, 1), 'pose': [round(v, 2) for v in pose], 'mismatch_m': round(self.slip.last, 2)})
         self.get_logger().warning(f'wheels slipping at ({pose[0]:.2f}, {pose[1]:.2f}): scan and position disagree by '
@@ -565,6 +659,8 @@ class Explorer(Node):
         robot has travelled 0.5 m, so a robot that stands still keeps the map it has, and the path check
         refuses goals through the unmapped holes of that map. After NUDGE_AFTER refusals in a row without
         moving, the robot creeps NUDGE_M forward so that SLAM gets a new scan."""
+        if self.there_already(why):
+            return
         self.record('REJECTED', why)
         self.send_result('REJECTED', why)
         pose = self.pose()

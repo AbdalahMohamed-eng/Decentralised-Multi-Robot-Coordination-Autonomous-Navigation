@@ -66,3 +66,34 @@ def test_narrow_camera_without_common_view_says_nothing():
     kw = {'beams': 87, 'amin': -43 * INC}
     assert drive(straight, straight, **kw) is None
     assert slip.mismatch(scan(0, 0, 0, **kw), (0, 0, 0), scan(0, 0, 2.0, **kw), (0, 0, 2.0), -43 * INC, INC) == 0.0
+
+
+def test_the_position_at_the_moment_of_the_scan():
+    """Positions 5 times a second and scans in between, 20 to 200 ms old, on the camera robot's tightest curve. With the position of that moment the
+    mismatch stays small; with the newest position it is several times as large."""
+    def way(t):
+        return 0.6 * math.sin(0.75 * t), 0.6 - 0.6 * math.cos(0.75 * t), 0.75 * t
+    before, now, track, worst = slip.SlipWatch(), slip.SlipWatch(), slip.PoseTrack(), [0.0, 0.0]
+    for k in range(120):
+        track.add(0.2 * k, way(0.2 * k))
+        if k % 5 or k == 0:
+            continue
+        t = 0.2 * k - (0.02 if k // 5 % 4 < 2 else 0.20)                 # the two scans of a comparison, 2 s apart, are not equally late
+        r = scan(*way(t))
+        assert track.at(t) == pytest.approx(way(t), abs=0.02)
+        before.step(0.2 * k, way(0.2 * k), r, AMIN, INC)
+        now.step(t, track.at(t), r, AMIN, INC)
+        worst = [max(worst[0], before.last), max(worst[1], now.last)]
+    assert worst[1] < 0.1 and worst[0] > 3 * worst[1]
+
+
+def test_track_says_nothing_about_other_times():
+    track = slip.PoseTrack()
+    assert track.at(1.0) is None
+    track.add(1.0, (0.0, 0.0, 3.1))
+    track.add(1.2, (0.1, 0.0, -3.1))
+    assert track.at(0.9) is None and track.at(1.3) is None and abs(track.at(1.1)[2]) == pytest.approx(math.pi, abs=1e-6)
+    track.add(3.0, (1.0, 0.0, 0.0))
+    assert track.at(2.0) is None                                     # a gap
+    track.add(0.5, (0.0, 0.0, 0.0))                                  # a new simulation
+    assert track.at(0.5) is None and len(track.poses) == 1

@@ -22,9 +22,13 @@ TRANSIT_RADIUS = 1.2   # PROVISIONAL [m] what a visit / make-way claim keeps fre
 #                        visit goal closed 3 m around it, the leader next door had no candidate for 42-44 s
 LEASE_S = 180.0        # [sim s] a claim not released by then is released by the allocator
 GAIN_RADIUS = 5.0      # [m] unknown space within this distance of a frontier counts as its information gain
+RUN_UP_NEAR_M = 2.5    # [m] picture round: a place this near may be out of reach only because a car cannot turn on the spot
+RUN_UP_M = (1.6, 3.0)  # [m] from there the place is straight ahead: more than min_goal_distance (1.5 m), and outside both turning circles
+RUN_UP_TURN_M = 2.0    # [m per rad] a spot that arrives in the wanted direction may be this much farther away
 MIN_GAIN_M2 = 2.0      # [m^2] below this the frontier borders an area that is already observed: not offered
 GAIN_WEIGHT = 0.1      # [m of path cost per m^2 of information gain]
 # Overlap reduction (feat/overlap-reduction). Off by default: the defaults above reproduce the 1/2/7 campaign exactly.
+NO_LOOP_M = 3.0        # PROVISIONAL [m] what a goal without room for a turning circle costs a robot with a reverse gear: it backs out at 0.25 m/s
 CLOSER_VIEW_M = 3.0    # PROVISIONAL [m] distance of the second look at a frontier (rank closer)
 STALE_TICKS = 3        # [1 Hz allocator ticks] gain below MIN_GAIN_M2 this long before a claim is released
 
@@ -332,7 +336,7 @@ def can_reach_a_goal(fm, pose, mates, xp):
 
 def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None, _scalar_los=False,
          prefer=None, outside=None, prefer_view=None, only=None,
-         face=False, min_hop=0.0, closer=(), curve_radius=0.0):
+         face=False, min_hop=0.0, closer=(), curve_radius=0.0, reverse=False):
     """Cost of every frontier of fm for one robot at pose (x, y, yaw): {index: (cost, goal)}.
 
     Same geometry as Stage 1 select_goal (known-free reachability with corridor clearance, goal within
@@ -356,6 +360,8 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
     the cost of the frontier stays the plain path cost. 0 = unchanged.
     closer: frontier indices that a robot has already looked at from a goal and that are still there: a spot within
     CLOSER_VIEW_M is searched first (the gap between two crates was looked at two or three times from 5 m, 15 s each).
+    reverse: the robot has a reverse gear: a goal without room for a turning loop is allowed and costs NO_LOOP_M more. hall_test 2026-12-23: a robot in
+    an aisle of 1.8 m got no goal at all and the mission ended as complete.
     only: frontier indices to rank (None = all). The others are left out of the result; the ranked ones do not change."""
     out = {}
     gains = fm.gain_m2 if gains is None else gains
@@ -376,19 +382,21 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
         fx, fy = g.to_xy(*f.rep)
         heading = np.arctan2(fy - cy[idx], fx - cx[idx]) if face else np.arctan2(cy[idx] - ly, cx[idx] - lx)
         loopable = _can_loop_many(g, fm.loop_ok, cx[idx], cy[idx], heading, xp.turn_radius)
-        idx, heading = idx[loopable], heading[loopable]
+        tight = np.zeros(idx.size) if not reverse else np.where(loopable, 0.0, NO_LOOP_M)
+        if not reverse:
+            idx, heading, tight = idx[loopable], heading[loopable], tight[loopable]
         if idx.size == 0:
             return None
-        d_view = np.hypot(cx[idx] - fx, cy[idx] - fy)
+        extra = 0.5 * np.hypot(cx[idx] - fx, cy[idx] - fy) + tight     # beside the way: half the distance that is seen, not driven
         if face and curve_radius > 0:
             way = geo[cand[idx, 0], cand[idx, 1]]
-            least = way + 0.5 * d_view + np.maximum(0.0, min_hop - way)              # the loop only adds to this
+            least = way + extra + np.maximum(0.0, min_hop - way)              # the loop only adds to this
             if idx.size > CURVE_CELLS:
                 keep = np.argpartition(least, CURVE_CELLS)[:CURVE_CELLS]
-                idx, heading, d_view = idx[keep], heading[keep], d_view[keep]
+                idx, heading, extra = idx[keep], heading[keep], extra[keep]
             heading, loop = curves.best_heading(pose, cx[idx], cy[idx], heading, curve_radius, VIEW_SLACK_RAD)
         turn = np.abs(np.arctan2(np.sin(heading - lyaw), np.cos(heading - lyaw))) / math.pi
-        path_cost = geo[cand[idx, 0], cand[idx, 1]] + 0.5 * d_view + (loop if face and curve_radius > 0 else xp.turn_penalty * turn)
+        path_cost = geo[cand[idx, 0], cand[idx, 1]] + extra + (loop if face and curve_radius > 0 else xp.turn_penalty * turn)
         order = np.argsort(path_cost + np.maximum(0.0, min_hop - geo[cand[idx, 0], cand[idx, 1]]))
         if _scalar_los:
             seen = (k for k in order if line_of_sight(g, (int(cand[idx[k], 0]), int(cand[idx[k], 1])), f.rep))
@@ -449,6 +457,57 @@ def visit_goal(fm, pose, mates, xp, prefer, blacklist=()):
         return None
     k = int(np.argmin(geo[cand[idx, 0], cand[idx, 1]]))
     return float(cx[idx[k]]), float(cy[idx[k]]), float(heading[k])
+
+
+def view_goal(fm, pose, mates, xp, offers, at_m, head_start_m, blacklist=()):
+    """Picture round (views.py): the offer [{'x', 'y', 'yaw', 'gain'}, ...] with the most gain per metre of way that this robot can reach, as
+    (index, (x, y, yaw), way [m]), or None. That a car can leave the place again has been checked by views.py."""
+    cells = _goal_cells(fm, pose, mates, xp, blacklist)
+    if cells is None or not offers:
+        return None
+    g, cand, cx, cy, geo = cells
+    best = None
+    for i, o in enumerate(offers):
+        d = np.hypot(cx - o['x'], cy - o['y'])
+        k = int(d.argmin())
+        if d[k] > at_m:
+            continue
+        way = float(geo[cand[k, 0], cand[k, 1]])
+        worth = o['gain'] / (way + head_start_m)
+        if best is None or worth > best[0]:
+            best = (worth, i, (float(cx[k]), float(cy[k]), float(o['yaw'])), way)
+    return None if best is None else best[1:]
+
+
+def run_up_goal(fm, pose, mates, xp, offers, blacklist=()):
+    """Picture round: the robot stands at an offered place, or beside it, but looks elsewhere. A car cannot turn on the spot, so it drives away first:
+    to a spot RUN_UP_M from the place that looks at it over free floor, the nearest one from which it arrives about in the wanted direction.
+    offers: [{'x', 'y', 'yaw', ...}]. (index of the offer, (x, y, heading), way [m]) or None."""
+    cells = _goal_cells(fm, pose, mates, xp, blacklist)
+    if cells is None:
+        return None
+    g, cand, cx, cy, geo = cells
+    way = geo[cand[:, 0], cand[:, 1]]
+    safe = fm.free_like & (fm.clearance >= xp.corridor_clearance)
+    best = None
+    for i, o in enumerate(offers):
+        if math.dist((o['x'], o['y']), pose[:2]) > RUN_UP_NEAR_M:
+            continue
+        dx, dy = o['x'] - cx, o['y'] - cy
+        d, to = np.hypot(dx, dy), np.arctan2(dy, dx)
+        off = np.abs(np.angle(np.exp(1j * (to - o['yaw']))))
+        cost = way + RUN_UP_TURN_M * off
+        ring = np.flatnonzero((d >= RUN_UP_M[0]) & (d <= RUN_UP_M[1]))
+        for k in ring[np.argsort(cost[ring])]:
+            if best is not None and cost[k] >= best[0]:
+                break
+            t = np.arange(0.0, d[k], g.res)
+            r = np.floor((cy[k] + np.sin(to[k]) * t - g.oy) / g.res).astype(int)
+            c = np.floor((cx[k] + np.cos(to[k]) * t - g.ox) / g.res).astype(int)
+            if safe[r, c].all():
+                best = (float(cost[k]), i, (float(cx[k]), float(cy[k]), float(to[k])), float(way[k]))
+                break
+    return None if best is None else best[1:]
 
 
 def _dist_to_polyline(xs, ys, pts):

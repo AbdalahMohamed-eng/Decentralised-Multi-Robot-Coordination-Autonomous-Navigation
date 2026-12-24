@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One per robot: shares this robot's SLAM pose with the team and keeps teammates out of its map.
 
-  /team/pose                  out/in   JSON {robot, x, y, yaw}, 5 Hz
+  /team/pose                  out/in   JSON {robot, t, x, y, yaw}, 5 Hz; t = when the robot was there [s]
   /<robot>/scan            -> /<robot>/scan_filtered   (returns on teammates removed; for SLAM)
                                stage 1: 0.30 m disc around each published pose; stage 2: robot-sized scan clusters near one
   /<robot>/teammates_cloud    out      teammate footprints for this robot's Nav2 costmaps
@@ -60,6 +60,7 @@ class TeamAwareness(Node):
         self.cloud_pub = self.create_publisher(PointCloud2, f'/{self.ns}/teammates_cloud', 10)
         self.create_subscription(String, '/team/pose', self.on_pose, 100)
         self.create_subscription(LaserScan, f'/{self.ns}/scan', self.on_scan, qos_profile_sensor_data)
+        self.found_at = 0.0
         self.still_since, self.me, self.relax_until = {}, None, -1.0      # robot -> (x, y, t) of its last real move
         self.nav_pub = None
         self.grid_pub = self.create_publisher(OccupancyGrid, f'/{self.ns}/team_grid', LATCHED) \
@@ -78,7 +79,8 @@ class TeamAwareness(Node):
         """Pose of `child` in 'map'; before SLAM is up, spawn pose composed with odometry."""
         for parent in ('map', f'{self.ns}/odom'):
             try:
-                t = self.tf.lookup_transform(parent, child, rclpy.time.Time()).transform
+                found = self.tf.lookup_transform(parent, child, rclpy.time.Time())
+                t, self.found_at = found.transform, found.header.stamp.sec + found.header.stamp.nanosec * 1e-9
             except TransformException:
                 continue
             x, y, yaw = t.translation.x, t.translation.y, yaw_of(t.rotation)
@@ -123,7 +125,7 @@ class TeamAwareness(Node):
         if pose:
             self.me = pose
             self.pose_pub.publish(String(data=json.dumps(
-                {'robot': self.ns, 'x': round(pose[0], 3), 'y': round(pose[1], 3), 'yaw': round(pose[2], 3)})))
+                {'robot': self.ns, 't': round(self.found_at, 3), 'x': round(pose[0], 3), 'y': round(pose[1], 3), 'yaw': round(pose[2], 3)})))
         pts = [(x, y, 0.1) for mate in self.others.values() for x, y in outline_points(*mate, LEN, WID)]
         header = Header(stamp=self.get_clock().now().to_msg(), frame_id='map')
         self.cloud_pub.publish(point_cloud2.create_cloud_xyz32(header, pts))

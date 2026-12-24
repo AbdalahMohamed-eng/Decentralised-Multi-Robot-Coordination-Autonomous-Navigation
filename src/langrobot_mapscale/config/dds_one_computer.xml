@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Messages between the many programs of one computer (a simulated team). Used by eval/rviz_check.sh. Only this computer hears them (127.0.0.1 and shared
+     memory); robots on several computers must not use this file. Two values differ from what Fast DDS does by itself (tests of 2026-12-24, docs/TEST_RESULTS.md 5bv):
+     healthy_check_timeout_ms  10 s instead of 1 s: while 100 programs start, a healthy one can need longer than 1 s to answer; its mailbox was destroyed then and it
+                               never heard anything again. A program that was killed or stands still does not hold up the others.
+     segment_size              16 MB instead of 0.5 MB: a colour picture has 0.8 MB; on a busy computer 69 of 150 arrived, now 150.
+     Without shared memory only 55 of 150 depth pictures arrived. -->
+<dds xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles"><profiles>
+  <transport_descriptors>
+    <transport_descriptor><transport_id>shared_memory</transport_id><type>SHM</type><segment_size>16777216</segment_size><healthy_check_timeout_ms>10000</healthy_check_timeout_ms></transport_descriptor>
+    <transport_descriptor><transport_id>own_computer</transport_id><type>UDPv4</type><interfaceWhiteList><address>127.0.0.1</address></interfaceWhiteList></transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="langrobot" is_default_profile="true"><rtps>
+    <userTransports><transport_id>shared_memory</transport_id><transport_id>own_computer</transport_id></userTransports><useBuiltinTransports>false</useBuiltinTransports>
+  </rtps></participant>
+</profiles></dds>

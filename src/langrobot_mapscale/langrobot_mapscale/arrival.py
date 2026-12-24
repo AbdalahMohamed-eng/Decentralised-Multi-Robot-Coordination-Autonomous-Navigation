@@ -19,14 +19,17 @@ EARLY_M = 0.1             # [m] crossing counts from here: pose at 5 Hz and 0.45
 NEAR_M = 0.5              # [m] nearer than the turning radius (0.60 m): missed, but as near as this robot gets
 LEAVING_M = 0.15          # [m] farther than the nearest point by this: it is moving away
 END_PART_M = 1.0          # [m] only on the last part of the path: a path may cross its own end in a loop
+STILL_NEAR_M = 0.6        # [m] a robot that stands still this near to its goal for STILL_POSES poses (3 s) will not come nearer: the point ahead lies beside
+STILL_POSES = 15          #     or just behind it and the follower sends it to and fro (hall_test 2026-12-23, 6 s until Nav2 gave up)
 TOO_FAR_M = 4.5           # [m] longer than the path by more than one full circle (2 pi 0.60 = 3.8 m)
 
 
-def run_out(goal, usable, mates=(), length=RUN_OUT_M):
-    """Points behind the goal (x, y, yaw), as far as usable(x, y) and away from the teammates [(x, y)]; [] if less than half fits."""
+def run_out(goal, usable, mates=(), length=RUN_OUT_M, way=1):
+    """Points behind the goal (x, y, yaw), as far as usable(x, y) and away from the teammates [(x, y)]; [] if less than half fits. way -1: the robot
+    comes to the goal backward, so the points go on backward."""
     out, (x, y, yaw) = [], goal
     for k in range(1, int(round(length / STEP_M)) + 1):
-        q = (x + k * STEP_M * math.cos(yaw), y + k * STEP_M * math.sin(yaw))
+        q = (x + way * k * STEP_M * math.cos(yaw), y + way * k * STEP_M * math.sin(yaw))
         if not usable(*q) or any(math.dist(q, m) < MATE_CLEAR_M for m in mates):
             break
         out.append(q)
@@ -35,11 +38,12 @@ def run_out(goal, usable, mates=(), length=RUN_OUT_M):
 
 class Arrival:
 
-    def __init__(self, goal, path, line):
-        """goal (x, y, yaw); path [(x, y)] up to the goal; line: the path has a run-out, so its finish line counts."""
-        self.goal, self.line = goal, line
+    def __init__(self, goal, path, line, way=1):
+        """goal (x, y, yaw); path [(x, y)] up to the goal; line: its finish line counts (the path has a run-out, or it is a leg that another one
+        follows); way: 1 the robot arrives forward, -1 backward."""
+        self.goal, self.line, self.way = goal, line, way
         self.length = sum(math.dist(a, b) for a, b in zip(path, path[1:]))      # noqa: B905 (neighbours)
-        self.driven, self.last, self.nearest = 0.0, None, math.inf
+        self.driven, self.last, self.nearest, self.still = 0.0, None, math.inf, 0
 
     def step(self, pose):
         """'' = still driving, 'line' | 'passed' = arrived, 'circling' = give up. pose (x, y, yaw)."""
@@ -47,18 +51,20 @@ class Arrival:
         if self.last is None:
             self.last = p
         if math.dist(p, self.last) >= STEP_M:              # less is noise of a standing robot
-            self.driven, self.last = self.driven + math.dist(p, self.last), p
+            self.driven, self.last, self.still = self.driven + math.dist(p, self.last), p, 0
+        else:
+            self.still += 1
         if self.driven < self.length - END_PART_M:
             return ''
         gx, gy, yaw = self.goal
-        along = (p[0] - gx) * math.cos(yaw) + (p[1] - gy) * math.sin(yaw)
+        along = self.way * ((p[0] - gx) * math.cos(yaw) + (p[1] - gy) * math.sin(yaw))
         side = -(p[0] - gx) * math.sin(yaw) + (p[1] - gy) * math.cos(yaw)
         turned = abs(math.remainder(pose[2] - yaw, 2 * math.pi))
         if self.line and -EARLY_M <= along <= NEAR_M and abs(side) <= SIDE_M and turned < math.pi / 2:
             return 'line'
         d = math.hypot(along, side)
         self.nearest = min(self.nearest, d)
-        if self.nearest <= NEAR_M and d > self.nearest + LEAVING_M:
+        if self.nearest <= NEAR_M and d > self.nearest + LEAVING_M or d <= STILL_NEAR_M and self.still >= STILL_POSES:
             return 'passed'
         return 'circling' if self.driven > self.length + TOO_FAR_M else ''
 

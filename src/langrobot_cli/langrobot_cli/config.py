@@ -34,7 +34,8 @@ WORLDS = {w.key: w for w in (
 DIRECTIONS = {'vertical': 'cut lines across the leader\'s way: areas one behind the other',
               'horizontal': 'cut lines along the leader\'s way: areas side by side',
               'auto': 'the leader decides after it has measured the hall'}
-SENSORS = {'lidar': 'every robot has a LiDAR', 'rgbd': 'depth cameras instead of the LiDAR (slower, at most 4 robots tested)'}
+SENSORS = {'lidar': 'every robot has a LiDAR', 'rgbd': 'depth cameras instead of the LiDAR (slower)',
+           'd455': 'the camera of the real robot, Intel RealSense D455, on its mast (not yet run in Gazebo)'}
 MAX_LIMIT_S = 14400
 
 
@@ -56,6 +57,8 @@ class RunConfig:
     sensor: str = 'lidar'
     time_limit: int = 0                 # 0: the usual limit of the world
     watch: bool = False
+    pictures: bool = False              # save colour pictures for a 2D-to-3D model (docs/features/pictures.md)
+    camera_errors: bool = False         # the simulated camera measures as badly as a real one
 
     def __post_init__(self):
         put = lambda k, v: object.__setattr__(self, k, v)           # noqa: E731  (frozen dataclass: set once, here)
@@ -70,9 +73,22 @@ class RunConfig:
                 self.request()
         except ap.ParameterError as ex:
             raise ConfigError(str(ex).replace('spacing', 'distance')) from None
+        if self.pictures and not self.camera:
+            raise ConfigError('pictures are taken by camera robots: add --sensor rgbd')
+        if self.camera_errors and self.profile not in ('rgbd_mast', 'd455_mast'):
+            raise ConfigError('--camera-errors is for the camera on the mast: add --sensor rgbd --pictures')
         t = self.time_limit
         if isinstance(t, bool) or not isinstance(t, int) or not (t == 0 or 60 <= t <= MAX_LIMIT_S):
             raise ConfigError(f'time limit {t!r} must be a whole number of seconds, 60 to {MAX_LIMIT_S} (0 = the usual one)')
+
+    @property
+    def camera(self) -> bool:
+        return self.sensor != 'lidar'
+
+    @property
+    def profile(self) -> str:
+        """The name in langrobot_mapscale/config/sensors.yaml. With pictures the camera sits on its mast; the D455 always does."""
+        return 'd455_mast' if self.sensor == 'd455' else 'rgbd_mast' if self.camera and self.pictures else self.sensor
 
     def request(self) -> ap.AssemblyRequest:
         return ap.AssemblyRequest(self.formation, self.robots, self.distance)
@@ -85,7 +101,7 @@ class RunConfig:
     @property
     def real_time_factor(self) -> float:
         """Simulated seconds per real second this computer class keeps up with (measured; eval/division_go.sh)."""
-        if self.sensor == 'rgbd' and self.robots > 4:
+        if self.camera and self.robots > 4:
             return 0.15     # n7_rgbd_wedge_w1 (2026-12-23): at 0.2, with two recordings, the gyro data came late and every robot stopped
         return 0.6 if self.robots <= 2 else 0.35 if self.robots <= 4 else 0.2
 
@@ -96,13 +112,15 @@ class RunConfig:
     def warnings(self) -> list:
         """True statements about what has not been shown for this choice; none of them stops the run."""
         out = []
-        if self.sensor == 'rgbd' and self.world != 'warehouse':
-            out.append('camera robots have only been run in the warehouse')
+        if self.sensor == 'd455':
+            out.append('the numbers of the D455 (data sheet) have not been run in Gazebo')
+        if self.sensor == 'rgbd' and self.world == 'factory' and not (self.pictures and self.robots == 7):
+            out.append('camera robots have only been run in the factory with seven robots and --pictures')
         if self.world == 'plant':
             out.append('the plant has never been run in Gazebo; it is meant for the last test of a finished feature')
         if self.direction != 'vertical':
             out.append(f'direction {self.direction}: one Gazebo run so far, it did not finish in time (docs/features/direction-choice.md)')
-        ran = (1, 2, 4, 7) if self.sensor == 'rgbd' else (2, 4, 7)
+        ran = (1, 2, 4, 7) if self.camera else (2, 4, 7)
         if self.robots not in ran:
             out.append(f'{self.robots} robot{"s" * (self.robots > 1)}: this team size has not been run in Gazebo with this sensor')
         if self.distance < 0.8:

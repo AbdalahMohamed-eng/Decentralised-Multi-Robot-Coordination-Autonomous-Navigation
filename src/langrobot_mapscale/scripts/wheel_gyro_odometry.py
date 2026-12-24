@@ -94,7 +94,7 @@ class WheelGyroOdometry(Node):
 
     def on_team(self, msg):
         if msg.header.frame_id != self.me:
-            self.walls.tell(wallheading.quarter(msg.vector.x - self.start_yaw), msg.vector.y)
+            self.walls.tell(wallheading.quarter(msg.vector.x - self.start_yaw), msg.vector.y, msg.header.frame_id)
 
     def tell_team(self):
         if self.walls.w is None:

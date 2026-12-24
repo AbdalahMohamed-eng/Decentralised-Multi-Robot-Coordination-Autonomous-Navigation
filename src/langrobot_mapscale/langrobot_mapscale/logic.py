@@ -188,6 +188,19 @@ def grow_crop(known_rows, known_cols, crop, margin=20, step=20):
     return tuple(box)
 
 
+def cut_out(canvas, box, crop, fill=-1):
+    """The part crop (r0, r1, c0, c1) of a canvas that covers box (both in absolute lattice cells); what lies outside the canvas is `fill`. A plain
+    slice came out smaller than announced: 480 rows for 500 (n7_pictures_front4 2026-12-23, the recorder died of it). Since merger.py no_return_free known
+    cells can reach the very edge of the canvas, and the crop keeps a margin round them."""
+    R0, R1, C0, C1 = box                                            # noqa: N806
+    r0, r1, c0, c1 = crop
+    out = np.full((r1 - r0, c1 - c0), fill, canvas.dtype)
+    a, b, c, d = max(r0, R0), min(r1, R1), max(c0, C0), min(c1, C1)
+    if a < b and c < d:
+        out[a - r0:b - r0, c - c0:d - c0] = canvas[a - R0:b - R0, c - C0:d - C0]
+    return out
+
+
 def filter_ranges(ranges, angle_min, angle_inc, sensor_pose, others, radius):
     """Replace returns that hit a teammate (within `radius` of its position) by inf.
     sensor_pose (x, y, yaw) and others [(x, y)] are in the same frame. Returns (ranges, n_removed)."""
@@ -209,8 +222,9 @@ def filter_ranges(ranges, angle_min, angle_inc, sensor_pose, others, radius):
 def free_rays(raw, filtered, range_max):
     """Scan for SLAM of a short-range sensor (sensor:=rgbd): a ray that is +inf in BOTH the raw and the teammate-filtered
     scan saw nothing up to the sensor's range. slam_toolbox drops +inf; a finite reading between its max_laser_range
-    (FREE_RAY_MAP x range) and range_max marks the ray free and puts no obstacle at its end. Without this a camera robot in
-    a hall with no wall within 6 m has an empty map and cannot start (fastsim rgbd_n1 2026-12-22). NaN stays unknown."""
+    (FREE_RAY_MAP x range) and range_max marks the ray free and puts no obstacle at its end. That works inside the
+    map only: slam_toolbox gives the map the size of what was HIT. Where nothing stands within 6 m it stays empty; there the merger
+    makes the floor free (merger.py no_return_free). NaN stays unknown."""
     raw, out = np.asarray(raw, float), np.array(filtered, float)
     out[np.isposinf(raw) & np.isposinf(out)] = FREE_RAY_READING * range_max
     return out

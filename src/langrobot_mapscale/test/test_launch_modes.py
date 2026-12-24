@@ -3,6 +3,7 @@ ROS 2 workspace with this package built (eval/test_fast.sh); skipped otherwise."
 import importlib.util
 import os
 import re
+from types import SimpleNamespace
 
 import pytest
 
@@ -42,6 +43,8 @@ def nodes(actions):
             h = a.event_handler
             follow = getattr(h, '_OnActionEventBase__actions_on_event', None) or \
                 getattr(h, '_BaseEventHandler__actions_on_event', None) or []
+            if not follow and callable(getattr(h, '_OnActionEventBase__on_event', None)):
+                follow = h._OnActionEventBase__on_event(SimpleNamespace(returncode=0), None)      # what follows when it went well
             out += nodes(follow)
     return out
 
@@ -110,7 +113,7 @@ def test_depth_camera_in_the_simulator(mode):
 def test_the_camera_robot_has_a_depth_sensor_and_no_lidar():
     m = importlib.util.module_from_spec(SPEC)
     SPEC.loader.exec_module(m)
-    prof = {'link': 'camera_link', 'image': [320, 200], 'rate_hz': 5, 'fov': 1.5, 'range': [0.3, 6.0]}
+    prof = {'pose_in_base': [0.10, 0.0, 0.0], 'height': 0.1194, 'link': 'camera_link', 'image': [320, 200], 'rate_hz': 5, 'fov': 1.5, 'range': [0.3, 6.0]}
     robot = '<robot><link name="camera_link"></link></robot>'
     out = m.add_depth_camera(robot, 'robot1', prof)
     assert out.count('<sensor name="robot1_imu_sensor" type="imu">') == 1 and '"imu_sensor"' not in out   # one name per robot
@@ -178,6 +181,25 @@ def test_a_forward_camera_plans_without_the_obstacle_memory(monkeypatch, sensor,
         assert d['controller_server']['ros__parameters']['general_goal_checker']['xy_goal_tolerance'] == (0.25 if sensor == 'lidar' else 0.05)
 
 
+@pytest.mark.parametrize('args, backward', [(dict(sensor='lidar'), False), (dict(sensor='rgbd'), True), (dict(sensor='rgbd_mast'), True),
+                                             (dict(sensor='rgbd_mast', nav_reverse='false'), False), (dict(sensor='lidar', nav_reverse='true'), True)])
+def test_camera_robots_have_a_reverse_gear(monkeypatch, args, backward):
+    """n7_pictures_front3 2026-12-23: 63 of 118 goals refused, robots with the nose at a rack. Planner and path follower must agree, and one planner per
+    process: SmacPlannerHybrid shares its motion tables between its instances."""
+    import yaml
+    seen = []
+    dump = yaml.safe_dump
+    monkeypatch.setattr(yaml, 'safe_dump', lambda d, *a, **k: (seen.append(d), dump(d, *a, **k))[1])
+    build(mode='sim', **dict(TEAM, **args))
+    nav = [d for d in seen if isinstance(d, dict) and 'global_costmap' in d and 'bt_navigator' not in d]
+    assert nav
+    for d in nav:
+        planner, follower = d['planner_server']['ros__parameters'], d['controller_server']['ros__parameters']['FollowPath']
+        assert planner['planner_plugins'] == ['GridBased']
+        assert planner['GridBased']['motion_model_for_search'] == ('REEDS_SHEPP' if backward else 'DUBIN')
+        assert follower['allow_reversing'] is backward and follower['use_rotate_to_heading'] is False
+
+
 def test_loop_closures_with_an_uncertain_place_are_refused(monkeypatch):
     """n7_factory_w3 2026-12-22: false loop closure in a long aisle, robot1 0.76 m wrong. Only the strategy sector_division is changed."""
     import yaml
@@ -206,3 +228,174 @@ def test_every_module_a_node_imports_is_installed():
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module or ''] if isinstance(node, ast.ImportFrom) else []
             missing |= {n for n in names if n in own and f'langrobot_mapscale/{n}.py' not in cmake}
     assert not missing
+
+
+def test_pictures_have_their_own_bridge_and_change_nothing_else(monkeypatch):
+    """Colour pictures are large: next to the gyro in one bridge they could stop the robots. Off by default."""
+    import yaml
+    seen, dump = [], yaml.safe_dump
+    monkeypatch.setattr(yaml, 'safe_dump', lambda d, *a, **k: (seen.append(d), dump(d, *a, **k))[1])
+    plain = build(mode='sim', **dict(TEAM, sensor='rgbd'))
+    bridges = [d for d in seen if isinstance(d, list)]
+    assert len(bridges) == 1 and not any('color' in b['ros_topic_name'] for b in bridges[0])
+    seen.clear()
+    got = build(mode='sim', **dict(TEAM, sensor='rgbd', pictures='true'))
+    common, own = [d for d in seen if isinstance(d, list)]
+    assert not any('color' in b['ros_topic_name'] for b in common)
+    assert sorted(b['ros_topic_name'] for b in own) == sorted(
+        f'/robot{i}/color_{c}/{t}' for i in (1, 2, 3) for t in ('image', 'depth_image') for c in ('front',))
+    extra = [n for _, n in got]
+    for _, n in plain:
+        extra.remove(n)
+    assert sorted(extra) == ['parameter_bridge', 'picture_recorder.py', 'view_planner.py']
+    assert 'view_planner.py' not in names(build(mode='sim', **dict(TEAM, sensor='rgbd', pictures='true', view_round='false')))
+
+
+def test_pictures_need_a_colour_camera():
+    with pytest.raises(RuntimeError, match='colour camera'):
+        build(mode='sim', **dict(TEAM, pictures='true'))
+
+
+def test_a_failed_controller_spawner_is_started_again():
+    """n7_pictures_check2_nostart1 2026-12-23: one lost answer, and the whole team waited 400 s for a robot without controllers."""
+    m = importlib.util.module_from_spec(SPEC)
+    SPEC.loader.exec_module(m)
+    made, then = [], ['the next robot']
+
+    def make():
+        made.append(Node(package='p', executable='spawner'))
+        return made[-1]
+    handlers, node = m.start_controllers(make, then, 3)
+    for k in (1, 2):
+        done = handlers[0].event_handler._OnActionEventBase__on_event
+        assert done(SimpleNamespace(returncode=0), None) is then
+        out = done(SimpleNamespace(returncode=1), None)
+        assert len(made) == k + 1 and nodes(out)[-1] == (None, 'spawner')
+        handlers = [a for a in out if isinstance(a, RegisterEventHandler)]
+    assert handlers[0].event_handler._OnActionEventBase__on_event(SimpleNamespace(returncode=1), None) is then and len(made) == 3
+
+
+@pytest.mark.parametrize('name, pose', [('rgbd', (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)), ('rgbd_mast', (0.0, 0.0, 0.2306, 0.0, -0.2618, 0.0))])
+def test_the_picture_camera_is_the_camera_that_steers(name, pose):
+    m = importlib.util.module_from_spec(SPEC)
+    SPEC.loader.exec_module(m)
+    import layouts
+    prof = layouts.sensor_profile(os.path.join(HERE, '..', 'config', 'sensors.yaml'), name)
+    bare = '<robot><link name="camera_link"/></robot>'
+    plain, both = m.add_depth_camera(bare, 'robot2', prof), m.add_depth_camera(bare, 'robot2', prof, True)
+    assert 'rgbd_camera' not in plain and both.count('type="rgbd_camera"') == 1 and '<topic>/robot2/color_front</topic>' in both
+    # in the frame of camera_link, 0.12 m high; a negative pitch looks up
+    found = [[float(v) for v in p.split()] for p in re.findall(r'<pose>([^<]*)', both)]
+    assert len(found) == 2 and all(p == pytest.approx(pose, abs=1e-4) for p in found)
+
+
+@pytest.mark.parametrize('name, pitch', [('rgbd', 0.0), ('rgbd_mast', -0.2618)])
+def test_depth_scan_knows_how_the_camera_looks(monkeypatch, name, pitch):
+    seen = []
+    real = Node.__init__
+    monkeypatch.setattr(Node, '__init__', lambda self, **kw: (seen.append(kw), real(self, **kw))[1])
+    build(mode='sim', **dict(TEAM, sensor=name))
+    p = [kw['parameters'][0] for kw in seen if kw.get('executable') == 'depth_scan.py']
+    assert len(p) == 3 and all(q['pitch'] == pytest.approx(pitch, abs=1e-4) and q['height'] == (0.1194 if name == 'rgbd' else 0.35) for q in p)
+
+
+def nodes_of(monkeypatch, executable, **kw):
+    seen = []
+    real = Node.__init__
+    monkeypatch.setattr(Node, '__init__', lambda self, **k: (seen.append(k), real(self, **k))[1])
+    build(**dict(TEAM, **kw))
+    return [k for k in seen if k.get('executable') == executable]
+
+
+def params_of(monkeypatch, executable, **kw):
+    return [k['parameters'][0] for k in nodes_of(monkeypatch, executable, **kw)]
+
+
+def test_the_topics_of_a_camera_driver_are_used_without_a_relay(monkeypatch):
+    kw = dict(mode='robot', robot='robot1', sensor='rgbd_mast', pictures='true', picture_depth='true')
+    cam = '/camera/camera/'
+    with monkeypatch.context() as m:
+        k, = nodes_of(m, 'depth_scan.py', depth_topic=cam + 'depth/image_rect_raw', **kw)
+    assert k['remappings'] == [('depth', cam + 'depth/image_rect_raw'), ('camera_info', cam + 'depth/camera_info')]
+    with monkeypatch.context() as m:
+        k, = nodes_of(m, 'picture_recorder.py', color_topic=cam + 'color/image_raw', color_depth_topic=cam + 'aligned_depth_to_color/image_raw', **kw)
+    assert k['remappings'] == [('/robot1/color_front/image', cam + 'color/image_raw'), ('/robot1/color_front/camera_info', cam + 'color/camera_info'),
+                               ('/robot1/color_front/depth_image', cam + 'aligned_depth_to_color/image_raw')]
+    with monkeypatch.context() as m:
+        k, = nodes_of(m, 'depth_scan.py', **kw)
+    assert k['remappings'] == []
+
+
+@pytest.mark.parametrize('kw', [dict(sensor='rgbd_mast'), dict(mode='robot', robot='robot1', sensor='lidar')])
+def test_a_driver_topic_where_there_is_no_driver_is_refused(kw):
+    with pytest.raises(RuntimeError, match='depth_topic'):
+        build(**dict(TEAM, depth_topic='/camera/depth/image', **kw))
+
+
+def test_a_physical_camera_brings_its_lens_data_and_makes_no_extra_errors(monkeypatch):
+    p, = params_of(monkeypatch, 'depth_scan.py', mode='robot', robot='robot1', sensor='rgbd_mast', pictures='true')
+    assert p['camera_info'] is True and p['noise_seed'] == -1 and p['min_pixels'] == 2 and p['floor_slack_deg'] == 1.0
+
+
+def test_pictures_on_a_physical_robot_with_and_without_depth(monkeypatch):
+    kw = dict(mode='robot', robot='robot1', sensor='rgbd_mast', pictures='true')
+    p, = params_of(monkeypatch, 'picture_recorder.py', **kw)
+    assert p['camera_info'] is True and p['save_depth'] is False and p['image'] == [640, 400]
+    assert p['save_rule'] == 'needed' and p['map_topic'] == params_of(monkeypatch, 'view_planner.py', mode='station', sensor='rgbd_mast',
+                                                                      pictures='true')[0]['map_topic']
+    assert params_of(monkeypatch, 'picture_recorder.py', picture_rule='all', **kw)[0]['save_rule'] == 'all'
+    p, = params_of(monkeypatch, 'picture_recorder.py', picture_depth='true', **kw)
+    assert p['save_depth'] is True
+
+
+def test_camera_noise_is_for_the_simulated_camera_only(monkeypatch):
+    p = params_of(monkeypatch, 'depth_scan.py', mode='sim', sensor='rgbd_mast')
+    assert all(q['noise_seed'] == -1 and q['camera_info'] is False for q in p)                       # off unless asked for
+    p = params_of(monkeypatch, 'depth_scan.py', mode='sim', sensor='rgbd_mast', camera_noise='true')
+    assert [q['noise_seed'] for q in p] == [1, 2, 3] and p[0]['noise.bias'] == 0.01                  # every robot errs in its own way
+    for bad in (dict(mode='robot', robot='robot1', sensor='rgbd_mast'), dict(mode='sim', sensor='lidar'), dict(mode='sim', sensor='rgbd')):
+        with pytest.raises(RuntimeError, match='camera_noise'):
+            build(camera_noise='true', **dict(TEAM, **bad))
+
+
+def test_the_scan_of_the_d455_comes_from_its_left_lens(monkeypatch):
+    """It sits 47.5 mm beside the middle of the camera: with the scan in camera_link everything would be drawn 5 cm too far right."""
+    for kw in (dict(mode='sim'), dict(mode='robot', robot='robot1')):
+        with monkeypatch.context() as m:
+            assert {p['scan_frame'] for p in params_of(m, 'depth_scan.py', sensor='d455_mast', **kw)} <= {f'robot{i}/camera_depth' for i in (1, 2, 3)}
+        with monkeypatch.context() as m:
+            p, = params_of(m, 'static_frames.py', sensor='d455_mast', **kw)
+        i = p['children'].index('robot1/camera_depth')
+        assert p['parents'][i] == 'robot1/base_footprint' and p['poses'][4 * i:4 * i + 4] == [0.1, 0.0475, pytest.approx(0.2306, abs=0.2), 0.0]
+        assert p['children'].count('robot1/map') == 1 and len(p['poses']) == 4 * len(p['parents'])
+    with monkeypatch.context() as m:
+        assert not [c for c in params_of(m, 'static_frames.py', mode='sim', sensor='rgbd_mast')[0]['children'] if 'camera' in c]
+
+
+@pytest.mark.parametrize('sensor', ['d455_mast', 'rgbd_mast', 'lidar'])
+def test_a_team_of_seven_stays_below_the_limit_of_the_message_library(sensor):
+    """Fast DDS takes 100 participants on one computer; above, most programs stop hearing the clock (n7_pictures_ware1_nostart1 and 2, 2026-12-24: 104).
+    Room is left for Gazebo, the launch itself, the recorder, RViz, a bag and some ros2 commands."""
+    kw = dict(pictures='true') if sensor != 'lidar' else {}
+    found = [n for _, n in build(mode='sim', n=7, sensor=sensor, strategy='sector_division', layout='formation:diamond:1@0,0,0', world='depot', **kw)]
+    lasting = [n for n in found if n not in ('create', 'spawner')]
+    assert len(lasting) <= 88, len(lasting)
+
+
+def test_the_simulated_d455_has_its_lenses_beside_each_other():
+    m = importlib.util.module_from_spec(SPEC)
+    SPEC.loader.exec_module(m)
+    import layouts
+    prof = layouts.sensor_profile(os.path.join(HERE, '..', 'config', 'sensors.yaml'), 'd455_mast')
+    both = m.add_depth_camera('<robot><link name="camera_link"/></robot>', 'robot2', prof, True)
+    depth, colour = ([float(v) for v in p.split()] for p in re.findall(r'<pose>([^<]*)', both))
+    for got, y in ((depth, 0.0475), (colour, -0.0115)):
+        assert got == pytest.approx((0.0, y, 0.2306, 0.0, -0.2618, 0.0), abs=1e-4)
+
+
+def test_a_camera_beside_camera_link_without_a_frame_is_refused(monkeypatch):
+    import layouts
+    real = layouts.sensor_profile
+    monkeypatch.setattr(layouts, 'sensor_profile', lambda *a: {k: v for k, v in real(*a).items() if k != 'scan_frame'})
+    with pytest.raises(RuntimeError, match='scan_frame'):
+        build(mode='sim', **dict(TEAM, sensor='d455_mast'))

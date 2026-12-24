@@ -29,7 +29,7 @@ from sensor_msgs.msg import LaserScan
 from tf2_ros import Buffer, TransformException, TransformListener
 
 from layouts import names, unflat
-from logic import CANVAS_RES, NO_RETURN_RANGE, clear_no_return, compose2d, gap_fill, grow_canvas, grow_crop, local_extent, resample_into
+from logic import CANVAS_RES, NO_RETURN_RANGE, clear_no_return, compose2d, cut_out, gap_fill, grow_canvas, grow_crop, local_extent, resample_into
 
 SCAN_CACHE = 20                 # raw scans kept per robot (4 s at 5 Hz) until the filtered copy arrives
 MAX_MAP_ODOM_AGE_S = 0.5        # [s] leader_nav2_params.yaml transform_tolerance: the staleness Nav2 itself accepts
@@ -51,7 +51,7 @@ class Merger(Node):
         start = unflat(raw)
         if len(start) != n:
             raise ValueError(f'start_poses holds {len(start)} poses for {n} robots')
-        self.poses = dict(zip(self.names, start, strict=False))
+        self.poses = dict(zip(self.names, start, strict=True))
         self.origin, self.size = None, None
         self.box = None                    # canvas (r0, r1, c0, c1) in absolute lattice cells (logic.grow_canvas)
         # DIAGNOSTIC ONLY (owner, 2026-12-19: growing vs old fixed canvas): [x0, y0, width, height in cells], given on
@@ -69,6 +69,13 @@ class Merger(Node):
         self.nr_range = min(NO_RETURN_RANGE, float(d('no_return_range', NO_RETURN_RANGE).value))
         if self.no_return and not self.planning:
             raise ValueError('clear_no_return needs planning_map')
+        # no_return_free (robots with a camera): a ray that saw nothing makes /map free too, not only /map_planning. slam_toolbox gives a map the
+        # size of what it has HIT: in the factory nothing stood within 6 m of the start places, all seven maps stayed 0 x 0, there was no merged
+        # map and nobody ever got ready (n7_pictures_check2_nostart2 2026-12-23). at: where each sensor was last, the canvas reaches round it
+        self.nr_free = bool(d('no_return_free', False).value)
+        if self.nr_free and not self.no_return:
+            raise ValueError('no_return_free needs clear_no_return')
+        self.at = {name: tuple(p[:2]) for name, p in self.poses.items()} if self.nr_free else {}
         self.nr_layer, self.nr_rays, self.nr_scans, self.nr_cleared, self.occupied = None, 0, 0, 0, None
         self.nr_skip = {'before_first_merge': 0, 'no_raw_pair': 0, 'no_tf': 0}
         self.nr_pose_source = {'map_at_stamp': 0, 'odom_composed': 0, 'map_odom_too_old': 0}
@@ -144,7 +151,7 @@ class Merger(Node):
         return compose2d(self.pose2d(map_odom), self.pose2d(odom_sensor))
 
     def on_filtered(self, name, scan):
-        if self.nr_layer is None:
+        if self.nr_layer is None and not self.nr_free:
             self.nr_skip['before_first_merge'] += 1
             return
         t = self.stamp(scan)
@@ -153,7 +160,8 @@ class Merger(Node):
             self.nr_skip['no_raw_pair'] += 1
             return
         self.nr_pending.append((name, scan, raw, t))
-        self.drain_pending()
+        if self.nr_layer is not None:                                 # else: the first merge makes the layer, then they are used
+            self.drain_pending()
 
     def drain_pending(self):
         """Clear rays of the paired scans whose pose TF now has. A scan often arrives before the TF of its stamp
@@ -169,6 +177,8 @@ class Merger(Node):
                 else:
                     keep.append((name, scan, raw, t))
                 continue
+            if self.nr_free:
+                self.at[name] = pose[:2]
             self.use_scan(scan, raw, pose)
         self.nr_pending = keep
 
@@ -193,8 +203,11 @@ class Merger(Node):
         old_box = self.box
         extents = [local_extent(m.info.width, m.info.height, m.info.resolution,
                                 (m.info.origin.position.x, m.info.origin.position.y), self.poses[name])
-                   for name, m in self.local.items()]
+                   for name, m in self.local.items() if m.info.width and m.info.height]
+        extents += [(x - self.nr_range, x + self.nr_range, y - self.nr_range, y + self.nr_range) for x, y in self.at.values()]
         self.box = self.fixed_box or grow_canvas(extents, self.box)
+        if self.box is None:
+            return                                                    # nobody has seen anything yet
         R0, R1, C0, C1 = self.box                                   # noqa: N806 (absolute lattice cells)
         self.origin, self.size = (round(C0 * CANVAS_RES, 6), round(R0 * CANVAS_RES, 6)), (C1 - C0, R1 - R0)
         canvas = np.full((self.size[1], self.size[0]), -1, np.int8)
@@ -206,6 +219,9 @@ class Merger(Node):
             if self.box != old_box or self.nr_layer is None:
                 self.regrow_layer(old_box)
             self.occupied = canvas >= 65                             # rays stop before /map obstacles
+            if self.nr_free:
+                self.drain_pending()
+                canvas[(canvas < 0) & self.nr_layer] = 0              # /map evidence wins here too
         rows, cols = np.nonzero(canvas >= 0)
         self.crop = grow_crop(rows + R0, cols + C0, self.crop)        # absolute cells: stable while the canvas grows
         if self.crop is None:
@@ -218,7 +234,7 @@ class Merger(Node):
         out.info.origin.position.x = round(c0 * CANVAS_RES, 6)
         out.info.origin.position.y = round(r0 * CANVAS_RES, 6)
         out.info.origin.orientation.w = 1.0
-        out.data = canvas[r0 - R0:r1 - R0, c0 - C0:c1 - C0].ravel().tolist()
+        out.data = cut_out(canvas, self.box, self.crop).ravel().tolist()
         self.pub.publish(out)
         self.merge_ms.append(1000 * (time.perf_counter() - t0))
         if self.planning:

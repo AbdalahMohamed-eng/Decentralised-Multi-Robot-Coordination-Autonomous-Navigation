@@ -177,6 +177,14 @@ def main():
     ap.add_argument('--sector-done', choices=['help', 'stop'], default='help')
     ap.add_argument('--sector-done-ticks', type=int, default=10)
     ap.add_argument('--formation-leader-slot', type=int, default=0)
+    ap.add_argument('--nav-reverse', choices=['auto', 'true', 'false'], default='auto')
+    ap.add_argument('--pictures', choices=['true', 'false'], default='false')
+    ap.add_argument('--picture-step-m', type=float, default=0.3)
+    ap.add_argument('--picture-turn-deg', type=float, default=15.0)
+    ap.add_argument('--picture-rule', choices=['needed', 'all'], default='all')
+    ap.add_argument('--view-near-m', type=float, default=0.0)
+    ap.add_argument('--view-round', choices=['true', 'false'], default='true')
+    ap.add_argument('--view-time-s', type=float, default=900.0)
     ap.add_argument('--allow-layout-problems', choices=['0', '1'], default='0',
                     help='1: run although check_layout reports problems (owner decision, one run; recorded)')
     ap.add_argument('--explorer', choices=['true', 'false'], default='true',
@@ -218,6 +226,9 @@ def main():
                     'blacklist_expiry_s': a.blacklist_expiry_s, 'boot_mode': a.boot_mode,
                     'strategy': a.strategy, 'sector_done': a.sector_done, 'sector_done_ticks': a.sector_done_ticks,
                     'formation_leader_slot': a.formation_leader_slot,
+                    'nav_reverse': a.nav_reverse, 'pictures': a.pictures == 'true', 'picture_step_m': a.picture_step_m, 'picture_turn_deg': a.picture_turn_deg,
+                    'picture_rule': a.picture_rule, 'view_near_m': a.view_near_m,
+                    'view_round': a.view_round == 'true', 'view_time_s': a.view_time_s,
                     'sector_bias_m': a.sector_bias_m, 'sector_fade_s': a.sector_fade_s,
                     'band_step_m': a.band_step_m, 'band_min_advance_m': a.band_min_advance_m,
                     'band_advance_timeout_s': a.band_advance_timeout_s, 'band_pair_right': a.band_pair_right,
@@ -242,7 +253,9 @@ def main():
     defaults = {'claim_radius': 3.0, 'gain_weight': 0.1, 'gain_discount': False, 'release_stale_claims': False,
                 'stale_ticks': 3, 'abort_blacklists_frontier': False, 'blacklist_expiry_s': 0.0,
                 'boot_mode': 'fixed_2m', 'strategy': 'coop', 'sector_done': 'help', 'sector_done_ticks': 10,
-                'formation_leader_slot': 0, 'sector_bias_m': 20.0, 'sector_fade_s': 120.0, 'band_step_m': 8.0,
+                'formation_leader_slot': 0, 'nav_reverse': 'auto', 'pictures': False,
+                'picture_step_m': 0.3, 'picture_turn_deg': 15.0, 'picture_rule': 'all', 'view_near_m': 0.0, 'view_round': True, 'view_time_s': 900.0,
+                'sector_bias_m': 20.0, 'sector_fade_s': 120.0, 'band_step_m': 8.0,
                 'band_min_advance_m': 1.0, 'band_advance_timeout_s': 60.0, 'band_pair_right': 'higher',
                 'band_train_gap_m': 3.0, 'nav_speed': 0.3, 'div_direction': 'vertical', 'div_pair_right': 'higher',
                 'div_rear_report_timeout_s': 90.0,
@@ -276,6 +289,7 @@ def main():
                        check_layout_problems=problems,
                        check_layout_overridden=bool(problems) and a.allow_layout_problems == '1'),
         'sensor': dict(sensor, name=a.sensor, source_sha256=sha(sensor_file)), 'nav_team_map': a.nav_team_map,
+        'extra_launch_arguments': os.environ.get('ARGS', ''),              # ARGS of division_go.sh, e.g. pictures:=true camera_noise:=true
         'odometry': None if a.sensor == 'lidar' else {'source': a.odometry, 'wall_heading': a.wall_heading == 'true'},
         'seed': a.seed,
         'seed_note': 'drives the start-pose jitter, the only random choice of the stack (tie-breaks are '
@@ -355,6 +369,7 @@ def main():
         'git': {'mapscale': git(REPO), 'underlay': os.environ.get('LANGROBOT_UNDERLAY') or None},
         # the middleware this run's processes inherit; None: not set, ROS 2 Humble uses its default (rmw_fastrtps_cpp)
         'rmw_implementation': os.environ.get('RMW_IMPLEMENTATION') or None,
+        'dds_profile': os.path.basename(os.environ.get('FASTRTPS_DEFAULT_PROFILES_FILE') or '') or None,       # None: Fast DDS as it comes
         'ros_package_versions_apt': {p: run('dpkg-query', '-W', '-f=${Version}', f'ros-humble-{p}') or None
                                      for p in ROS_PACKAGES},
         'gazebo': run('ign', 'gazebo', '--versions'),

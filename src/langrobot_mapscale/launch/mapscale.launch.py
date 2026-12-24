@@ -12,6 +12,7 @@ team_awareness, explorer. One merger, one coordinator. TF tree (single /tf, pref
   map -> robotK/map (static, spawn pose) -> robotK/odom (slam_toolbox)
       -> robotK/base_footprint (ros2_control odometry) -> robotK/base_link (URDF)
 The world file goes to Gazebo only; /eval/ground_truth is bridged for the evaluator only."""
+import math
 import os
 import sys
 import tempfile
@@ -20,7 +21,7 @@ import xacro
 import yaml
 from ament_index_python.packages import get_package_prefix, get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, OpaqueFunction,
+from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, LogInfo, OpaqueFunction,
                             RegisterEventHandler, TimerAction)
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -32,6 +33,7 @@ from nav2_common.launch import RewrittenYaml
 US_SENSORS = ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_right', 'rear_outer_left',
               'rear_outer_right']
 # Environment of every measured run (same for every team size; REPORT.md, "Reduced stack"):
+SPAWNER_TRIES = 3
 NAV_STAGGER_S = 15.0       # between Nav2 bring-ups of consecutive robots (was 4.0)
 BOND_TIMEOUT_S = 120.0     # Nav2 lifecycle manager bond timeout (was 30.0); Humble has no separate service timeout
 LIDAR_SAMPLES = 360        # unchanged; 180 was tried and left map gaps wider than the frontier code closes
@@ -61,6 +63,8 @@ PLANNER_RESOLUTION_M = 0.05
 # 2026-12-22: robot1 0.76 m wrong from one second to the next, to the end). Real slam_toolbox on 11 recorded drives in three worlds (scans
 # cast in the true maps): 3.0 jumped in 3 of them, 0.3 in none; one drive became less exact (0.14 -> 0.29 m at most).
 LOOP_MATCH_VARIANCE_M2 = 0.3
+# PROVISIONAL: a metre backward counts as two, and every change of direction as half a cell more: 73 of 76 refused goals of n7_pictures_front3 get a path
+REVERSE_PENALTY, CHANGE_PENALTY = 2.0, 0.5
 CAMERA_GOAL_TOLERANCE_M = 0.05  # [m] forward camera only, see nav_params
 PLANNER_TURN_RADIUS_M = 0.70    # [m] the robot turns 0.601 m (wheelbase 0.23529 / tan 0.373302); the rest is for the path follower
 
@@ -76,7 +80,7 @@ RPP = {'plugin': 'nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitCo
 
 
 def nav_params(base, ns, allow_unknown=False, map_topic='/map', nav_speed=RPP['desired_linear_vel'], team_map=False,
-               use_sim=True, all_round=True):
+               use_sim=True, all_round=True, reverse=False):
     """leader_nav2_params.yaml (unchanged on disk) reduced to what exploration needs, rewritten for one
     mapping robot: its own frames and topics, teammates from /<ns>/teammates_cloud, no planning through
     unknown space. Kept: global + local costmap, Smac Hybrid planner, controller server (Regulated Pure
@@ -121,6 +125,13 @@ def nav_params(base, ns, allow_unknown=False, map_topic='/map', nav_speed=RPP['d
     ctl['FollowPath'] = dict(RPP)
     # nav_speed (launch argument, default 0.3 = RPP desired_linear_vel above): the only value it changes
     ctl['FollowPath']['desired_linear_vel'] = nav_speed
+    if reverse:
+        # Reverse gear (launch argument nav_reverse): a car with the nose at a rack has to back out (legs.py). Backward the ultrasonic supervisor
+        # allows 0.25 m/s, and only while all five rear sensors are healthy; the path stays on floor that is known to be free. One planner per
+        # process: SmacPlannerHybrid keeps its motion tables in static variables, a second one with another motion model would change the first
+        cfg['planner_server']['ros__parameters']['GridBased'].update(motion_model_for_search='REEDS_SHEPP', reverse_penalty=REVERSE_PENALTY,
+                                                                     change_penalty=CHANGE_PENALTY)
+        ctl['FollowPath']['allow_reversing'] = True
     # RPP cannot rotate in place on an Ackermann base, so an end heading cannot be required
     ctl['general_goal_checker']['yaw_goal_tolerance'] = 3.14
     if team_map and not all_round:
@@ -194,6 +205,14 @@ def odometry_filter(ns, ack_share, tmp, use_sim):
              parameters=[ekf_file], remappings=[('/odometry/filtered', out), ('odometry/filtered', out)])]
 
 
+def camera_remaps(prefix, depth=None, color=None, color_depth=None):
+    """Our topic names -> those of a camera driver. The lens data stand beside the picture under the name camera_info, a ROS convention."""
+    beside = lambda t: t.rsplit('/', 1)[0] + '/camera_info'                                       # noqa: E731
+    return ([('depth', depth), ('camera_info', beside(depth))] if depth else []) \
+        + ([(prefix + 'image', color), (prefix + 'camera_info', beside(color))] if color else []) \
+        + ([(prefix + 'depth_image', color_depth)] if color_depth else [])
+
+
 def hardware_actions(ns, urdf, controllers_file):
     """mode:=robot hardware:=true: this robot's own ros2_control (ackermann_hardware) in its namespace, as
     ackermann_bringup/robot.launch.py does for one robot without a namespace. NOT TESTED ON A ROBOT."""
@@ -222,10 +241,19 @@ def reduce_lidar(urdf):
     return urdf[:a] + part + urdf[b:]
 
 
-DEPTH_SDF = ('<gazebo reference="{link}"><sensor name="depth" type="depth_camera"><always_on>1</always_on>'
+CAMERA_LINK = (0.10, 0.0, 0.1194)       # [m] camera_link of sensors.xacro in base_footprint; the cameras are placed against it
+DEPTH_SDF = ('<gazebo reference="{link}"><sensor name="depth" type="depth_camera"><pose>{pose}</pose><always_on>1</always_on>'
              '<update_rate>{rate}</update_rate><topic>{topic}</topic><gz_frame_id>{frame}</gz_frame_id><camera>'
              '<horizontal_fov>{fov}</horizontal_fov><image><width>{w}</width><height>{h}</height>'
              '<format>R_FLOAT32</format></image><clip><near>{near}</near><far>{far}</far></clip></camera>'
+             '</sensor></gazebo>')
+
+
+# pictures:=true. One sensor for the colour picture and its exact depth: the same pixels and the same time stamp. pose: in the link's frame
+COLOR_SDF = ('<gazebo reference="{link}"><sensor name="color_{name}" type="rgbd_camera"><pose>{pose}</pose><always_on>1</always_on>'
+             '<update_rate>{rate}</update_rate><topic>{topic}</topic><gz_frame_id>{frame}</gz_frame_id><camera>'
+             '<horizontal_fov>{fov}</horizontal_fov><image><width>{w}</width><height>{h}</height>'
+             '<format>R8G8B8</format></image><clip><near>0.05</near><far>{far}</far></clip></camera>'
              '</sensor></gazebo>')
 
 
@@ -243,16 +271,41 @@ def sim_imu_name(ns):
     return f'{ns}_imu_sensor'
 
 
-def add_depth_camera(urdf, ns, prof):
+def scan_frame(ns, prof):
+    """The frame of the scan for a camera whose lens is not at camera_link of the robot model (sensors.yaml scan_frame). As high as camera_link: a planar
+    scan, and the height of the lens is a parameter of depth_scan. Returns parent, child, x, y, z, yaw."""
+    x, y, yaw = (float(v) for v in prof['pose_in_base'])
+    return f'{ns}/base_footprint', f"{ns}/{prof['scan_frame']}", x, y, float(CAMERA_LINK[2]), yaw
+
+
+def static_frames(frames, sim_time):
+    """All fixed frames of this launch from one process (scripts/static_frames.py says why)."""
+    return Node(package='langrobot_mapscale', executable='static_frames.py', name='static_frames', output='log',
+                parameters=[dict(sim_time, parents=[f[0] for f in frames], children=[f[1] for f in frames], poses=[float(v) for f in frames for v in f[2:]])])
+
+
+def add_depth_camera(urdf, ns, prof, pictures=False):
     """The robot with a depth camera instead of the LiDAR (sensor:=rgbd): added to the generated URDF, the files of
-    ackermann_description are unchanged (call xacro with enable_lidar false)."""
+    ackermann_description are unchanged (call xacro with enable_lidar false). pictures: and the picture cameras (without a body: the mast is not simulated)."""
     if 'name="lidar" type="gpu_lidar"' in urdf:           # (the ultrasonic arrays are gpu_lidar sensors too)
         raise RuntimeError('add_depth_camera: the robot still has its LiDAR sensor (xacro enable_lidar:=false)')
     if f'<link name="{prof["link"]}"' not in urdf:
         raise RuntimeError(f"sensors.yaml link {prof['link']!r} is not in the robot model")
     w, h = prof['image']
-    block = DEPTH_SDF.format(link=prof['link'], rate=prof['rate_hz'], topic=f'/{ns}/depth', frame=f"{ns}/{prof['link']}",
+
+    def place(x, y, z, yaw, up):
+        """SDF pose in the frame of camera_link; a positive pitch looks down."""
+        v = (x - CAMERA_LINK[0], y - CAMERA_LINK[1], z - CAMERA_LINK[2], 0.0, -math.radians(up), math.radians(yaw))
+        return ' '.join(f'{k:.5f}' for k in v)
+    pose = place(*prof['pose_in_base'][:2], prof['height'], 0.0, prof.get('up', 0.0))
+    block = DEPTH_SDF.format(link=prof['link'], pose=pose, rate=prof['rate_hz'], topic=f'/{ns}/depth', frame=f"{ns}/{prof['link']}",
                              fov=prof['fov'], w=w, h=h, near=0.05, far=prof['range'][1] + 2.0)
+    if pictures:
+        c = prof['color']
+        for name, m in c['cameras'].items():
+            block += COLOR_SDF.format(link=prof['link'], name=name, pose=place(*(m[k] for k in ('x', 'y', 'z', 'yaw', 'up'))), rate=c['rate_hz'],
+                                      topic=f'/{ns}/color_{name}', frame=f'{ns}/color_{name}', fov=c['fov'], w=c['image'][0], h=c['image'][1],
+                                      far=c['far'])
     i = urdf.rindex('</robot>')
     imu = '' if 'type="imu"' in urdf else IMU_SDF
     return (urdf[:i] + block + imu + urdf[i:]).replace('"imu_sensor"', f'"{sim_imu_name(ns)}"')
@@ -287,6 +340,20 @@ def rviz_for_world(share, box, out_dir):
     with open(path, 'w') as fh:
         fh.write(text)
     return path
+
+
+def start_controllers(make, then, tries=SPAWNER_TRIES):
+    """[handler], spawner: `then` (actions) starts after the controllers of one robot run. make() -> a new spawner node. A spawner that failed is
+    started again: n7_pictures_check2_nostart1 (2026-12-23) lost the answer to one request, gave up with "already loaded", and the team waited
+    for that robot for ever. The second start finds the controller loaded and only has to switch it on."""
+    node = make()
+
+    def done(event, _context):
+        if event.returncode == 0 or tries <= 1:
+            return then                                  # failed for good: the team does not start, and eval/sequence.sh begins again
+        handlers, again = start_controllers(make, then, tries - 1)
+        return [LogInfo(msg=f'controller spawner failed ({event.returncode}): once more'), *handlers, TimerAction(period=2.0, actions=[again])]
+    return [RegisterEventHandler(OnProcessExit(target_action=node, on_exit=done))], node
 
 
 def setup(context):
@@ -331,9 +398,24 @@ def setup(context):
     # a world without an entry can be explored too: only the overhead video camera and the RViz view need the entry
     wcfg = wcfg.get(wname, {'overhead_camera': None, 'score_box': None})
     prof = layouts.sensor_profile(os.path.join(share, 'config', 'sensors.yaml'), lc('sensor'))
+    # auto: camera robots. LiDAR robots plan forward only, as in every earlier run
+    reverse = {'auto': team_map and float(prof['fov']) < 6.0, 'true': True, 'false': False}[lc('nav_reverse')]
+    if prof['kind'] == 'depth' and 'scan_frame' not in prof and tuple(prof['pose_in_base'][:2]) != CAMERA_LINK[:2]:
+        raise RuntimeError(f"sensor {lc('sensor')!r} does not sit at camera_link of the robot model: its profile needs a scan_frame")
     sensor = {'sensor_in_base': [float(v) for v in prof['pose_in_base']]}
     sensor_range = float(prof['range'][1])
     fuse_imu = hardware or prof['kind'] == 'depth'
+    pictures = lc('pictures') == 'true'
+    lens = {'auto': hardware, 'true': True, 'false': False}[lc('camera_info')]                 # a real camera brings its own lens data
+    picture_depth = {'auto': not hardware, 'true': True, 'false': False}[lc('picture_depth')]
+    noisy = lc('camera_noise') == 'true'
+    if noisy and (not with_gazebo or prof['kind'] != 'depth' or 'noise' not in prof):
+        raise RuntimeError('camera_noise:=true is for the simulation and a depth camera whose profile in config/sensors.yaml has noise values')
+    drivers = {k: lc(k) for k in ('depth_topic', 'color_topic', 'color_depth_topic') if lc(k)}
+    if drivers and (mode != 'robot' or prof['kind'] != 'depth' or (len(prof.get('color', {}).get('cameras', {})) != 1 and set(drivers) != {'depth_topic'})):
+        raise RuntimeError(f'{", ".join(drivers)}: only for mode:=robot and a profile of config/sensors.yaml with one camera')
+    if pictures and 'color' not in prof:
+        raise RuntimeError(f'pictures:=true needs a sensor with a colour camera (sensor:=rgbd), not {lc("sensor")!r}')
     if fuse_imu and with_gazebo and 'imu-system' not in open(world).read():
         raise RuntimeError(f'{world}: sensor {lc("sensor")!r} needs the IMU, and this world has no imu-system plugin')
     start = layouts.jitter(layouts.poses(layouts.load(os.path.join(share, 'config', 'start_layouts.yaml')), wname,
@@ -398,6 +480,33 @@ def setup(context):
              parameters=[dict(sim_time, robots=names, sensors=US_SENSORS, config_file=us_cfg)]),
     ]
 
+    if pictures and with_gazebo:
+        # a bridge of its own: pictures (2 MB each) in the common bridge would hold up the gyro and wheel messages next to them
+        color_file = os.path.join(tmp, 'bridge_color.yaml')
+        with open(color_file, 'w') as fh:
+            yaml.safe_dump([{'ros_topic_name': t, 'gz_topic_name': t, 'ros_type_name': 'sensor_msgs/msg/Image', 'gz_type_name': 'gz.msgs.Image',
+                             'direction': 'GZ_TO_ROS'} for ns in names for c in prof['color']['cameras']
+                            for t in (f'/{ns}/color_{c}/image', f'/{ns}/color_{c}/depth_image')], fh)
+        actions.append(Node(package='ros_gz_bridge', executable='parameter_bridge', name='picture_bridge', output='log',
+                            parameters=[dict(sim_time, config_file=color_file)]))
+    if pictures and mode in ('sim', 'robot'):
+        actions.append(Node(package='langrobot_mapscale', executable='picture_recorder.py', name='picture_recorder', output='screen',
+                            parameters=[dict(sim_time, robots=names if mode == 'sim' else [lc('robot')], out_dir=out_dir,
+                                             cameras=list(prof['color']['cameras']),
+                                             mounts=[float(m[k]) for m in prof['color']['cameras'].values() for k in ('x', 'y', 'z', 'yaw', 'up')],
+                                             fov=float(prof['color']['fov']), step_m=float(lc('picture_step_m')),
+                                             image=[int(v) for v in prof['color']['image']], camera_info=lens,
+                                             turn_deg=float(lc('picture_turn_deg')), save_depth=picture_depth,
+                                             save_rule=lc('picture_rule'), map_topic=map_topic)],
+                            remappings=camera_remaps(f'/{lc("robot")}/color_{list(prof["color"]["cameras"])[0]}/', color=drivers.get('color_topic'),
+                                                     color_depth=drivers.get('color_depth_topic'))))
+    view_round = pictures and lc('view_round') == 'true'
+    if view_round and mode in ('sim', 'station'):
+        actions.append(Node(package='langrobot_mapscale', executable='view_planner.py', name='view_planner', output='screen',
+                            parameters=[dict(sim_time, out_dir=out_dir, map_topic=map_topic,
+                                             camera_yaws=[math.radians(m['yaw']) for m in prof['color']['cameras'].values()],
+                                             camera_fovs=[float(prof['color']['fov'])] * len(prof['color']['cameras']))]))
+
     # strategy sector_division: the rear group of the division (robots 6/7 in a 7-robot column) leaves backward at
     # t = 0 (owner 2026-12-20): their explorer's start-up drive is a reverse creep (boot_direction -1)
     # and robots 2-5 creep forward behind the leader at the same time (boot_follow): all move together
@@ -407,7 +516,7 @@ def setup(context):
         groups = sector_division.Division(start, int(lc('formation_leader_slot')), names, lc('div_pair_right')).groups
         rear = set(groups[0]) if len(groups) > 1 else set()
         follow = set(names) - rear - {names[int(lc('formation_leader_slot'))]}
-    spawns, spawners, stacks = [], [], []
+    spawns, spawners, stacks, fixed = [], [], [], []
     if mode == 'robot' and lc('robot') not in names:
         raise RuntimeError(f"mode:=robot needs robot:=<one of {', '.join(names)}>")
     for i, (ns, (x, y, yaw)) in enumerate(zip(names, start, strict=False)):
@@ -424,11 +533,11 @@ def setup(context):
                       'controllers_file': ctrl_file,
                       'ground_truth_pose': 'true', 'enable_ultrasonic': 'true'}).toxml()
         if not hardware:
-            urdf = reduce_lidar(urdf) if prof['kind'] == 'lidar' else add_depth_camera(urdf, ns, prof)
+            urdf = reduce_lidar(urdf) if prof['kind'] == 'lidar' else add_depth_camera(urdf, ns, prof, pictures)
         nav_file = os.path.join(tmp, f'{ns}_nav2.yaml')
         with open(nav_file, 'w') as fh:
             yaml.safe_dump(nav_params(base_nav, ns, lc('nav_allow_unknown') == 'true', map_topic, nav_speed,
-                                      team_map, use_sim, all_round=float(prof['fov']) > 6.0), fh,
+                                      team_map, use_sim, all_round=float(prof['fov']) > 6.0, reverse=reverse), fh,
                            sort_keys=False)
         if with_gazebo or hardware:               # mode:=robot hardware:=false drives a robot that mode:=gazebo made
             actions.append(Node(package='robot_state_publisher', executable='robot_state_publisher', namespace=ns,
@@ -448,24 +557,28 @@ def setup(context):
             else:
                 actions += wheel_gyro(ns, prof, use_sim, lc('wall_heading') == 'true', yaw)
         if mode != 'gazebo':
-            actions.append(Node(package='tf2_ros', executable='static_transform_publisher', name=f'{ns}_spawn_tf',
-                                output='log', parameters=[sim_time],
-                                arguments=['--x', str(x), '--y', str(y), '--yaw', str(yaw),
-                                           '--frame-id', 'map', '--child-frame-id', f'{ns}/map']))
+            fixed.append(('map', f'{ns}/map', x, y, 0.0, yaw))
+            if 'scan_frame' in prof:
+                fixed.append(scan_frame(ns, prof))
         spawns.append(Node(package='ros_gz_sim', executable='create', output='screen',
                            arguments=['-name', ns, '-topic', f'/{ns}/robot_description', '-x', str(x),
                                       '-y', str(y), '-z', '0.05', '-Y', str(yaw)]))
-        spawners.append(Node(package='controller_manager', executable='spawner', output='screen',
-                             arguments=['joint_state_broadcaster', 'ackermann_controller',
-                                        *(['imu_broadcaster'] if fuse_imu else []),
-                                        '-c', f'/{ns}/controller_manager', '--controller-manager-timeout', '600']))
+        spawners.append(lambda ns=ns: Node(package='controller_manager', executable='spawner', output='screen',
+                                           arguments=['joint_state_broadcaster', 'ackermann_controller',
+                                                      *(['imu_broadcaster'] if fuse_imu else []),
+                                                      '-c', f'/{ns}/controller_manager', '--controller-manager-timeout', '600']))
         who = dict(sim_time, robot_name=ns, n_robots=n)
         stacks.append([
             *([Node(package='langrobot_mapscale', executable='depth_scan.py', namespace=ns, name='depth_scan',
                     output='screen', parameters=[dict(
-                        sim_time, scan_frame=f"{ns}/{prof['link']}", fov=float(prof['fov']), height=float(prof['height']),
+                        sim_time, scan_frame=f"{ns}/{prof.get('scan_frame', prof['link'])}", fov=float(prof['fov']), height=float(prof['height']),
+                        pitch=-math.radians(float(prof.get('up', 0.0))),
+                        min_pixels=int(prof.get('min_pixels', 1)), floor_slack_deg=float(prof.get('floor_slack_deg', 0.0)),
+                        camera_info=lens, image=[int(v) for v in prof['image']], noise_seed=int(ns[5:]) if noisy else -1,
+                        **{f'noise.{k}': v for k, v in prof.get('noise', {}).items()},
                         obstacle_height=[float(v) for v in prof['obstacle_height']],
-                        range=[float(v) for v in prof['range']])])] if prof['kind'] == 'depth' else []),
+                        range=[float(v) for v in prof['range']])], remappings=camera_remaps('', depth=drivers.get('depth_topic')))]
+              if prof['kind'] == 'depth' else []),
             Node(package='ackermann_bringup', executable='twist_stamper.py', name='twist_stamper', namespace=ns,
                  output='log', remappings=[('cmd_vel_stamped', f'/{ns}/cmd_vel_guard_in' if guard_on else f'/{ns}/cmd_vel_nominal')],
                  parameters=[dict(sim_time, frame_id=f'{ns}/base_footprint')]),
@@ -492,7 +605,7 @@ def setup(context):
                         actions=nav_stack(ns, nav_file, use_sim)),
             *([Node(package='langrobot_mapscale', executable='explorer.py', namespace=ns, name='mapping_explorer',
                     output='screen', parameters=[dict(who, **sensor, out_dir=out_dir, use_reservation=resv_on, map_topic=map_topic,
-                                                 nav_map=team_map, run_out=float(prof['fov']) < 6.0,
+                                                 nav_map=team_map, run_out=float(prof['fov']) < 6.0, nav_reverse=reverse,
                                                  boot_mode=lc('boot_mode'), boot_direction=-1 if ns in rear else 1,
                                                  boot_follow=ns in follow,
                                                  boot_reverse_max_m=float(lc('measure_max_run_m')),
@@ -521,7 +634,8 @@ def setup(context):
                     'abort_blacklists_frontier': lc('abort_blacklists_frontier') == 'true',
                     'blacklist_expiry_s': float(lc('blacklist_expiry_s')),
                     'sensor_range': sensor_range, 'sensor_fov': float(prof['fov']),
-                    'strategy': lc('strategy'), 'sector_done': lc('sector_done'),
+                    'strategy': lc('strategy'), 'sector_done': lc('sector_done'), 'view_round': view_round, 'view_time_s': float(lc('view_time_s')),
+                    'view_near_m': float(lc('view_near_m')),
                     'sector_done_ticks': int(lc('sector_done_ticks')),
                     'div_done_unknown_frac': float(lc('div_done_unknown_frac')),
                     'div_stall_ticks': int(lc('div_stall_ticks')), 'div_make_way_m': float(lc('div_make_way_m')),
@@ -529,7 +643,7 @@ def setup(context):
                     'div_done_stalled_unknown_m2': float(lc('div_done_stalled_unknown_m2')),
                     'div_goal_in_region': lc('div_goal_in_region').lower() == 'true',
                     'div_goal_region_margin_m': float(lc('div_goal_region_margin_m')),
-                    'curve_radius_m': PLANNER_TURN_RADIUS_M if float(prof['fov']) < 6.0 else 0.0,
+                    'nav_reverse': reverse, 'curve_radius_m': PLANNER_TURN_RADIUS_M if float(prof['fov']) < 6.0 else 0.0,
                     'div_visit_tries': int(lc('div_visit_tries')), 'div_min_hop_m': float(lc('div_min_hop_m')),
                     'div_goal_strict': lc('div_goal_strict').lower() == 'true',
                     'div_help_mode': lc('div_help_mode'),
@@ -540,6 +654,7 @@ def setup(context):
     merger = Node(package='langrobot_mapscale', executable='merger.py', name='map_merger', output='screen',
                   parameters=[dict(sim_time, n_robots=n, start_poses=layouts.flat(start), out_dir=out_dir,
                                    planning_map=planning, no_return_range=sensor_range * 0.9,
+                                   no_return_free=prof['kind'] == 'depth' and plan_params['clear_no_return'],
                                    diagnostic_fixed_canvas=diag_canvas, **plan_params)])
     team = [merger]
     if explore:   # explorer:=false (eval/drive_through.sh): robots, SLAM, Nav2, safety and the merger only
@@ -604,21 +719,24 @@ def setup(context):
         team.append(Node(package='langrobot_mapscale', executable='reservation.py', name='route_reservation',
                          output='screen', parameters=[dict(sim_time, out_dir=out_dir,
                                                            v_res=interrobot.V_RES_SHARE * nav_speed)]))
+    if fixed:
+        actions.append(static_frames(fixed, sim_time))
     if mode == 'station':
         return actions + team
     if mode == 'robot':
-        ready = [stacks[0]] if not hardware else [[RegisterEventHandler(OnProcessExit(target_action=spawners[0],
-                                                                                      on_exit=stacks[0]))]]
-        return actions + ([spawners[0]] if hardware else []) + ready[0]
+        if not hardware:
+            return actions + stacks[0]
+        handlers, spawner = start_controllers(spawners[0], stacks[0])
+        return actions + [spawner] + handlers
     if mode == 'gazebo':
         team = []
     else:
         for stack in stacks:
             team += stack
     for i in range(n):
-        actions.append(RegisterEventHandler(OnProcessExit(target_action=spawns[i], on_exit=[spawners[i]])))
         nxt = [spawns[i + 1]] if i + 1 < n else [TimerAction(period=2.0, actions=team)]
-        actions.append(RegisterEventHandler(OnProcessExit(target_action=spawners[i], on_exit=nxt)))
+        handlers, spawner = start_controllers(spawners[i], nxt)
+        actions += [RegisterEventHandler(OnProcessExit(target_action=spawns[i], on_exit=[spawner])), *handlers]
     if lc('rviz') == 'true':
         actions.append(Node(package='rviz2', executable='rviz2', name='rviz2', output='log',
                             arguments=['-d', lc('rviz_config') or (
@@ -694,7 +812,36 @@ def generate_launch_description():
                               description='config/start_layouts.yaml, or formation:<name>[:<spacing>]@<x>,<y>,<yaw deg>: '
                                           'any formation of the langrobot_formation catalogue, or scatter'),
         DeclareLaunchArgument('sensor', default_value='lidar',
-                              description='exploration sensor, a profile of config/sensors.yaml: lidar | rgbd'),
+                              description='exploration sensor, a profile of config/sensors.yaml: lidar | rgbd | rgbd_mast | d455_mast'),
+        DeclareLaunchArgument('pictures', default_value='false',
+                              description='save colour pictures with the camera positions to <out_dir>/pictures (sensor:=rgbd); see docs/features/pictures.md'),
+        DeclareLaunchArgument('view_round', default_value='true',
+                              description='pictures:=true: robots with nothing left to explore photograph what was not seen from enough sides'),
+        DeclareLaunchArgument('view_time_s', default_value='900.0', description='[s] at most this long after the last frontier; PROVISIONAL'),
+        DeclareLaunchArgument('view_near_m', default_value='0.0',
+                              description='[m] a robot that still explores first photographs what waits this near (try 4), so that it need not come back; '
+                                          '0 = only after the exploration. Off: it cost time in the warehouse (offline, 2026-12-24)'),
+        DeclareLaunchArgument('picture_depth', default_value='auto',
+                              description='auto | true | false: also save the depth of every picture. auto: in the simulation. true on a robot: the camera '
+                                          'must publish depth aligned to the colour picture on /<robot>/color_<camera>/depth_image'),
+        DeclareLaunchArgument('camera_info', default_value='auto',
+                              description='auto | true | false: use the lens data the camera publishes (CameraInfo). auto: on a physical robot'),
+        DeclareLaunchArgument('depth_topic', default_value='',
+                              description='mode robot: depth picture of the camera driver, e.g. /camera/camera/depth/image_rect_raw; its lens data are taken '
+                                          "from camera_info beside it. '' = /<robot>/depth and /<robot>/camera_info"),
+        DeclareLaunchArgument('color_topic', default_value='',
+                              description="mode robot, pictures:=true: colour picture of the driver; '' = /<robot>/color_<camera>/image"),
+        DeclareLaunchArgument('color_depth_topic', default_value='',
+                              description="mode robot, picture_depth:=true: depth aligned to the colour picture; '' = /<robot>/color_<camera>/depth_image"),
+        DeclareLaunchArgument('camera_noise', default_value='false',
+                              description='simulation: the depth camera makes the errors of a real one (config/sensors.yaml, noise)'),
+        DeclareLaunchArgument('picture_rule', default_value='needed', choices=['needed', 'all'],
+                              description='pictures:=true: needed = save a picture only when it shows a surface that is not photographed from enough sides '
+                                          'yet; all = every picture after picture_step_m or picture_turn_deg, as in the runs before 2026-12-25'),
+        DeclareLaunchArgument('picture_step_m', default_value='0.3', description='[m] a picture after this much driving ...'),
+        DeclareLaunchArgument('picture_turn_deg', default_value='15.0', description='[deg] ... or turning, whichever comes first'),
+        DeclareLaunchArgument('nav_reverse', default_value='auto',
+                              description='auto | true | false: the planner may drive backward; auto = robots with a camera'),
         DeclareLaunchArgument('seed', default_value='0', description='drives every random choice (start jitter)'),
         DeclareLaunchArgument('start_jitter_xy', default_value='0.0', description='[m] uniform +-, seeded; 0 = none'),
         DeclareLaunchArgument('start_jitter_yaw', default_value='0.0', description='[rad] uniform +-, seeded'),
