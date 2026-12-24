@@ -12,12 +12,7 @@ One to seven robots take photos of a hall while they map it, and the photos beco
 2. **Distances.** A neural network (Depth Anything V2 Small, trained further with our photos) says how far away every pixel is. A depth camera can do the same without a network.
 3. **Join.** The program corrects the positions of the cameras, lays all photos on top of each other and removes points that other photos contradict.
 
-| Part | Where |
-|---|---|
-| which surfaces need a photo, which photo is worth saving | `src/langrobot_mapscale/langrobot_mapscale/views.py`, `pictures.py` |
-| saving photos during a run (each robot) | `src/langrobot_mapscale/scripts/picture_recorder.py` |
-| network, training, joining, scoring | `src/langrobot_depth3d` |
-| start and stop of the camera programs on a real robot | `src/langrobot_mapscale/launch`, guide [CAMERA.md](../hardware/CAMERA.md) |
+The models behind steps 2 and 3, how the network was trained and how to use it later: **[The models behind the 3D hall](../features/models.md)**.
 
 ## Build and run
 
@@ -62,12 +57,81 @@ The 3D models were calculated afterwards from these photos. "Right": the point i
 
 So the depth camera is the better source on the real robot. The network matters for robots that have only a colour camera.
 
+## Everything in this branch
+
+The branch contains all of [`feature/depth-camera`](depth-camera.md) (mapping with a camera instead of a LiDAR, sector division, formations, the command `./langrobot`). On top of it:
+
+### Taking photos
+
+| Part | What it does | Where |
+|---|---|---|
+| Photo recorder | one program per robot: saves photo, depth and position; brings the picture of a real lens into one common shape; stops before the disk is full | `scripts/picture_recorder.py`, `pictures.py`, `calibration.py` |
+| Photo rule | which surface still needs a photo, and is this photo worth saving? | `views.py` |
+| View planner | from the merged map: which places show what is missing? | `scripts/view_planner.py` |
+| Picture round | the allocator gives these places to robots that have nothing left to explore, and ends the round | `scripts/allocator.py`, `alloc.py` |
+| Data set | after the run: positions, masks of other robots, true depth, lists for training and test, checks | `eval/pictures_dataset.py` |
+
+### From photos to 3D
+
+| Part | What it does | Where (`src/langrobot_depth3d`) |
+|---|---|---|
+| Network | distance of every pixel from one photo | `network.py` |
+| Training and test | trains the network further, measures it on photos it never saw | `train.py`, `dataset.py`, `evaluate.py` |
+| Position correction | moves the robots' ways until the walls that several robots saw lie on top of each other | `places.py` |
+| Joining | many photos become one cloud of points | `cloud.py` |
+| Command | `./langrobot to-3d` | `convert.py` |
+
+### Driving with a front camera
+
+| Part | What it does | Where |
+|---|---|---|
+| Camera on a mast | one camera steers and takes the photos, 35 cm high, 15 degrees up | `config/sensors.yaml` (`rgbd_mast`, `d455_mast`) |
+| Reverse gear | a robot that cannot turn on the spot drives out of dead ends backwards | `legs.py`, `scripts/explorer.py` |
+| Direction and place | wheels and gyro; the walls in view correct the direction | `wallheading.py`, `scripts/wheel_gyro_odometry.py` |
+| Errors of a real camera | the simulated depth gets the noise, holes and edges of a D455 | `camera_noise.py`, `scripts/depth_scan.py` |
+
+### For the real robot
+
+| Part | What it does | Where |
+|---|---|---|
+| Intel RealSense D455 | profile with the numbers of its data sheet | `config/sensors.yaml` |
+| Camera driver | start options for the topics of the driver: `camera_info`, `depth_topic`, `color_topic`, `color_depth_topic` | `launch/mapscale.launch.py` |
+| Check before driving | measures height, tilt and roll of the mounted camera from the floor it sees | `eval/camera_check.py`, guide [CAMERA.md](../hardware/CAMERA.md) |
+| Seven robots on one computer | fewer network participants, settings for the messages | `scripts/static_frames.py`, `config/dds_one_computer.xml` |
+
+### New settings of the launch file
+
+| Setting | Standard | Meaning |
+|---|---|---|
+| `pictures` | false | take photos |
+| `picture_rule` | needed | `needed`: only photos that help; `all`: every photo, for training |
+| `picture_step_m`, `picture_turn_deg` | 0.3, 15 | how often a robot looks at its camera picture |
+| `picture_depth` | auto | save the depth beside every photo; auto: only in the simulation |
+| `view_round`, `view_time_s` | true, 900 | drive to missing places after the exploration, at most so many seconds |
+| `wall_heading` | true | walls correct the direction |
+| `camera_noise` | false | errors of a real depth camera in the simulation |
+| `nav_reverse` | auto | allow driving backwards |
+
+`./langrobot explore` sets them for you. The number of robots, the formation, its distance, the hall and the camera are options of the command:
+
+```bash
+./langrobot explore --robots 5 --formation column --distance 1.0 --world warehouse --sensor d455 --pictures
+```
+
+### Tests and decisions
+
+- Offline tests (no simulator): over 50 for the 3D part, about 100 for photos, cameras and driving. Start all with `./langrobot test`.
+- Every run with its numbers, also the failed ones: [TEST_RESULTS](../TEST_RESULTS.md), sections 5bl to 5bw.
+- Why it is built this way: ADR [0005](../adr/0005-picture-cameras-and-picture-round.md) photos and picture round, [0006](../adr/0006-one-front-camera-on-a-mast.md) one camera on a mast,
+  [0007](../adr/0007-reverse-gear-for-camera-robots.md) reverse gear, [0008](../adr/0008-depth-from-single-pictures-then-joining.md) depth from single photos,
+  [0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md) fewer photos.
+
 ## Limits
 
 - Everything is simulation. No real camera has been used yet.
 - The network was trained in one hall. In another one it loses shelves and other thin things.
-- The warehouse run is the only one with the rule for fewer photos. It had no collision, but 4 near-collisions, and its last part was slow ([TEST_RESULTS](../TEST_RESULTS.md), 5bw).
 - The robots do not use the 3D model for driving.
-
-Guides: [photos](../features/pictures.md), [2D to 3D](../features/2d-to-3d.md), [the camera on a real robot](../hardware/CAMERA.md). Decisions: ADR
-[0005](../adr/0005-picture-cameras-and-picture-round.md) to [0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md).
+- The robots' positions drift by 0.3 to 0.4 m in a mission. The joining repairs most of it afterwards, not all.
+- The last part of a mission is slow, and the open floor is not asked for: in the warehouse 7 m2 of it are missing in the 3D model.
+- The warehouse run had no collision, but 4 near-collisions ([TEST_RESULTS](../TEST_RESULTS.md), 5bw).
+Guides: [photos](../features/pictures.md), [2D to 3D](../features/2d-to-3d.md), [the models](../features/models.md), [the camera on a real robot](../hardware/CAMERA.md).

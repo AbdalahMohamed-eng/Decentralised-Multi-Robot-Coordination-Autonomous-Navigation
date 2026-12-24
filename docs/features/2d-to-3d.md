@@ -57,7 +57,7 @@ flowchart LR
 | What learned | the decoder and the last 4 encoder layers, about 40 % of the numbers |
 | Loss | SILog, lambda 0.5: it counts the error relative to the distance |
 
-Why this one: [ADR 0008](../adr/0008-depth-from-single-pictures-then-joining.md).
+All details, the training and the sources: [The models behind the 3D hall](models.md). Why this one: [ADR 0008](../adr/0008-depth-from-single-pictures-then-joining.md).
 
 ![Photo, true distance, network before and after training](../images/photo_to_distance.jpg)
 
