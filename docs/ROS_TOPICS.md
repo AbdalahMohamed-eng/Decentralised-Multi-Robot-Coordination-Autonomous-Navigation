@@ -12,13 +12,16 @@ A topic change updates this file and every consumer in the same commit.
 | Topic | Type | Publisher | Subscribers | Notes |
 |---|---|---|---|---|
 | `/map` | nav_msgs/OccupancyGrid | map_merger | frontier_allocator, band_leader, team_coordinator, mapping_explorer, video_feed | latched, merged map |
-| `/map_planning` | nav_msgs/OccupancyGrid | map_merger (planning_map) | frontier_allocator, band_leader, Nav2 static layer | gap-filled copy |
+| `/map_planning` | nav_msgs/OccupancyGrid | map_merger (planning_map) | frontier_allocator, band_leader, view_planner, picture_recorder (picture_rule needed), Nav2 static layer | gap-filled copy |
 | `/team/start` | String | team_coordinator | allocator, mapping_explorer, band_leader, division_leader | latched |
 | `/team/stop` | String | team_coordinator | mapping_explorer | stop condition |
-| `/team/pose` | String | team_awareness (each robot) | allocator, coordinator, reservation, guard, leaders, free_extent, video_feed | 5 Hz |
+| `/team/pose` | String | team_awareness (each robot) | allocator, coordinator, reservation, guard, leaders, free_extent, video_feed | 5 Hz; robot, t (when it was there), x, y, yaw |
 | `/team/status` | String | mapping_explorer | allocator, coordinator, division_leader | 2 Hz, `state` IDLE/..., `assignment` (id of the goal it holds) |
-| `/team/assign` | String | frontier_allocator | mapping_explorer, coordinator, band_leader, division_leader | `kind: convoy` (bands), `kind: measure` or `kind: depart` (a follower leaving the column) + `seq`, `kind: make_way` + `for` (a parked robot moving out of a teammate's route) (sector_division); `kind: visit`, `make_way`, `nudge` (creep ahead a little, no goal) |
+| `/team/assign` | String | frontier_allocator | mapping_explorer, coordinator, band_leader, division_leader | `kind: convoy` (bands), `kind: measure` or `kind: depart` (a follower leaving the column) + `seq`, `kind: make_way` + `for` (a parked robot moving out of a teammate's route) (sector_division); `kind: visit`, `make_way`, `nudge` (creep ahead a little, no goal); `kind: view` (picture round) |
 | `/team/result` | String | mapping_explorer | allocator, coordinator, band_leader, division_leader | one per goal |
+| `/team/pictures` | String | picture_recorder | view_planner, picture_recorder of the other robots | `pictures:=true`: one per saved picture: robot, camera, x, y, yaw, fov |
+| `/team/views` | String | view_planner | frontier_allocator | places where pictures are missing, and how many pieces are finished |
+| `/team/view_markers` | MarkerArray | view_planner | RViz | green: finished, orange: pictures missing |
 | `/team/route_request`, `/team/route_release` | String | mapping_explorer | route_reservation | |
 | `/team/route_reply` | String | route_reservation | mapping_explorer | |
 | `/team/wall_direction` | geometry_msgs/Vector3Stamped | wheel_gyro_odometry (each camera robot) | wheel_gyro_odometry of the others | 1 Hz; `frame_id` robot, `x` direction of the walls in the map [rad], `y` its standard deviation [rad] |
@@ -43,6 +46,7 @@ A topic change updates this file and every consumer in the same commit.
 | `/robotK/imu_corrected` | sensor_msgs/Imu | imu_bias | ekf_filter_node (only with `odometry:=ekf`) | yaw rate without the gyro's bias |
 | `/robotK/map_nav` | nav_msgs/OccupancyGrid | team_awareness (nav_map) | Nav2 global costmap static layer | latched; merged map with the teammates stamped in |
 | `/robotK/depth` | sensor_msgs/Image | depth camera (or Gazebo bridge) | depth_scan | only `sensor:=rgbd`; 32FC1 [m] or 16UC1 [mm] |
+| `/robotK/camera_info` | sensor_msgs/CameraInfo | camera driver | depth_scan | only `camera_info:=true` (auto on a robot): lens data of the depth picture; without them no scan. With `depth_topic:=` both names are those of the driver |
 | `/robotK/scan` | sensor_msgs/LaserScan | LiDAR driver, Gazebo bridge, or depth_scan (`sensor:=rgbd`) | team_awareness, Nav2, ultrasonic_safety, explorer, merger | +inf = nothing in range, NaN = not measured |
 | `/robotK/scan_slam` | sensor_msgs/LaserScan | team_awareness (free_rays) | slam_toolbox | only `sensor:=rgbd`; rays that saw nothing are given as free |
 | `/video/overhead/compressed`, `/video/map`, `/video/robots` | CompressedImage / OccupancyGrid / MarkerArray | video_feed | video bag | EVAL ONLY |
@@ -54,6 +58,8 @@ A topic change updates this file and every consumer in the same commit.
 | `scan` | Gazebo bridge | team_awareness, costmaps, ultrasonic_safety |
 | `scan_filtered` | team_awareness | slam_toolbox, free_extent (sector_division) |
 | `teammates_cloud` | team_awareness | Nav2 costmaps |
+| `color_front/camera_info` | camera driver (`camera_info:=true`, auto on a robot) | picture_recorder: lens data of the colour picture; without them no picture |
+| `color_front/image`, `color_front/depth_image` | Gazebo bridge `picture_bridge` (`pictures:=true`) | picture_recorder |
 | `team_grid` | team_awareness (camera robots) | Nav2 local costmap: teammates where they are now, drawn anew 5 times a second |
 | `map` | slam_toolbox | map_merger |
 | `cmd_vel_guard_in` -> `cmd_vel_nominal` | twist_stamper -> separation_guard | ultrasonic_safety -> controller |

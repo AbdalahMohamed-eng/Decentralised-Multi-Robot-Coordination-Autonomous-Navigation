@@ -70,6 +70,7 @@ Two systems share the robot model, the formation library and the ultrasonic safe
 | Package | Responsibility | Depends on |
 |---|---|---|
 | `langrobot_cli` | the terminal command | formation, mapscale (scripts) |
+| `langrobot_depth3d` | pictures of a run become a 3D hall, offline | mapscale (camera geometry) |
 | `langrobot_mapscale` | exploration, merging, worlds, offline simulator, scoring | formation (safety, catalogue) |
 | `langrobot_formation` | formations, followers, assembly planner, safety | msgs |
 | `langrobot_bringup` | launch files and settings of the leader-follower simulation | formation |
@@ -132,7 +133,7 @@ drive into something that layer 4 sees.
 | two robots face each other in an aisle | the higher number makes way | Gazebo |
 | planner finds no way around a parked robot | that robot moves | Gazebo |
 | late position transforms (computer too slow) | the run is marked invalid | Gazebo |
-| simulator does not start | given up after 400 s, repeated at most twice | unit test |
+| simulator does not start | given up after 400 s, or 90 s after the simulated clock stops arriving; repeated at most twice | the repetition in Gazebo (2026-12-24), the 90 s not yet |
 | wrong input in the terminal | one sentence, exit code 2, nothing started | unit test |
 | formation does not fit | refused before the start | unit test |
 | installed code differs from the source | the run refuses to start | Gazebo |
@@ -184,4 +185,7 @@ the next step.
 
 [0001](adr/0001-sensor-profiles-and-two-phase-exploration.md) sensors and phases · [0002](adr/0002-camera-robots-odometry-and-no-hall-division.md) camera robots ·
 [0003](adr/0003-leader-chooses-the-direction-of-the-division.md) direction of the division ·
-[0004](adr/0004-odometry-of-camera-robots.md) odometry of camera robots
+[0004](adr/0004-odometry-of-camera-robots.md) odometry of camera robots ·
+[0005](adr/0005-picture-cameras-and-picture-round.md) pictures · [0006](adr/0006-one-front-camera-on-a-mast.md) one camera on a mast ·
+[0007](adr/0007-reverse-gear-for-camera-robots.md) reverse gear · [0008](adr/0008-depth-from-single-pictures-then-joining.md) 3D from pictures ·
+[0009](adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md) fewer pictures

@@ -18,13 +18,14 @@ Type `./langrobot` and answer. Enter takes the value in brackets; a wrong answer
 | `explore` | the team starts in the formation, divides the hall and maps it | yes |
 | `preview` | the same mission with the real nodes on a simple simulator, 1 to 5 minutes | no |
 | `direction-test` | plays the mission three times vertically, three times horizontally and once with the leader deciding, and compares the averages | no |
+| `to-3d RUN` | the pictures of a run (`explore --sensor rgbd --pictures`) become a [3D model of the hall](2d-to-3d.md) | no |
 | `assemble` | scattered robots drive into the formation | yes (`--plan-only`: no) |
 | `follow` | leader with LiDAR and six followers without; click goals in RViz | yes |
 | `formation wedge` | sends a new formation to the running `follow` simulation | needs `follow` |
 | `list` | formations, worlds and directions | no |
 | `build`, `test`, `doctor` | build, run every offline test, check the installation | no |
 
-Options: `--robots --distance --formation --world --direction --sensor --time --watch --video --with-tests --name`; `--help` after a command
+Options: `--robots --distance --formation --world --direction --sensor --pictures --camera-errors --time --watch --video --with-tests --name`; `--help` after a command
 lists the ones it knows. `--dry-run` shows what would be started and starts nothing.
 
 ## Examples

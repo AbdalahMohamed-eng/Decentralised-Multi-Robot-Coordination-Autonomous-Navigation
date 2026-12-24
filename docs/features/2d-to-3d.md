@@ -1,0 +1,162 @@
+# From 2D pictures to a 3D hall
+
+A neural network looks at one colour picture and says how far away every pixel is. With the camera's position, many pictures become one 3D model of the hall. The pictures come from a
+[run with pictures](pictures.md).
+
+> **State: offline.** Pictures from Gazebo only: trained once on one run, tested on two runs in the same hall. The robots do not use it for driving. It was never tried with a real camera; for that see
+> [The camera on a real robot](../hardware/CAMERA.md).
+
+![3D model of the factory from 3414 photos, distances from the network](../images/factory_3d_from_photos.jpg)
+
+*Run `n7_pictures_real2`, distances from the network. The gap at the front right: no robot took photos there.*
+
+## Use
+
+```bash
+./langrobot to-3d n7_pictures_front5
+```
+
+The run is given by its name (in the folder `runs`) or by its folder. The result is in `<run>/hall_3d/`:
+
+| File | Content |
+|---|---|
+| `hall.ply` | the hall as coloured points; opens in MeshLab, CloudCompare or Blender |
+| `hall.png` | a picture of it from above |
+| `report.json` | settings, version of the network and, for a run of the simulation, how exact it is |
+
+| Option | Meaning |
+|---|---|
+| `--source sensor` | use the distances that the depth camera measured; needs no neural network |
+| `--every 4` | only every fourth picture: faster, less complete |
+
+The distances of every picture are kept, so a second time is faster. On the laptop 4400 pictures take about 15 minutes with `--source sensor` and 45 minutes with the network.
+
+## How it works
+
+```mermaid
+flowchart LR
+  P[colour picture] --> N[neural network<br/>distance of every pixel] --> S[pictures correct<br/>each other's scale]
+  T[position of the camera] --> M[lay on top of each other<br/>what several robots saw] --> S --> C[drop points that other<br/>pictures contradict] --> H[(3D hall)]
+```
+
+1. **The network** gives metres for every pixel of one picture.
+2. **Positions.** A robot is never exactly where it believes to be. The program moves pieces of 2.5 m of every robot's way until walls and machines that several robots saw lie on top
+   of each other. It uses the depth of the depth camera for this, if it was saved with the pictures, otherwise the network's.
+3. **Scale.** It may take a whole picture for a few percent nearer or farther than it is. Each picture gets one factor, so that it fits the others.
+4. **Check.** A point stays when at least three other pictures see it at the same place and fewer than half of them look through it.
+5. Points are collected in cubes of 5 cm, as fine as the floor map.
+
+### The network
+
+| | |
+|---|---|
+| Task | monocular metric depth estimation: one picture in, metres out |
+| Network | Depth Anything V2 Small, indoor, 24.8 million numbers. **Not our invention**; we trained it further |
+| Encoder | DINOv2, a vision transformer with 12 layers; the picture is cut into 360 squares of 14 x 14 pixels |
+| Decoder | DPT head: joins the results of layers 3, 6, 9 and 12 into a full picture |
+| What learned | the decoder and the last 4 encoder layers, about 40 % of the numbers |
+| Loss | SILog, lambda 0.5: it counts the error relative to the distance |
+
+Why this one: [ADR 0008](../adr/0008-depth-from-single-pictures-then-joining.md).
+
+![Photo, true distance, network before and after training](../images/photo_to_distance.jpg)
+
+*Three photos of the test part. Red is near, blue is far, black has no measured distance.*
+
+## How good is it?
+
+Pictures of `n7_pictures_front5`, all from the simulation:
+
+| | Number | Taken where |
+|---|---|---|
+| Training | 1910 | camera at x below 22.5 m (the hall is 30 m long) |
+| Check during training | 120 | the same part |
+| Choice of the settings for joining | 404 | the strip between the two parts |
+| **Test** | 632 | camera at x above 24 m: no training picture was taken there |
+
+**One picture** (test, 2026-12-24, 150 minutes of training on the laptop's processor):
+
+| | Before training | After |
+|---|---|---|
+| Mean error of the distance | 176 % | **9.5 %** |
+| Typical error to an obstacle | 2.39 m | **0.11 m** |
+| One obstacle direction in ten is worse than | 3.74 m | 0.40 m |
+| Time per picture | 0.17 s | 0.17 s |
+
+The same network on a new run (`n7_pictures_real1`, 880 pictures from the same untrained part of the hall): mean error 9.2 %, typical error closer than 3 m 0.06 m.
+On a second new run (`n7_pictures_real2`, 683 pictures): 10.0 % and 0.07 m.
+
+**The hall joined from the test pictures** of `n7_pictures_real1`, only the 880 from the untrained part:
+
+| Distances from | Places of the cameras | Right | Found | Both together |
+|---|---|---|---|---|
+| **network** | **corrected with the measured depth** (standard) | **67 %** | **82 %** | **74 %** |
+| network | the same, but the depth has the errors of a real camera | 67 % | 82 % | 74 % |
+| network | corrected with the network alone, no depth camera needed | 69 % | 82 % | 75 % |
+| network | as the robots believed | 64 % | 77 % | 70 % |
+| depth camera with the errors of a real one | corrected with the measured depth | 95 % | 94 % | 95 % |
+| depth camera without errors | corrected with the measured depth | 100 % | 95 % | 97 % |
+
+On `n7_pictures_real2` (683 pictures) the same two standard ways give: network 67 % right, 77 % found; depth camera with the errors of a real one 97 % right, 92 % found.
+
+Nine of ten points of the network lie at most 20 cm from the true hall. The correction brings the error of the camera places from 0.13 m to 0.06 m; 0.01 m when the
+hall as a whole may be shifted, which nobody can know without a fixed point.
+
+**The whole hall**, all 4400 pictures: with the depth camera 99.7 % right and 98 % found, with the network 79 % right and 94 % found. The network had learned three quarters of
+this hall, so the second pair of numbers is too good for a new hall. `n7_pictures_real2`, all 3414 pictures, network: 82 % right and 93 % found, with the same caution; one
+piece of wall behind the last rack is missing, no robot took pictures there.
+
+To repeat it, with `--source`, `--places` and `--camera-errors` as in the table (every result folder holds a `report.json` with the settings and the commit):
+
+```bash
+PYTHONPATH=src/langrobot_depth3d:src/langrobot_mapscale ~/LangRobot_2d3d/env/bin/python -m langrobot_depth3d.convert <run folder> --list test
+```
+
+"Right": points of the result that lie at most 10 cm from the true hall. "Found": points of the true hall that have a result at most 10 cm away.
+
+**The value of the check during training (2.3 %) is not the result.** Those pictures come from the part of the hall the network learned.
+
+## Train with your own pictures
+
+The network has to see the kind of hall and the camera it will be used with. You need pictures with depth: from the simulation always, from a real robot with
+`picture_depth:=true`.
+
+```bash
+PYTHONPATH=src/langrobot_depth3d:src/langrobot_mapscale ~/LangRobot_2d3d/env/bin/python -m langrobot_depth3d.train ~/first_real_run --hours 2.5 --out ~/LangRobot_2d3d/weights_real.pt
+```
+
+Then write the new file into `src/langrobot_depth3d/config/depth3d.yaml` (`weights`). To judge it, take pictures in **another** hall or another part of it and never train with them:
+
+```bash
+PYTHONPATH=src/langrobot_depth3d:src/langrobot_mapscale ~/LangRobot_2d3d/env/bin/python -m langrobot_depth3d.evaluate ~/second_real_run --list all --out ~/second_real_run/network.json
+```
+
+Keep the laptop on its charger, and start no simulation at the same time: both need the whole processor.
+
+## Set up the network on another computer
+
+It lives outside this repository (2 GB), in a Python of its own. ROS stays as it is.
+
+```bash
+python3 -m venv ~/LangRobot_2d3d/env
+```
+
+```bash
+~/LangRobot_2d3d/env/bin/pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
+```
+
+```bash
+~/LangRobot_2d3d/env/bin/pip install transformers==5.20.2 opencv-python-headless==5.1.0.95 scipy==1.15.3 pyyaml==6.0.5
+```
+
+Then put two things into `~/LangRobot_2d3d`: the folder `model` with the files of `depth-anything/Depth-Anything-V2-Metric-Indoor-Small-hf` from Hugging Face, and our trained
+numbers, `weights.pt` (100 MB, sha256 begins with `14a71750cd20`). **`weights.pt` exists only on the laptop where it was trained: keep a copy.**
+
+## Limits
+
+- **Not for driving.** The robots keep the depth camera and the ultrasonic sensors.
+- One hall. The test proves new viewpoints, not a new hall: a training picture can show the same machine from farther away.
+- Another hall or the real camera will be worse until the network has seen pictures of them.
+- Racks, the robot cage and other thin parts are blurred. Glass and mirrors do not exist in the simulation.
+- The result is only as good as the positions of the robots.
+- With a depth camera on the robot, `--source sensor` gives the better hall. The network matters for robots that have only a colour camera.

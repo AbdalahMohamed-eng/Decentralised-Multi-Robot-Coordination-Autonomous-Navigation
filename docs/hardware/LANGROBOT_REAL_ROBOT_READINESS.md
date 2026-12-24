@@ -44,7 +44,7 @@ tested; the same nodes ran in Gazebo; **it has never run on a robot**. Before th
      the real delay and raise `latency`;
    - 5 V sensors on a 3.3 V board need level conversion on the echo lines (check the data sheets).
 2. A hardware emergency stop and the MCU check above.
-3. `config/sensors.yaml`: pose, field of view and range of the real sensor; `ultrasonic.yaml`: measured stopping distances.
+3. `config/sensors.yaml`: pose, field of view and range of the real sensor (camera: [CAMERA.md](CAMERA.md)); `ultrasonic.yaml`: measured stopping distances.
 4. Time synchronisation (chrony) between all computers, a measured network, the same `ROS_DOMAIN_ID`. CycloneDDS needs
    `MaxAutoParticipantIndex` raised, or use `RMW_IMPLEMENTATION=rmw_fastrtps_cpp` (docs/TEST_RESULTS.md 5p).
 5. Start poses measured to a few centimetres and degrees: the shared map depends on them.

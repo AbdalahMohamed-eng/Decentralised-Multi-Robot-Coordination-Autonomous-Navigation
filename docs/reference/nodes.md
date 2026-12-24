@@ -25,6 +25,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | listens to | String | `/team/sectors` |
 | listens to | String | `/team/bands` |
 | publishes | String | `/team/sectors_active` |
+| listens to | String | `/team/views` |
 | listens to | String | `/team/division` |
 | publishes | String | `/team/division_active` |
 | publishes | String | `/team/allocator_status` |
@@ -59,8 +60,12 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | div_inside_view_m | `DEFAULT_INSIDE_VIEW_M` |
 | sensor_range | `12.0` |
 | sensor_fov | `2 * math.pi` |
+| nav_reverse | `False` |
 | curve_radius_m | `0.0` |
 | div_min_hop_m | `sector_division.DEFAULT_MIN_HOP_M` |
+| view_round | `False` |
+| view_time_s | `900.0` |
+| view_near_m | `VIEW_NEAR_M` |
 | div_make_way_m | `sector_division.DEFAULT_MAKE_WAY_M` |
 | abort_blacklists_frontier | `False` |
 | robot_lost_s | `health.DEFAULT_LOST_S` |
@@ -133,6 +138,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 |---|---|---|
 | publishes | LaserScan | `scan` |
 | listens to | Image | `depth` |
+| listens to | CameraInfo | `camera_info` |
 
 | Parameter | Default |
 |---|---|
@@ -142,6 +148,12 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | obstacle_height | `[0.04, 0.4]` |
 | range | `[0.3, 6.0]` |
 | pitch | `0.0` |
+| min_pixels | `1` |
+| floor_slack_deg | `0.0` |
+| camera_info | `False` |
+| image | `[320, 200]` |
+| noise_seed | `-1` |
+| max_rate_hz | `10.0` |
 
 ### division_leader
 
@@ -202,6 +214,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | publishes | Twist | `/<ns>/cmd_vel` |
 | listens to | String | `/team/division` |
 | listens to | LaserScan | `/<ns>/scan` |
+| listens to | LaserScan | `/<ns>/scan_filtered` |
 
 | Parameter | Default |
 |---|---|
@@ -211,6 +224,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | goal_timeout | `150.0` |
 | path_clearance | `0.28` |
 | run_out | `False` |
+| nav_reverse | `False` |
 | use_reservation | `False` |
 | map_topic | `'/map'` |
 | nav_map | `False` |
@@ -273,6 +287,40 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | planning_map | `False` |
 | clear_no_return | `False` |
 | no_return_range | `NO_RETURN_RANGE` |
+| no_return_free | `False` |
+
+### picture_recorder
+
+`src/langrobot_mapscale/scripts/picture_recorder.py`. Saves the colour pictures of the robots with the place and direction of the camera (launch argument pictures:=true).
+
+| | Type | Name |
+|---|---|---|
+| listens to | OccupancyGrid | `/map_planning (parameter map_topic)` |
+| listens to | String | `/team/pictures` |
+| publishes | String | `/team/pictures` |
+| listens to | Image | `<topic + '/image'>` |
+| listens to | CameraInfo | `<topic + '/camera_info'>` |
+| listens to | Image | `<topic + '/depth_image'>` |
+
+| Parameter | Default |
+|---|---|
+| robots | `Parameter.Type.STRING_ARRAY` |
+| cameras | `Parameter.Type.STRING_ARRAY` |
+| mounts | `Parameter.Type.DOUBLE_ARRAY` |
+| map_frame | `'map'` |
+| base_link | `'base_footprint'` |
+| fov | `1.0711` |
+| jpeg_quality | `95` |
+| step_m | `0.3` |
+| turn_deg | `15.0` |
+| min_free_gb | `3.0` |
+| save_depth | `True` |
+| out_dir | `''` |
+| save_rule | `'all'` |
+| map_topic | `'/map_planning'` |
+| max_rate_hz | `5.0` |
+| camera_info | `False` |
+| image | `[640, 400]` |
 
 ### route_reservation
 
@@ -363,6 +411,26 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | Parameter | Default |
 |---|---|
 | port | `''` |
+
+### view_planner
+
+`src/langrobot_mapscale/scripts/view_planner.py`. Which objects still need pictures, and from where (views.py).
+
+| | Type | Name |
+|---|---|---|
+| listens to | OccupancyGrid | `/map_planning (parameter map_topic)` |
+| listens to | String | `/team/pictures` |
+| listens to | String | `/team/pose` |
+| publishes | String | `/team/views` |
+| publishes | MarkerArray | `/team/view_markers` |
+
+| Parameter | Default |
+|---|---|
+| camera_yaws | `[0.0]` |
+| camera_fovs | `[1.0]` |
+| out_dir | `''` |
+| offers | `40` |
+| map_topic | `'/map_planning'` |
 
 ### wheel_gyro_odometry
 

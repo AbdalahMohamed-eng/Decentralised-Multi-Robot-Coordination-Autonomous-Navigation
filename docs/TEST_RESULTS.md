@@ -1105,7 +1105,209 @@ Evidence: validation_logs/20261223/sector_division/n7_rgbd_wedge_w4 (metrics.jso
 - One, two and seven camera robots in this hall: 1405, 831, 449 s. One run each; the one-robot run had an older odometry filter and the start formations differ,
   so this is not a controlled comparison. Seven camera robots in the factory: NOT RUN (waits for the owner's permission).
 
+## 5bl. Pictures for a 2D-to-3D model — PLANNED (offline) and node tests; Gazebo check stopped before the start, NOT A RESULT (2026-12-23)
+- Offline missions (`eval/fastsim.py --pictures`, 7 robots, factory, double column 1.0 m, one each), pieces of outline finished of those possible:
+  two side cameras 1013 of 1032 (98 %), 580 s, 0 contacts; one side camera 977 of 1029 (95 %), 624 s; two side cameras without the picture round 752 of 1023
+  (74 %), 495 s. With 10 cm position offsets and 5 % refused goals 1206 of 1286 (94 %) at 522 s, stopped by hand, not finished.
+  Data: validation_logs/20261223/camera_offline/pictures and pictures_2. A camera straight ahead stood still at 65 % with the first version of the planner.
+- Fault found on the way: the planner offered places that a car cannot leave again; the allocator refused them for ever. Corrected (views.can_leave), regression test.
+- picture_recorder.py alone, with made-up pictures and transforms 0.4 s late: every pose exact, colours and depth right, 24 of 24 told to the team.
+- n7_pictures_check1 (Gazebo, commit b395567): stopped at about 8 s simulated, before the robots drove, because the owner wants to be asked before every run.
+  Colour and depth pictures arrived in pairs with the same time stamp (0 without a partner). Nothing else is shown by it.
+- Slip check (slip.py), replay of five recordings of camera robots with true poses, no teammate in view: mismatch at most 0.03 m (limit 0.6 m). The false alarm of
+  n7_rgbd_wedge_w4 at 293 s came with a right position; its scans were not recorded, so a teammate in front of the camera is the likely cause, not a proven one.
+
+## 5bm. Short check with pictures, 7 robots, factory (n7_pictures_check2) — GAZEBO-EXECUTED, the team NEVER STARTED, NOT A RESULT (2026-12-23)
+Command: `./langrobot explore --robots 7 --sensor rgbd --pictures --world factory --formation double_column --distance 1.0 --time 100 --name n7_pictures_check2` (commit 95dea59).
+Three starts (folders _nostart1, _nostart2 and n7_pictures_check2, the last stopped by hand). First time ever that camera robots started in the factory.
+- _nostart1: the controller spawner of robot 1 lost one answer and gave up. Corrected: it is started again, at most 3 times (unit test).
+- _nostart2: all 7 robots, their controllers, Nav2 and all 14 picture cameras came up, but nobody got ready. Cause: from the start places nothing stands within the
+  6 m of the depth camera; slam_toolbox gives a map the size of what it has hit, so all seven maps were 0 x 0 and there was no merged map. fastsim did not show it: it
+  counts such a view as free floor. Corrected: the merger now does the same (merger.py no_return_free, camera robots only; LiDAR robots unchanged).
+- Checked without Gazebo with the real programs of one robot (launch file, station + robot1) over an empty floor: before, own map 0 x 0, no merged map, never ready,
+  0 m; after, ready at 7 to 8 s, 2 m start drive and 4 of 4 goals reached in 90 s. NOT RUN in Gazebo yet.
+- The first pictures (14, one per camera): racks visible to the top shelf, exact depth fits. A point light that Gazebo marks in green lies at pixel 66.2 / 264.6; the
+  saved camera pose predicts 67.3 / 264.6. These markers are now switched off in the world file (no light and no shape changed).
+- Computer: 34 % of the processor free during the start with 14 picture cameras, transforms on time. While driving: not measured yet.
+
+## 5bn. First full runs with pictures, one front camera (n7_pictures_check3, front1 to front3) — GAZEBO-EXECUTED, all STOPPED, NOT RESULTS (2026-12-23)
+Command for front3 (commit 7d195c3): `./langrobot explore --robots 7 --sensor rgbd --pictures --world factory --formation double_column --distance 1.0 --time 1500 --name n7_pictures_front3`
+- check3: the team starts in the factory (the correction of 5bm works: ready at 7 s). Stopped at 45 s: the owner's robot has one camera, in front (ADR 0006).
+- front1: stopped at 100 s, the worn steel was missing (a git merge had put it into the plant world). front2: never started, twice: 72 shared-memory files left behind by
+  stopped runs; most messages were lost. They are now removed before every run (eval/preflight.sh).
+- **front3**: 760 s simulated, 0 late transforms, position error at most 0.15 m, 2694 pictures, 1024 of 1210 possible surfaces from enough sides (85 %). Stopped, because
+  1. more than half of the goals were refused (127 of 256 at 711 s): the planner knew forward driving only. The real planner alone, on the refused goals: forward only 17 of
+     73 get a path, with reverse gear 73 of 76. Camera robots now have a reverse gear (launch nav_reverse, legs.py);
+  2. 18 m2 outside the hall were free floor: closer than 0.3 m to a wall every ray said "nothing in range" (depthscan). Too near is now unknown.
+- Pictures of front3 (data set of 2618 of them, eval/pictures_dataset.py): the same point in two pictures 2 mm apart with true poses, 17 mm with the robots' own (medians);
+  floor height 1 mm; racks seen by at least 3 pictures: 87 % below 1.0 m, 87 % to 2.1 m, 74 % to 3.2 m, 50 % above.
+- Checked without Gazebo: one robot with all its real programs in the true map of the factory (tools hall_test), 0.4 of real time. From the aisle where robot 7 was stuck 10 of 11
+  goals (the first one refused); turning in front of a wall 10 of 10 with 3.8 m backward; no contact. NOT RUN in Gazebo yet.
+
+## 5bo. Full run with reverse gear, first try (n7_pictures_front4) — GAZEBO-EXECUTED, STOPPED at about 310 s, NOT A RESULT (2026-12-23)
+Same command as 5bn, commit 493e69c. The robots: 77 goals reached, 2 refused, 12 blocked by a teammate, 3 aborted (front3: more goals refused than reached); 411 surfaces
+finished at 306 s (front3: 209 at 303 s). One run each, stopped early: not a comparison. The recorder died at 165 s: the merger had sent a map of 480 rows and announced 500.
+Corrected with a regression test that fails with the old merger; the recorder now skips such a message.
+
+## 5bp. Seven camera robots take pictures of the factory (n7_pictures_front5) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks, 3 NEAR-COLLISIONS (owner's RViz check open) (2026-12-23)
+Command: `./langrobot explore --robots 7 --sensor rgbd --pictures --world factory --formation double_column --distance 1.0 --time 1500 --name n7_pictures_front5` in clean_dev
+(commit 4893e73). Evidence: validation_logs/20261223/sector_division/n7_pictures_front5 (metrics.json, part_done.json, map.png, pictures/report.json, pictures/split.json).
+- 1007 s simulated, coverage 99.87 %, free IoU 0.886, 90 % after 224 s, team way 1069 m, transforms at most 0.1 s late. Speed changed by hand from 0.15 to 0.21 (0.17 reached).
+- 3159 pictures; 1103 of 1211 possible surfaces from enough sides (91 %, planner). Racks seen by at least 3 pictures: 75 % below 1.0 m, 76 % to 2.1 m, 65 % to 3.2 m,
+  39 % above. Same point in two pictures 1.9 mm apart with the true poses.
+- 0 collisions. **3 near-collisions**: robot7 0.062 m and robot1 0.092 m from racks, both driving backward (the ultrasonic supervisor stops at about 0.08 m); robots 2 and 6
+  0.39 m between their centres at 790 s while they believed 0.88 m.
+- **Cause of the last one and of double walls in the merged map:** each robot held a wall direction of its own, -0.8 to 1.1 deg, for the whole run (position error 0.19 m in the
+  middle, 0.59 m at most). Corrected afterwards: the robots move to the team's mean (wallheading.py). Replay with the depth pictures of front5 and front3: difference between
+  the robots 0.47 -> 0.14 and 0.44 -> 0.10 deg.
+- 10 m2 of free floor behind the walls: the outermost ray of the tilted camera looked over the wall. Corrected afterwards (depthscan.py): on 1575 pictures of this run rays that
+  leave the hall 284 -> 0.
+- After the last picture the mission took another 110 s: one robot without a way out got three short creeps, each starts the 30 quiet seconds of the end rule anew. Not changed.
+- Both corrections are NOT RUN in Gazebo yet.
+
 473 / 368, 445 / 351; seven, factory 492 / 462. All 9 pairs: 7 faster, mean 53 s less. (One pair of 5bg belongs to these, the comparison was cut short.)
+
+## 5bq. Pictures run with both map corrections (n7_pictures_front6) — GAZEBO-EXECUTED, STOPPED by hand at about 325 s, NOT A RESULT (2026-12-24)
+Same command as 5bp with another name (commit c4ff054). Evidence: validation_logs/20261224/sector_division/n7_pictures_front6 (STOPPED.txt).
+- An offline test on the same computer used 6 GB, the memory ran full, sensor messages were lost. Fault of the operation, not of the robots' programs. Values until 300 s only:
+- free floor outside the hall 0.0 m2 (front5: 6.8 m2 at 220 s); the robots' directions mostly within 0.4 deg of the true one (front5: up to 1.7 deg).
+
+## 5br. Seven camera robots with the errors of a real camera (n7_pictures_real1) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks, 1 NEAR-COLLISION (owner's RViz check open) (2026-12-24)
+Command: `./langrobot explore --robots 7 --sensor rgbd --pictures --camera-errors --world factory --formation double_column --distance 1.0 --time 1500 --name n7_pictures_real1` in clean_dev
+(commit 1ea0e2f). Evidence: validation_logs/20261224/sector_division/n7_pictures_real1 (meta.txt, evidence.txt with ros2 node list / topic hz, metrics.json, part_done.json, map.png,
+pictures/report.json). The robots steer by a depth picture with the errors of a stereo camera (camera_noise.py, provisional values); the saved pictures keep the exact depth.
+
+| | n7_pictures_front5 (5bp) | n7_pictures_real1 |
+|---|---|---|
+| Errors of a real camera | no | yes |
+| Corrections of wall direction and outer ray | no | yes |
+| Coverage, free IoU | 99.87 %, 0.886 | 99.96 %, 0.918 |
+| Mission time; 90 %, 95 % of the floor | 1007 s; 224, 244 s | 1105 s; 208, 243 s |
+| Free floor outside the hall at the end | 10.5 m2 | 0.0 m2 |
+| Collisions, near-collisions | 0, 3 | 0, 1 |
+| Goals refused by the planner | 29 | 10 |
+| Pictures; surfaces from enough sides | 3159; 91 % | 4400; 94 % |
+| Racks seen by at least 3 pictures, from the floor up | 75, 76, 65, 39 % | 86, 90, 78, 48 % |
+| Camera position error, mean and largest | 0.19, 0.59 m | 0.13, 0.41 m |
+
+- One run each: two things were changed at once and the start of the programs is not deterministic. The table shows that the errors do not break it, not what each change is worth.
+- **The near-collision:** robot1, 514 s, backing out of an aisle: 1.05 m driven instead of 0.87 m, 0.063 m from a rack, position only 0.04 m wrong. Corrected afterwards (d9326fe): a
+  backward leg ends when the map shows less than 0.05 m of room 0.12 m behind the rear edge. Replayed over the 326 backward drives of both runs it ends 4, all closer than 0.19 m.
+- Ran at 0.13 of real time (8274 s). 273 of 1492 m were driven backward.
+
+## 5bs. The start of a physical robot with a camera, against the simulated robot (n1_robot_start, n1_robot_start2) — GAZEBO-EXECUTED, headless, a check of the start, NOT A MISSION RESULT (2026-12-24)
+Command: `SPLIT=1 CAMERA_DRIVER=1 N=1 WORLD=factory_real LAYOUT='formation:column:0.8@3,5,0' SENSOR=rgbd_mast RTF=0.6 ARGS='div_direction:=vertical pictures:=true nav_speed:=0.2' TESTS=0 VIDEO=0
+bash src/langrobot_mapscale/eval/division_go.sh n1_robot_start2 240` in clean_dev (commit 7bc1406). Evidence: validation_logs/20261224/sector_division/n1_robot_start2.
+- Three launches as on three computers: `mode:=gazebo`, `mode:=station`, `mode:=robot hardware:=false` with `depth_topic`, `color_topic`, `color_depth_topic`. In place of the driver:
+  eval/camera_driver.py (whole millimetres, lens data, another picture size and centre, errors in the depth, topic names of a driver).
+- **First try: the robot stood still**, because the stand-in did not start (wrong key of a settings file, corrected). The scan node said nothing about it: now it names the topic
+  on which nothing comes. That run has no result.
+- **Second try:** lens data read, supervisor CLEAR, 10 goals reached, 31 m, 0 collisions, 0 near-collisions, position 0.04 m wrong on average (0.10 m at most), 30 % of the hall
+  after the 240 s it was given, transforms at most 0.1 s late. 77 pictures, brought back into the expected shape; two pictures of the same point fit to 2.5 mm.
+- A third of the pictures got lost on the way (messages of 0.7 MB, "best effort"). Enough remained: one is saved every 0.3 m. A real driver sends 30 a second.
+- Not tested by this: the real driver, distortion of a real lens, motor control, the network, the clocks, the computer of the robot.
+
+## 5bt. The same mission again, with the rule for driving backward (n7_pictures_real2) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks, 0 near-collisions (owner's RViz check open) (2026-12-24)
+Command as in 5br with `--name n7_pictures_real2`, in clean_dev (commit f45e263 when it started, code of merge 7bc1406). Evidence: validation_logs/20261224/sector_division/n7_pictures_real2.
+
+| | n7_pictures_real1 (5br) | n7_pictures_real2 |
+|---|---|---|
+| Rule "a backward leg ends near an obstacle" (d9326fe) | no | yes |
+| Coverage, free IoU | 99.96 %, 0.918 | 99.89 %, 0.937 |
+| Mission time; 90 %, 95 % of the floor | 1105 s; 208, 243 s | 911 s; 244, 279 s |
+| Free floor outside the hall, whole run | 0.0 m2 | 0.0 m2 |
+| Collisions, near-collisions | 0, 1 | 0, 0 |
+| Smallest gap to an obstacle | 0.063 m | 0.101 m |
+| Goals refused by the planner | 10 | 14 |
+| Way of the team, of it backward | 1497 m, 273 m | 1155 m, 161 m |
+| Pictures; surfaces from enough sides | 4400; 94 % | 3414; 93 % |
+| Racks seen by at least 3 pictures, from the floor up | 86, 90, 78, 48 % | 87, 87, 77, 51 % |
+| Camera position error, mean and largest | 0.13, 0.41 m | 0.09, 0.27 m |
+| Network on pictures from the untrained part: mean error, typical error below 3 m | 9.2 %, 0.061 m (880) | 10.0 %, 0.074 m (683) |
+| Hall joined from them, network: right, found within 10 cm | 67, 82 % | 67, 77 % |
+| The same, depth camera with the errors of a real one | 95, 94 % | 97, 92 % |
+
+- **The rule for driving backward never had to act**: none of the 254 recorded ends of a leg was "close_behind". So this run shows that the rule does no harm, not that it prevented
+  anything. That it ends the right drives is known only from the replay in 5br and from the unit tests.
+- The closest approach, robot6 at 664 s with 0.10 m: it stopped where the path ended, one rear corner 0.12 m from a rack, position 0.13 m wrong. Paths may end that close (0.28 m from the
+  middle of the robot). Not changed: it is a planner limit.
+- One run each: differences between the two columns are not proof of anything.
+- **First start failed:** Gazebo stood still in its start-up (`n7_pictures_real2_nostart1`, kept). The recorder of that start hung and ignored INT and TERM, so the automatic second start
+  did not come until I ended it by hand. Corrected in the scripts (c7a987e, af11efc: no map saving after a failed start, KILL after 90 s). Not seen working in a run yet.
+- Ran at 0.14 of real time.
+
+## 5bu. Fewer pictures, nearby pictures first, end of the round, errors of the cameras — PLANNED (offline), no Gazebo (2026-12-24)
+Raw results: `~/ackermann_ws/tools_local/overlap_20261224` (not in git). Decisions: [ADR 0009](adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md).
+
+**1. Which pictures of the two full runs were needed** (the saved pictures of 5br and 5bt replayed in their order, with the map as it was at that moment):
+
+| | n7_pictures_real1 | n7_pictures_real2 |
+|---|---|---|
+| Pictures saved, needed | 4400, 1370 (31 %) | 3414, 1241 (36 %) |
+| Finished surfaces kept | 96.4 % | 97.8 % |
+
+**2. Warehouse, seven camera robots, one mission each** (`eval/fastsim.py --world depot --layout formation:<name>:1@0,0,0 -n 7 --sensor rgbd_mast --pictures --limit 1500`):
+
+| Start formation | Rule | Time | Way of the team | Pictures | Surfaces finished |
+|---|---|---|---|---|---|
+| wedge | as before | 474 s | 559 m | 1905 | 93 % |
+| wedge | only needed pictures | 435 s | 501 m | 799 | 93 % |
+| wedge | needed + nearby first | 564 s | 573 m | 840 | 95 % |
+| diamond | as before | 453 s | 519 m | 1802 | 94 % |
+| diamond | only needed pictures | 468 s | 551 m | 811 | 91 % |
+| diamond | needed + nearby first | 510 s | 510 m | 806 | 95 % |
+| column | as before | 432 s | 523 m | 1795 | 94 % |
+| column | only needed pictures | 444 s | 553 m | 837 | 93 % |
+| column | needed + nearby first | 636 s | 623 m | 836 | 95 % |
+| double column | needed + nearby first | 474 s | 542 m | 801 | 93 % |
+| v | needed + nearby first | 456 s | 468 m | 789 | 90 % |
+
+All eleven ended by themselves, floor mapped 99.6 to 99.8 %, no contact.
+- **Pictures: 816 instead of 1834 on average (44 %).** Time and way stay the same (449 and 453 s, 535 and 534 m); 92 instead of 94 % of the surfaces finished.
+- **Nearby first costs time here** (570 s) and is therefore off. In six small halls it had saved 9 % of the way.
+- One mission each: differences of some 30 s or 30 m between single missions are chance.
+
+**3. The correction of the camera places with the errors of a real camera.** Until now it made the places of a whole hall worse, because every camera that measures 1 % too long pulled
+its robot along. This error is now found together with the places:
+
+| Pictures | Believed places wrong by | Correction before | Correction now |
+|---|---|---|---|
+| n7_pictures_real1, all 4400 | 0.130 m | not measured | 0.065 m |
+| n7_pictures_real2, all 3414 | 0.089 m | 0.143 m | 0.043 m |
+| n7_pictures_real2, the 1241 needed ones | 0.074 m | 0.072 m | 0.021 m |
+| n7_pictures_front5, all 3159 | 0.189 m | not measured | 0.099 m |
+
+The weight of the pictures (3 instead of 40) was chosen on these same four sets, so expect a little less on new pictures. An error that all cameras share is not found: the pictures do not show it.
+
+## 5bv. The D455 team in the warehouse did not start: too many programs for the message library (n7_pictures_ware1_nostart1, _nostart2) — GAZEBO-EXECUTED, NOT RESULTS (2026-12-24)
+Command: `./langrobot explore --robots 7 --sensor d455 --pictures --world warehouse --formation diamond --distance 1.0 --time 1200 --name n7_pictures_ware1`, commit da2d425.
+
+- **What happened:** twice the simulated clock stopped arriving at the programs, after 8 s, while Gazebo went on (at 40 s when asked). No robot drove. `launch.log` has 33 and 36
+  lines `RTPS_TRANSPORT_SHM ... open_and_lock_file failed`. Of 67 runs since 2026-12-22 five have such lines, and all five failed (`n7_pictures_check1`, `front2`,
+  `real2_nostart1` and these two). In 5bt I wrote "Gazebo stood still in its start-up": that was wrong, the messages stopped.
+- **Cause:** Fast DDS takes 100 participants on one computer. The D455 profile starts seven programs more than `rgbd_mast` (one fixed frame per robot): about 104 with Gazebo, launch
+  and recorder. Above the limit not only the surplus programs are deaf.
+- **Rebuilt without Gazebo** (`~/ackermann_ws/tools_local/dds_start_test`, programs that listen to a clock on a busy computer; one try each):
+
+| Programs | Message settings | Do not hear the clock |
+|---|---|---|
+| 96 | standard | 1 |
+| 111 | standard | 67, 73, 91, 97 (four tries) |
+| 111 | 30 s instead of 1 s for the health check | 10, 10, 11, 11 |
+| 111 | no shared memory | 10, 10, 10 |
+| 111 | 10 s, larger shared memory (chosen) | 10 |
+| 111 | the same, and 250 participants allowed | 35: raising the limit is no way out |
+
+| 150 pictures in 15 s on a busy computer | Depth, 0.2 MB | Colour, 0.8 MB |
+|---|---|---|
+| standard | 150 | 69 |
+| no shared memory | 55 | 57 |
+| 10 s or 30 s, larger shared memory | 150 | 150 |
+
+- **Repairs:** one program publishes all fixed frames (`static_frames.py`; 88 lasting programs instead of 101, a test keeps it there: b9f0f03). `config/dds_one_computer.xml` gives a
+  program 10 s to answer and room for several colour pictures; killing or stopping a listener did not hold up the others (420a42b). A lost start is noticed after 90 s, not 400 s.
+- **The automatic second start works** (c7a987e, af11efc): the first failure was put aside and started again without help. That was not proven before. It could not cure the cause.
+- The larger shared memory takes up to 1.5 GB in a run with seven camera robots.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
