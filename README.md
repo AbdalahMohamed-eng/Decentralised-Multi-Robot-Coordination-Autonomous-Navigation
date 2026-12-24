@@ -97,7 +97,6 @@ Documentation index: [docs/README.md](docs/README.md). The single robot this pro
 | `feature/depth-camera` | robots with a depth camera instead of the LiDAR |
 | `feature/2d-to-3d` | not yet in `main`: photos of the robots become a 3D model of the hall; camera of the real robot |
 | `feature/terminal` | the `./langrobot` command, installer, automatic checks |
-| `feat/semantic-offline` | separate work, not in `main`: recognising objects of a factory in the map |
 
 ## Credits and licence
 
