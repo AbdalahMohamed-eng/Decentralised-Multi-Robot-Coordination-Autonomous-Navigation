@@ -21,7 +21,30 @@ ROS 2 Humble, Gazebo Fortress, Nav2, SLAM Toolbox. Final-year project.
 | Drive into a formation from scattered places | ran in Gazebo, 7 robots | [formations](docs/features/formations.md) |
 | Leader with LiDAR, six followers without | ran in Gazebo | [leader and followers](docs/features/leader-followers.md) |
 | Depth cameras instead of LiDARs | ran in Gazebo, up to 4 robots; slower | [sector division](docs/features/sector-division.md#sensors) |
+| Make a 3D model of the hall from photos | in the branch `feature/2d-to-3d`; photos from Gazebo runs with 7 robots, the 3D part was calculated afterwards | [2D to 3D](https://github.com/AbdalahMohamed-eng/Decentralised-Multi-Robot-Coordination-Autonomous-Navigation/blob/feature/2d-to-3d/docs/features/2d-to-3d.md) |
 | Physical robots | **never run on a robot** | [readiness](docs/hardware/LANGROBOT_REAL_ROBOT_READINESS.md) |
+
+## The hall in 3D, from photos
+
+Seven robots drive through the factory and take photos with their front camera. A neural network says how far away every pixel is, and all photos together become one
+3D model of the hall.
+
+![Six photos the robots took in the simulated factory](docs/images/factory_photos.jpg)
+
+*The factory, seen by the robots (Gazebo run `n7_pictures_real2`).*
+
+![3D model of the factory, made from 3414 photos](docs/images/factory_3d_from_photos.jpg)
+
+*3D model from 3414 photos, distances from the network: 82 % of the points are within 10 cm of the true hall, 93 % of the hall is found. The network had learned most of this
+hall; in a part it had not learned, 67 % are right and 77 % found.*
+
+| From a photo to distances (red near, blue far) | A part of the hall with the distances of a depth camera |
+|---|---|
+| ![Photo, true distance, network before and after training](docs/images/photo_to_distance.jpg) | ![Racks, machines and gates in 3D](docs/images/factory_3d_depth_camera.jpg) |
+
+*Right: 880 photos, with the measuring errors of a real camera added: 95 % of the points are right, 94 % found.*
+
+The code is in the branch `feature/2d-to-3d`, not in `main`: [how to use it](https://github.com/AbdalahMohamed-eng/Decentralised-Multi-Robot-Coordination-Autonomous-Navigation/blob/feature/2d-to-3d/docs/branches/2d-to-3d.md), [how it works](https://github.com/AbdalahMohamed-eng/Decentralised-Multi-Robot-Coordination-Autonomous-Navigation/blob/feature/2d-to-3d/docs/features/2d-to-3d.md).
 
 ## Install
 
@@ -67,11 +90,12 @@ Documentation index: [docs/README.md](docs/README.md). The single robot this pro
 
 | Branch | Content |
 |---|---|
-| `main` | the newest version with all features |
+| `main` | the newest version with all features, except the ones marked "not yet in `main`" |
 | `feature/formation` | leader and followers, driving into a formation |
 | `feature/sector-division` | dividing the hall, exploring, merging the maps |
 | `feature/leader-direction` | the leader chooses a vertical or horizontal division |
 | `feature/depth-camera` | robots with a depth camera instead of the LiDAR |
+| `feature/2d-to-3d` | not yet in `main`: photos of the robots become a 3D model of the hall; camera of the real robot |
 | `feature/terminal` | the `./langrobot` command, installer, automatic checks |
 | `feat/semantic-offline` | separate work, not in `main`: recognising objects of a factory in the map |
 
