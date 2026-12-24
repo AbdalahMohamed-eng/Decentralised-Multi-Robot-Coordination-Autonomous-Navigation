@@ -1277,6 +1277,8 @@ its robot along. This error is now found together with the places:
 | n7_pictures_real2, the 1241 needed ones | 0.074 m | 0.072 m | 0.021 m |
 | n7_pictures_front5, all 3159 | 0.189 m | not measured | 0.099 m |
 
+The whole hall of n7_pictures_real2 from all 3414 pictures, depth camera with the errors of a real one: 97.3 % right and 97.5 % found within 10 cm. Before: 79 and 78 %.
+
 The weight of the pictures (3 instead of 40) was chosen on these same four sets, so expect a little less on new pictures. An error that all cameras share is not found: the pictures do not show it.
 
 ## 5bv. The D455 team in the warehouse did not start: too many programs for the message library (n7_pictures_ware1_nostart1, _nostart2) — GAZEBO-EXECUTED, NOT RESULTS (2026-12-24)
@@ -1308,6 +1310,48 @@ Command: `./langrobot explore --robots 7 --sensor d455 --pictures --world wareho
   program 10 s to answer and room for several colour pictures; killing or stopping a listener did not hold up the others (420a42b). A lost start is noticed after 90 s, not 400 s.
 - **The automatic second start works** (c7a987e, af11efc): the first failure was put aside and started again without help. That was not proven before. It could not cure the cause.
 - The larger shared memory takes up to 1.5 GB in a run with seven camera robots.
+
+## 5bw. Seven robots with the camera of the real robot in the warehouse, fewer pictures (n7_pictures_ware1) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks, 4 NEAR-COLLISIONS (owner's RViz check open) (2026-12-24)
+Command: `./langrobot explore --robots 7 --sensor d455 --pictures --world warehouse --formation diamond --distance 1.0 --time 1200 --name n7_pictures_ware1` in clean_dev (commit 0b60ada).
+Evidence: validation_logs/20261224/sector_division/n7_pictures_ware1 (meta.txt, evidence.txt with ros2 node list / topic hz, metrics.json, part_done.json, collective_map.png,
+pictures/report.json, hall_3d/). The robots steered by a depth picture **without** the errors of a real camera; these were added only for the 3D model.
+
+| | Offline, same start (5bu) | Gazebo |
+|---|---|---|
+| Mission time | 468 s | 906 s |
+| Way of the team | 551 m | 1004 m |
+| Pictures saved | 811 | 1329 (3825 looked at and left out) |
+| Surfaces finished, of those that can be reached | 91 % | 92 % |
+| Floor mapped; 90 %, 95 % after | | 99.96 %; 178, 203 s |
+| Collisions, near-collisions (gap below 0.10 m) | 0 contacts | 0, **4** |
+| Camera position error, mean and largest | | 0.15, 0.41 m |
+
+- **The rule for fewer pictures works in Gazebo**: 1329 pictures. The two factory runs without it saved 4400 and 3414, but that is another hall, so this is no measured saving.
+- **Twice as long as offline.** After 700 s 97 % of the final surfaces were finished; the last 206 s brought 26 surfaces and 75 pictures, mostly with one robot driving. The rule that
+  ends the round counts goals, and with one robot driving 21 goals take too long. Replayed over the three picture runs, the rule "less than 1 % more in 90 s" would have ended them
+  267, 117 and 120 s earlier with 91.3 instead of 93.7, 92.7 instead of 92.8 and 91.1 instead of 91.9 % finished. **Not built.**
+- **The near-collisions**, all with things in the hall and none between robots: robot4 0.038 m from the outer wall (197 s), robot3 0.066 m from the leg of a shelf while backing (409 s),
+  robot5 0.087 m from a box while backing (453 s), robot2 0.089 m from the leg of a shelf (582 s). In three of the four the robot was 0.24 to 0.27 m away from where it believed
+  to be. So the drift of the position is the likely cause, not the planner.
+- **Double walls in the map** (occupied IoU 0.12) for the same reason. They also make the robots photograph some walls twice. 340 of 2162 pieces of outline were never seen; many are
+  probably the outer of two lines of the same wall (views.png; not counted).
+- **A hole of 7 m2 in the floor** of the 3D model near the gates: the rule asks for walls and objects, not for open floor. All pictures of it were taken from far away. **Not changed.**
+- Ran at 0.14 of real time (112 minutes). No lost messages: 0 lines `RTPS_TRANSPORT_SHM` (5bv), transforms never late.
+- During the run a test of mine looked through the message files of the running simulation (it only deletes files that no program holds). Checked: no program lost one. The test cannot
+  do that any more.
+
+**The 3D model** (calculated after the run from all 1329 pictures, about 4 and 15 minutes):
+
+| Distances from | Right within 10 cm | Found within 10 cm | Right, found within 20 cm |
+|---|---|---|---|
+| depth camera with the errors of a real one | 85.6 % | 89.8 % | 99.9, 98.6 % |
+| the same, when the hall as a whole may be shifted | 99.9 % | 96.3 % | 100, 98.7 % |
+| **network, a hall it has never seen** | 59.1 % | 73.4 % | 81.9, 84.7 % |
+
+- Places of the cameras: 0.148 m wrong as the robots believed, 0.093 m after the correction, 0.018 m when the hall as a whole may be shifted. The correction makes the pictures fit
+  together; where the whole hall stands it cannot know.
+- **The network in a new hall:** one picture is 18 % wrong on average (9 to 10 % in the factory it was trained in), typically 0.16 m closer than 3 m (0.06 to 0.07 m). Walls, gates and
+  floor are good, but the shelves with their barrels are mostly lost. It needs pictures of the hall it is used in.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 

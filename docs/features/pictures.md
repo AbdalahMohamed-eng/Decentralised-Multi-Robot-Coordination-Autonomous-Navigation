@@ -96,10 +96,18 @@ Between the two runs a rule was added that ends a backward drive near an obstacl
 The run before them (`n7_pictures_front5`, a camera without errors) had 3 near-collisions, double walls and 10 m2 of floor behind the walls. The causes are corrected; details in
 [TEST_RESULTS.md](../TEST_RESULTS.md), sections 5bp to 5bt.
 
+**Warehouse, with the camera of the real robot and the rule for fewer pictures** (`n7_pictures_ware1`, GAZEBO-EXECUTED on 2026-12-24, one run, 9 of 9 checks, not yet checked in RViz
+by the owner): ended by itself after 906 s, 99.96 % of the floor mapped, 1329 pictures, 92 % of the reachable surfaces finished, no collision, **4 near-collisions**. Causes and numbers:
+[TEST_RESULTS.md](../TEST_RESULTS.md), section 5bw.
+
 ## Limits
+
+- The end of the round comes late: in the warehouse the last 206 s brought only 3 % of the surfaces.
+- Open floor is not asked for. In the warehouse 7 m2 of it are missing in the 3D model.
+- The robots' positions drift by 0.15 m on average. That causes double walls in the map and most of the near-collisions.
 
 - Gazebo pictures are cleaner than real ones: no blur, no noise, no changing light. A model trained only on them will not simply work on real pictures.
 - The camera mast has no body in the simulation. On a robot it must be light, stiff and measured exactly.
-- The camera of these runs is a typical one (`rgbd_mast`). The real robot gets an Intel RealSense D455: `--sensor d455`, numbers of its data sheet, not yet run in Gazebo
+- The camera of the factory runs is a typical one (`rgbd_mast`). The real robot gets an Intel RealSense D455: `--sensor d455`, numbers of its data sheet, run once in the warehouse
   ([camera guide](../hardware/CAMERA.md)).
 - The exact depth exists only in the simulation.

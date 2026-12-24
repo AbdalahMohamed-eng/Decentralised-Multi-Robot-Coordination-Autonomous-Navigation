@@ -106,6 +106,21 @@ hall as a whole may be shifted, which nobody can know without a fixed point.
 this hall, so the second pair of numbers is too good for a new hall. `n7_pictures_real2`, all 3414 pictures, network: 82 % right and 93 % found, with the same caution; one
 piece of wall behind the last rack is missing, no robot took pictures there.
 
+With the depth camera and the errors of a real one, all 3414 pictures of `n7_pictures_real2` give 97 % right and 97 % found (2026-12-24, with the correction that finds the error of every
+camera; 79 and 78 % before it).
+
+**A hall the network has never seen** (warehouse, `n7_pictures_ware1`, all 1329 pictures):
+
+![Warehouse in 3D: depth camera above, network below](../images/warehouse_3d_both.jpg)
+
+| Distances from | Right | Found |
+|---|---|---|
+| depth camera with the errors of a real one | 86 % | 90 % |
+| network | 59 % | 73 % |
+
+One picture is 18 % wrong on average, twice as much as in the factory. Walls, gates and floor are good, the shelves with their barrels are mostly lost. When the hall as a whole may be
+shifted, the depth camera reaches 100 % right and 96 % found.
+
 To repeat it, with `--source`, `--places` and `--camera-errors` as in the table (every result folder holds a `report.json` with the settings and the commit):
 
 ```bash
@@ -155,8 +170,7 @@ numbers, `weights.pt` (100 MB, sha256 begins with `14a71750cd20`). **`weights.pt
 ## Limits
 
 - **Not for driving.** The robots keep the depth camera and the ultrasonic sensors.
-- One hall. The test proves new viewpoints, not a new hall: a training picture can show the same machine from farther away.
-- Another hall or the real camera will be worse until the network has seen pictures of them.
+- Trained in one hall. In another one it is twice as wrong until it has seen pictures of it; the same must be expected of the real camera.
 - Racks, the robot cage and other thin parts are blurred. Glass and mirrors do not exist in the simulation.
 - The result is only as good as the positions of the robots.
 - With a depth camera on the robot, `--source sensor` gives the better hall. The network matters for robots that have only a colour camera.

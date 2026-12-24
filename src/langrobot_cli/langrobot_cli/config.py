@@ -35,7 +35,7 @@ DIRECTIONS = {'vertical': 'cut lines across the leader\'s way: areas one behind 
               'horizontal': 'cut lines along the leader\'s way: areas side by side',
               'auto': 'the leader decides after it has measured the hall'}
 SENSORS = {'lidar': 'every robot has a LiDAR', 'rgbd': 'depth cameras instead of the LiDAR (slower)',
-           'd455': 'the camera of the real robot, Intel RealSense D455, on its mast (not yet run in Gazebo)'}
+           'd455': 'the camera of the real robot, Intel RealSense D455, on its mast'}
 MAX_LIMIT_S = 14400
 
 

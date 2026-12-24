@@ -48,22 +48,25 @@ The same with the network:
 
 ## Results
 
-Photos: GAZEBO-EXECUTED on 2026-12-24, factory, seven robots, two runs, 9 of 9 checks each, no collisions, one near-collision. Not yet checked in RViz by the owner.
+Photos: GAZEBO-EXECUTED on 2026-12-24, seven robots, two runs in the factory (one near-collision) and one in the warehouse (four), 9 of 9 checks each, no collisions. Not yet checked in RViz by the owner.
 The 3D models were calculated afterwards from these photos. "Right": the point is at most 10 cm from the true hall. "Found": this much of the hall has a point at most 10 cm away.
 
 | Photos | Distances from | Right | Found |
 |---|---|---|---|
 | second run, all 3414 | network; it had learned most of this hall | 82 % | 93 % |
+| second run, all 3414 | depth camera with the errors of a real one | 97 % | 97 % |
 | second run, 683 from a part it had not learned | network | 67 % | 77 % |
 | the same 683 | depth camera with the errors of a real one | 97 % | 92 % |
+| warehouse, all 1329 | depth camera with the errors of a real one | 86 % | 90 % |
+| warehouse, all 1329, a hall it has never seen | network | 59 % | 73 % |
 
 So the depth camera is the better source on the real robot. The network matters for robots that have only a colour camera.
 
 ## Limits
 
 - Everything is simulation. No real camera has been used yet.
-- The network was trained in one hall. Another hall was not tested.
-- The rule that saves fewer photos was only calculated so far: 816 instead of 1834 photos on average in the warehouse. The two runs above are older than this rule.
+- The network was trained in one hall. In another one it loses shelves and other thin things.
+- The warehouse run is the only one with the rule for fewer photos. It had no collision, but 4 near-collisions, and its last part was slow ([TEST_RESULTS](../TEST_RESULTS.md), 5bw).
 - The robots do not use the 3D model for driving.
 
 Guides: [photos](../features/pictures.md), [2D to 3D](../features/2d-to-3d.md), [the camera on a real robot](../hardware/CAMERA.md). Decisions: ADR

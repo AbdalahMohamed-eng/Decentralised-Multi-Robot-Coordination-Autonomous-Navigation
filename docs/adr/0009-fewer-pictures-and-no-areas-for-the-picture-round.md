@@ -1,7 +1,7 @@
 # ADR 0009: Save only pictures that are needed; no areas for the picture round
 
 Status: accepted (2026-12-24). Adds to [ADR 0005](0005-picture-cameras-and-picture-round.md). Tried offline (PLANNED): section 5bu of
-[TEST_RESULTS.md](../TEST_RESULTS.md); the run in Gazebo follows as section 5bw (5bv: the start that failed).
+[TEST_RESULTS.md](../TEST_RESULTS.md); the run in Gazebo: section 5bw (5bv: the start that failed).
 
 ## Context
 The two full runs in the factory gave 4400 and 3414 pictures. The owner wants fewer pictures and less floor driven twice, and proposed to give every robot its own area
