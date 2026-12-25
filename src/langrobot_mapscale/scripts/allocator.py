@@ -204,6 +204,7 @@ class Allocator(Node):
         # second phase (check_beyond): the hall's regions are finished, but there is more to explore (rooms behind a door)
         self.cooperative = False
         self.spent = alloc.SpentPlaces()                                  # strategy sector_division: small rests nobody goes to again
+        self.closed = alloc.Closed()                                     # given up, and how long they were
         self.looked_into = alloc.SpentPlaces()                            # looks into gaps that were given up
         self.gaps_left = 0              # gaps that were given up and nobody has looked into
         self.fresh = {}                      # robot -> (when, where) it arrived last
@@ -542,9 +543,13 @@ class Allocator(Node):
         self.phase_ms['extract'].append(1000 * (time.perf_counter() - t0))
         if self.strategy == 'sector_division':
             for f, k in zip(fm.frontiers, fm.keys, strict=True):
-                if self.is_spent(f, grid) and not self.sup.is_exhausted(k):
+                spent, closed = self.is_spent(f, grid), self.sup.is_exhausted(k)
+                if spent and not closed:
                     self.sup.observed[k] = self.sup.max_observations            # listed with the given-up ones (given_up)
                     self.note(event='spent', centroid=[round(v, 2) for v in f.centroid], size_m=round(f.size_m, 2))
+                if (spent or closed) and self.closed.reopens(k, f.size_m) and not spent:
+                    self.sup.observed.pop(k, None)
+                    self.note(event='reopened', centroid=[round(v, 2) for v in f.centroid], size_m=round(f.size_m, 2))
         return fm
 
     def is_spent(self, f, grid) -> bool:

@@ -615,6 +615,15 @@ def test_a_look_into_a_gap_not_past_it():
     assert sees((2.0, 1.2, 0.0), into={i}) >= alloc.INTO_SHARE
 
 
+def test_a_given_up_frontier_that_grows_is_offered_again():
+    """Gazebo 2026-12-24: given up as a small rest, later 7.5 m long with 14 m2 behind it, and nobody was sent (audit 2026-12-25)."""
+    closed = alloc.Closed()
+    assert not any(closed.reopens((3, 4), s) for s in (0.6, 0.9, 1.5, 0.6, 1.5)), 'noise at its ends is no growth'
+    assert closed.reopens((3, 4), 1.7) and not closed.reopens((3, 4), 1.7), 'once, then it has to grow again'
+    assert not closed.reopens((3, 4), 2.6) and closed.reopens((3, 4), 7.5)
+    assert not closed.reopens((9, 9), 7.5), 'one that was long when it was given up stays given up'
+
+
 def test_the_target_of_a_look_is_floor_not_the_inside_of_a_pallet():
     """Offline 2026-12-25: 80 % of the unknown floor within 1.2 m of 13 gaps was inside the pallets. Robots were sent to look at that, and eight looks
     brought 0.4 m2 of floor."""

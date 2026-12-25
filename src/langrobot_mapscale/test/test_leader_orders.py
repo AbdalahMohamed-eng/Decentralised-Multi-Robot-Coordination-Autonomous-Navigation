@@ -687,6 +687,25 @@ def test_given_up_frontier_does_not_keep_a_region_open(allocator_mod):
     assert '0.6' in final_map.given_up_text([{'name': 'band 3, right', 'given_up_m': 0.6}]) and not final_map.given_up_text([{'name': 'a'}])
 
 
+def test_the_allocator_offers_a_given_up_frontier_again_when_it_has_grown(allocator_mod, monkeypatch):
+    """Audit 2026-12-25: what was closed once stayed closed, however long it became."""
+    from langrobot_formation.mission_logic import ExplorationSupervisor
+    f, notes = SimpleNamespace(centroid=(5.0, 5.0), size_m=0.6), []
+    monkeypatch.setattr(alloc, 'extract', lambda *a: SimpleNamespace(frontiers=[f], keys=[(6, 6)]))
+    me = SimpleNamespace(counts={'extractions': 0}, xp=None, plan_grid=lambda: None, phase_ms={'extract': []}, strategy='sector_division',
+                         closed=alloc.Closed(), sup=ExplorationSupervisor(max_observations=2), is_spent=lambda f, grid: f.size_m <= 1.2,
+                         note=lambda **k: notes.append(k['event']))
+    extract = allocator_mod.Allocator.extract
+    extract(me, None)
+    assert me.sup.is_exhausted((6, 6)) and notes == ['spent']
+    f.size_m = 1.4
+    extract(me, None)
+    assert me.sup.is_exhausted((6, 6)), 'not longer by a metre'
+    f.size_m = 7.5
+    extract(me, None)
+    assert not me.sup.is_exhausted((6, 6)) and notes == ['spent', 'reopened']
+
+
 def test_a_small_rest_that_moves_a_little_with_every_look_is_given_up():
     """n7_pictures_real1 (Gazebo, 2026-12-24): eleven goals in the last 122 s to a gap between a rack and the south wall that is too narrow to drive into."""
     import alloc

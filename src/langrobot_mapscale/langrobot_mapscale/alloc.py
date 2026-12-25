@@ -40,6 +40,7 @@ INTO_SHARE = 0.8       # a place is good enough when it sees this share of what 
 INTO_SIZE_M = 2.5      # [m] longer frontiers border open floor: any place that sees them will do. In n7_ware_v1 the gaps were 0.8 to 2.3 m long
 INTO_LEAST = 0.3       # the best place must see so much of it; else the frontier is looked at as before
 INTO_LOOK = 0.7        # a look into a gap needs a seen_share of this: a place almost as good as the best one
+REOPEN_M = 1.0         # PROVISIONAL [m] Closed: twice the shortest gap that is given up (0.5 m), so noise at its ends does not reach it
 SPENT_SIZE_M = 1.2     # [m] SpentPlaces: longer frontiers are never given up; the gaps it is for are 0.5 to 1 m wide
 SPENT_NEAR_M = 1.5     # [m] the piece that is left moved by 0 to 1.4 m between two looks
 SPENT_TRIES = 2.0
@@ -914,6 +915,22 @@ class SpentPlaces:
     def is_spent(self, centroid, size_m: float, enough: float = SPENT_TRIES) -> bool:
         return size_m <= SPENT_SIZE_M and \
             self.looks(lambda c: math.dist(c, centroid[:2]) <= SPENT_NEAR_M) >= enough
+
+
+class Closed:
+    """How long every given-up frontier was. One that has grown REOPEN_M beyond that is another piece of work: it is offered again.
+    Gazebo 2026-12-24: one given up as a small rest was 7.5 m long later, with 14 m2 behind it, and nobody was sent.
+    The longest length counts, so one that only flickers is not reopened."""
+
+    def __init__(self):
+        self.size = {}                                      # frontier key -> [m] longest while it was closed
+
+    def reopens(self, key, size_m: float) -> bool:
+        """Called in every round for a closed frontier."""
+        if size_m >= self.size.setdefault(key, size_m) + REOPEN_M:
+            self.size[key] = size_m
+            return True
+        return False
 
 
 def offered(fm, exhausted, registry, robot, gains=None, skip=()):
