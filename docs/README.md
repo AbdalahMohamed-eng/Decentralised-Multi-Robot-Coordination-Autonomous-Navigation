@@ -10,6 +10,7 @@
 | What does each node do, on which topics, with which settings? | [reference/nodes.md](reference/nodes.md), [ROS_TOPICS.md](ROS_TOPICS.md) |
 | How do I test it, and what counts as proof? | [features/testing.md](features/testing.md) |
 | Which decisions were made, and why? | [adr/](adr) |
+| How should seven robots explore together, and what was wrong in the code? | [research/team-exploration-2026-12-25/report.md](research/team-exploration-2026-12-25/report.md), with its notes and the code audit |
 | Every result with its evidence | [TEST_RESULTS.md](TEST_RESULTS.md) (kept as written at the time; folder names in it are the old ones) |
 
 ## Features
