@@ -132,3 +132,18 @@ def test_free_floor_behind_does_not_stop_it():
 def test_the_edge_of_the_map_is_not_free():
     b = legs.Behind(*room_below(50.0))
     assert [b.step((10.2 - 0.05 * k, 15.0, 0.0)) for k in range(3)] == [False, True, True]
+
+
+def test_a_post_beside_the_rear_corner_ends_the_drive():
+    """n7_ware_v2 2026-12-25, robot1, t 269 to 271: a corner came within 0.04 m of a post of 6 cm, on the map for 30 s and seen by no ultrasonic sensor."""
+    seen = [(17.477, 0.646, -106.1), (17.53, 0.74, -112.0), (17.58, 0.86, -122.0), (17.64, 0.99, -133.0), (17.685, 1.067, -137.8)]
+    rows, cols = np.mgrid[:120, :120]
+    x, y = 15.0 + (cols + 0.5) * 0.05, -1.0 + (rows + 0.5) * 0.05
+    wall = np.maximum(np.hypot(x - 17.45, y - 1.08) - 0.03, 0.0)
+    old, new = legs.Behind(wall, 0.05, (15.0, -1.0)), legs.Behind(wall, 0.05, (15.0, -1.0), wall)
+    poses = [(a, b, math.radians(c)) for a, b, c in seen]
+    assert not any(old.step(p) for p in poses)
+    k = next(k for k, p in enumerate(poses) if new.step(p))
+    x, y, yaw = poses[k]
+    u, v = (17.45 - x) * math.cos(yaw) + (1.08 - y) * math.sin(yaw), -(17.45 - x) * math.sin(yaw) + (1.08 - y) * math.cos(yaw)
+    assert math.hypot(max(abs(u) - legs.REAR_M, 0.0), max(abs(v) - legs.HALF_WIDTH_M, 0.0)) - 0.03 > 0.12

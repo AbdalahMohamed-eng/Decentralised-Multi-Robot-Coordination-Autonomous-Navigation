@@ -27,7 +27,7 @@ from std_msgs.msg import String
 
 from scipy import ndimage
 
-from langrobot_formation.frontiers import OccGrid, effective_free, path_is_safe
+from langrobot_formation.frontiers import OCCUPIED, OccGrid, effective_free, path_is_safe
 from arrival import NEAR_M, Arrival, run_out
 from interrobot import teammate_ahead
 from legs import Behind, length, split
@@ -486,7 +486,10 @@ class Explorer(Node):
             whole.poses = [self.stamped(*p) for p in leg] + ([self.stamped(*q, self.goal[2]) for q in self.beyond] if last else [])
         goal.path, goal.controller_id, goal.goal_checker_id = whole, 'FollowPath', 'general_goal_checker'
         self.arrival = Arrival(self.goal if last else leg[-1], [p[:2] for p in leg], self.last_line if last else True, way)
-        self.behind = Behind(self.clearance, self.grid.res, (self.grid.ox, self.grid.oy)) if way < 0 else None
+        self.behind = None
+        if way < 0:
+            wall = ndimage.distance_transform_edt(self.grid.state != OCCUPIED) * self.grid.res
+            self.behind = Behind(self.clearance, self.grid.res, (self.grid.ox, self.grid.oy), wall)
         self.goal_handle, self.future = None, self.nav.send_goal_async(goal)
         self.progress = None
 
