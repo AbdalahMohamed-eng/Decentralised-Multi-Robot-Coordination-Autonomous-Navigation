@@ -12,7 +12,7 @@ Simplified, and therefore not tested here:
     of motion and MAP_DELAY_S later, as slam_toolbox + merger do;
   - Nav2: Dijkstra on known-free cells with clearance cost instead of Smac Hybrid; a robot that must turn more than
     45 deg spends the time of the arc (0.8 m radius) instead of driving it, so 'no path' refusals caused by the turning
-    circle do not occur (use --refuse P to inject them);
+    circle do not occur (use --refuse P to inject them); the last 0.8 m it drives straight to the goal, already turned to the goal heading;
   - the ultrasonic supervisor: the robot stops when a true obstacle is closer than 0.15 m ahead.
 worlds: a name in config/worlds.yaml, or hall:<W>x<H>[:clutter=N][:rooms=K][:racks=x|y][:aisle=GAP][:seed=S] (generated)."""
 import argparse
@@ -35,6 +35,7 @@ PKG = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(PKG, 'langrobot_mapscale'), HERE,  os.path.join(PKG, '..', 'langrobot_formation')]
 import fake_ros  # noqa: E402
 
+ALIGN_M = 0.8                 # [m] before the goal a drive with a goal heading turns to it: the turning radius
 DT = 0.1                      # [s] simulation step = the command period of the guard and the controller
 RES = 0.05
 MAP_DELAY_S = 3.0             # [s] scan -> /map: map_update_interval 2 s + merger 1 s
@@ -142,6 +143,7 @@ class Robot:
         self.name, self.pose, self.speed = name, list(pose), speed
         self.cmd, self.cmd_t = (0.0, 0.0), -1.0
         self.path, self.handle, self.at, self.progress = None, None, 0, None
+        self.goal_yaw, self.crab = None, 0.0
         self.scan_from, self.path_m = None, 0.0
         self.scan_off_until, self.moved_t, self.moved_from = -1.0, 0.0, tuple(pose[:2])
         self.spin, self.slip = False, [0.0, 0.0, 0.0]      # wheels turn on the spot; error of the published pose
@@ -342,8 +344,9 @@ class Sim:
 
     def follow(self, r):
         x, y, yaw = r.pose
-        if math.dist((x, y), r.path[-1]) < 0.25:
-            left = 0.0 if r.goal_yaw is None else math.remainder(r.goal_yaw - yaw, 2 * math.pi)
+        far, r.crab = math.dist((x, y), r.path[-1]), 0.0
+        left = 0.0 if r.goal_yaw is None else math.remainder(r.goal_yaw - yaw, 2 * math.pi)
+        if far < 0.25:
             if abs(left) < 0.2:                        # a Smac path ends with the goal heading; time of the arc
                 self.end(r, 4)
             else:
@@ -357,6 +360,15 @@ class Sim:
             r.progress = (t, (x, y), yaw)
         elif t - r.progress[0] > 5.0:                  # SimpleProgressChecker of leader_nav2_params.yaml
             self.end(r, 6)
+            return
+        if r.goal_yaw is not None and 0.25 <= far < ALIGN_M:
+            # the end of a Smac path: it arrives with the goal heading. Turned here, then straight to the goal whatever the heading (before 2026-12-25 it
+            # turned at the goal, where explorer.py had stopped it already: 8 to 82 deg off; Gazebo 8 to 14 deg in the median, 1 of 269 goals above 40)
+            if abs(left) >= 0.2:
+                self.to_guard(r.name, 0.0, math.copysign(r.speed / 0.8, left))
+            else:
+                r.crab = math.remainder(math.atan2(r.path[-1][1] - y, r.path[-1][0] - x) - yaw, 2 * math.pi)
+                self.to_guard(r.name, 0.5 * r.speed, 0.0)
             return
         while r.at < len(r.path) - 1 and math.dist((x, y), r.path[r.at]) < 0.6:
             r.at += 1
@@ -490,10 +502,11 @@ class Sim:
                 v = w = 0.0
             x, y, yaw = r.pose
             sign = 1.0 if v >= 0 else -1.0
-            if v and self.world.clearance(x + sign * 0.2 * math.cos(yaw), y + sign * 0.2 * math.sin(yaw)) < 0.15:
+            way = yaw + (r.crab if r.path is not None else 0.0)
+            if v and self.world.clearance(x + sign * 0.2 * math.cos(way), y + sign * 0.2 * math.sin(way)) < 0.15:
                 v = 0.0
-            yaw += w * DT
-            x, y = x + v * DT * math.cos(yaw), y + v * DT * math.sin(yaw)
+            yaw, way = yaw + w * DT, way + w * DT
+            x, y = x + v * DT * math.cos(way), y + v * DT * math.sin(way)
             r.path_m += abs(v) * DT
             r.pose = [x, y, math.atan2(math.sin(yaw), math.cos(yaw))]
             if math.dist((x, y), r.moved_from) > 0.1:
