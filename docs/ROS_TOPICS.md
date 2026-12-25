@@ -21,7 +21,8 @@ A topic change updates this file and every consumer in the same commit.
 | `/team/result` | String | mapping_explorer | allocator, coordinator, band_leader, division_leader | one per goal |
 | `/team/route_request`, `/team/route_release` | String | mapping_explorer | route_reservation | |
 | `/team/route_reply` | String | route_reservation | mapping_explorer | |
-| `/team/wall_direction` | geometry_msgs/Vector3Stamped | wheel_gyro_odometry (each camera robot) | wheel_gyro_odometry of the others | 1 Hz; `frame_id` robot, `x` direction of the walls in the map [rad], `y` its standard deviation [rad] |
+| `/team/wall_direction` | geometry_msgs/Vector3Stamped | wheel_gyro_odometry (each camera robot) | wheel_gyro_odometry of the others | 1 Hz; `frame_id` robot, `x` direction of the walls in the map [rad] as this robot has measured it itself, `y` its standard deviation [rad]; all robots use the weighted mean |
+| `/team/walls` | String | wheel_gyro_odometry (each camera robot) | wheel_gyro_odometry of the others | every 2 s; JSON `robot`, `walls`: a list of `[x1, y1, x2, y2, front x, front y, standard deviation]` in the map [m], every wall this robot has stored itself |
 | `/team/guard` | String | separation_guard | (logs) | |
 | `/team/allocator_status` | String | frontier_allocator | team_coordinator, separation_guard | stop_rule completion; 1 Hz heartbeat of the station (silent for 10 s: the robots stop) |
 | `/team/nav_relax` | String | mapping_explorer | team_awareness | `robot`, `until`: plan with small teammate discs, no way around a parked one was found |

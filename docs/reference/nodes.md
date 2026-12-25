@@ -376,6 +376,8 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | listens to | LaserScan | `scan` |
 | publishes | Vector3Stamped | `/team/wall_direction` |
 | listens to | Vector3Stamped | `/team/wall_direction` |
+| publishes | String | `/team/walls` |
+| listens to | String | `/team/walls` |
 
 | Parameter | Default |
 |---|---|
@@ -385,7 +387,10 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | range | `[0.3, 6.0]` |
 | robot_name | `''` |
 | start_yaw | `0.0` |
+| start_x | `0.0` |
+| start_y | `0.0` |
 | wall_heading | `False` |
+| wall_place | `False` |
 
 ## Leader, followers, formations and safety (`langrobot_formation`)
 
