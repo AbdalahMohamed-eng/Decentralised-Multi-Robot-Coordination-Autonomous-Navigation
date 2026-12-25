@@ -28,6 +28,13 @@ The run is given by its name (in the folder `runs`) or by its folder. The result
 |---|---|
 | `--source sensor` | use the distances that the depth camera measured; needs no neural network |
 | `--every 4` | only every fourth picture: faster, less complete |
+| `--map off` | network: do not use the 2D map of the run. Without this option the map corrects the distances when `collective_map.yaml` is in the run folder |
+
+**With the 2D map** (`upright.py`, 2026-12-25). The network knows the floor well and the things on it badly. The map says where they stand, and they stand upright: every pixel above
+the floor goes to the nearest thing on the map in its direction, or gets no distance. 251 pictures of `n7_ware2`, right / found within 10 cm: 69 / 54 % -> 78.5 / 79 %. The network is
+no replacement for the depth camera (98 / 97 %), and the map itself comes from the depth camera or a LiDAR. Not tried in the factory. Things that hang are missing.
+
+**High walls.** From measured depth, what is higher than 2 m is used up to 7 m away, the rest up to 5 m (`far_m`, `low_far_m`, `high_m`).
 
 The distances of every picture are kept, so a second time is faster. On the laptop 4400 pictures take about 15 minutes with `--source sensor` and 45 minutes with the network.
 

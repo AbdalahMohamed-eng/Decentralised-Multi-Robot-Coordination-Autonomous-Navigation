@@ -1628,6 +1628,63 @@ The offline missions of 5cb took 408 to 470 s from this start.
 - 9.2 % of the surfaces above 2 m are missing in the depth camera's model, 0.1 to 2.9 % below.
 - **Limit of the 3D score:** the true hall is made from the photos of the runs, so a teammate in a photo would count as right. Checked separately: no solid thing stands on free floor in the models of n7_ware2, n7_fast3 and n7_pictures_ware1.
 
+## 5cd. The problems of n7_ware2: jam, photo trips, high walls, colour-only 3D — PLANNED (offline) (2026-12-25)
+
+No Gazebo in this section. Evidence: `validation_logs/20261225/jam_and_photo_study/` (`part2/` for the final code). Protected files were not changed.
+
+- **Jam, cause.** The explorer reserved its route up to the end of the run-out, 0.6 m past the goal; the reservation takes the last point for the place where the robot will stand. 226 recorded
+  arrivals (n7_fast2, fast3, ware2) ended at most 0.09 m past the goal. robot1 was therefore sent past a place where robot2 was not going to stand. The request now ends at the goal.
+  `test_meeting.py` replays the recorded ways: the old code grants, the new code refuses. In five offline missions the case did not occur.
+- **Jam, way out.** A robot that has to creep away twice at the same place backs out as far as its map is free (at most 3 m) instead of 0.5 m. Unit tests only.
+- **Photos.** A second photo of a surface counts 0.34; a photo trip must bring 0.75 facets per metre, taken floor counts double; the mission ends 5 s after the round is over (15 before).
+- **Height of the cameras.** The recorder wrote every camera 19 mm too low (TF has base_footprint below the floor). Corrected; runs before this one keep the error.
+- **High walls.** The converter dropped everything beyond 5 m. With 7 m for what is higher than 2 m: walls between 3.5 and 5 m found 33 -> 89 %, points above 2 m within 20 cm 100 %.
+- **Colour only.** With the 2D map (`upright.py`) right / found 69 / 54 -> 78.5 / 79 % on n7_ware2. The method was chosen on the same pictures; no second hall yet.
+
+Five pairs of missions (`fastsim`, warehouse diamond seeds 1 to 3, factory wedge seeds 1 and 2; both sides with the run-out, which `fastsim` did not have before), means:
+
+| | before | after | better in |
+|---|---|---|---|
+| Time [s] | 477 | 435 | 4 of 5 |
+| Way, all robots [m] | 499 | 460 | 4 of 5 |
+| Floor driven by two or more robots [%] | 26.8 | 23.8 | 4 of 5 |
+| Photos | 302 | 224 | 5 of 5 |
+| Surfaces seen once / twice [%] | 89.9 / 78.3 | 88.7 / 65.0 | - |
+
+One factory start became 45 s slower. Two ideas for less overlap while exploring were tried on the same starts and not kept: less weight for large unknown areas (`gain_weight` 0.03: 451 s, 23.2 %)
+and taken floor dearer (`taken_cost` 2: 462 s, 25.8 %). Tests: 796 + 379 + 63 + 56 passed.
+
+## 5ce. The corrections of 5cd in the warehouse, V formation (n7_ware_v1) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks, 0 near-collisions (owner's RViz check open) (2026-12-25)
+
+Command: `./langrobot explore --robots 7 --distance 1 --formation v --world warehouse --sensor d455 --pictures --time 900 --name n7_ware_v1` in clean_dev (commit 3f59e7c, clean tree). One run.
+Evidence: validation_logs/20261225/sector_division/n7_ware_v1; scripts and output of the other numbers: validation_logs/20261225/n7_ware_v1_check.
+**Not a controlled comparison:** the start formation and the code both differ from n7_ware2, one run each.
+
+| | n7_ware2 (diamond, f02ff79) | **n7_ware_v1 (V, 3f59e7c)** |
+|---|---|---|
+| Mission time | **393 s** | 416 s |
+| Way of the team | 436 m | 448 m |
+| Pictures | 251 | **198** |
+| Floor mapped / not mapped | 99.55 % / 1.89 m2 | 99.47 % / 2.20 m2 |
+| Floor squares (0.5 m) driven by two or more robots | 27.3 % | **20.6 %** (exploring 13.4, photo trips 6.8) |
+| Blocked goals and drives; robots held beside a teammate | 13; 1 | 10; **0** |
+| Collisions, near-collisions, least gap | 0, 0, 0.115 m | 0, 0, 0.103 m |
+| Camera position error, mean | 0.041 m | 0.054 m |
+| 3D, depth camera with errors, 10 cm: right / found (*) | 96.6 / 96.0 % | 96.7 / 93.4 % |
+| the same, walls 3.5 to 5 m high: found | 89 % (33 % with the converter before 5cd) | 81 % |
+| 3D, colour photos and 2D map: right / found (*) | 77.3 / 66.1 % (68.0 / 43.7 % before 5cd) | 79.5 / 65.9 % |
+
+(*) Both runs with the present converter, against the same hall: surfaces below 5 m that any photo of the two runs or every 4th of n7_pictures_ware1 shows from up to 10 m. Against what its own
+photos show, n7_ware_v1 has 97.7 / 96.4 % (depth camera) and 80.7 / 81.1 % (colour photos and map).
+
+- **No jam.** Nobody was held beside a teammate; the one request to make way succeeded in 7 s. One run does not show how often a jam occurs. The long way back (3 m) was never needed, so it is not tested in Gazebo.
+- **The map correction for colour photos holds on photos it was not chosen on,** in the same hall. Another hall is open.
+- **Fewer photos cost completeness:** 53 photos fewer than n7_ware2, 2.6 points less of the hall found with the depth camera.
+- **Open: unmapped floor between the pallets,** the same places as in n7_ware2 ((13, -2.4), (12, -1), (15, -3.4)). 5cc gave the jam as the reason; that was wrong. Here robots reached
+  their goals 3 to 5 m away, did not see the place from there, and the allocator gave it up ("spent").
+- **Open: slow end.** Last exploring goal at 345 s, last photo at 394 s, end at 428 s. The planner found no way to one last place, and nobody could reach the rest: 17 s until the round was over, 10 s until the stop.
+- No robot is left in the 3D models. The object with wheels at (2.8, 1.0) belongs to the simulated hall.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.

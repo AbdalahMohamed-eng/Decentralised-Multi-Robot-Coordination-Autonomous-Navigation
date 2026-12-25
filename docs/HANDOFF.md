@@ -1,10 +1,18 @@
-# Handoff, 2026-12-25 14:10
+# Handoff, 2026-12-25 16:45
 
 Snapshot of the work on seven camera robots that map a hall and photograph it. Replace this file at the next handoff; results belong in [TEST_RESULTS.md](TEST_RESULTS.md).
 
 - **Code:** local branch `claude/complete-project` (worktree `~/ackermann_ws/clean_dev`), last code commit `f02ff79`.
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git. Paths below that start with `validation_logs/` are there.
 - **On GitHub:** `feature/2d-to-3d` has this code, the documents and the results up to `n7_ware2`. The commit numbers below are those of the local branch; GitHub has the same content in fewer commits.
+
+## Newest state (16:45), before the older text below
+
+- Everything up to the results of `n7_ware_v1` is on GitHub (`feature/2d-to-3d`), local commits `44ef9cb` to `98900c5`.
+- Done: route reserved up to the goal, longer way back, fewer photos, camera height, high walls, colour-only 3D with the 2D map (TEST_RESULTS 5cd, offline).
+- Gazebo: `n7_ware_v1`, warehouse, V (5ce): COMPLETED, 416 s, 198 photos, overlap 20.6 %, 9 of 9 checks, no jam. Owner's RViz check open.
+- Open: 2.2 m2 between the pallets (robots give the places up after looking from 3 to 5 m away; not the jam, as written below), slow end (83 s after the last exploring goal), factory not run with this code.
+- Next: a closer look into gaps before they are given up, tested on the recorded maps of `n7_ware2` and `n7_ware_v1`; no Gazebo run and no push without the owner's OK.
 
 ## Done last
 
