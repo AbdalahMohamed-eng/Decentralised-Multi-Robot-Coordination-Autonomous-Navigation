@@ -66,6 +66,8 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | view_round | `False` |
 | view_time_s | `900.0` |
 | view_per_m | `VIEW_PER_M` |
+| taken_cost | `TAKEN_COST` |
+| view_taken_cost | `VIEW_TAKEN_COST` |
 | view_slow_s | `VIEW_SLOW_S` |
 | view_near_m | `VIEW_NEAR_M` |
 | div_make_way_m | `sector_division.DEFAULT_MAKE_WAY_M` |
@@ -238,6 +240,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | boot_reverse_max_m | `30.0` |
 | boot_reverse_timeout_s | `60.0` |
 | boot_reverse_hold_s | `3.0` |
+| boot_turn_room_m | `TURN_ROOM_M` |
 
 ### free_extent
 
@@ -318,6 +321,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | min_free_gb | `3.0` |
 | save_depth | `True` |
 | out_dir | `''` |
+| hold_s | `views.HOLD_S` |
 | save_rule | `'all'` |
 | sides | `views.STANDARD` |
 | map_topic | `'/map_planning'` |

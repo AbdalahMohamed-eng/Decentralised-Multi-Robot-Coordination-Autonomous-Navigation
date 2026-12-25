@@ -1503,9 +1503,130 @@ Same world, start, sensor and seed as n7_fast2; the program differs in all corre
   floor that no robot could reach still counted as work. Then the 15 s and the 10 reports. Not corrected yet.
 - **Worse than before: overlap and number of pictures.** The exploration was finished after 335 s with 16 % overlap. The picture round after it drove 228 m for 30 places (n7_fast2: 192 m for 36) and brought the
   finished surfaces from 86 to 93 %; most of the overlap comes from there. From 408 to 512 s they rose from 89 to 93 %.
-- **Near-collision:** robot3, 0.05 m from the corner of a rack at (13, 4.8), 118 s, driving **forward** at 0.18 m/s round it. It believed to be exactly where it was, so this is the margin of the path, not the position. Its
-  safety stop had worked 2 s before and had let it go again. The margins are protected settings, not changed.
+- **Near-collision:** robot3, 0.05 m from the corner of a rack at (13, 4.8), 118 s, driving **forward** at 0.18 m/s round it. It believed to be exactly where it was, so the position is not the reason (the reason is below). Its
+  safety stop had worked 2 s before and had let it go again.
 - One run. Mission times of repeats differ by 10 to 60 s in earlier runs.
+
+### Reasons for what is still open — from the recordings of this run, no new run (2026-12-25). Corrected in 5ca
+Evidence: validation_logs/20261225/n7_fast3_reasons (trips.txt, trips.py, cut.py, model_until_*.log).
+
+1. **Overlap: a photo place goes to the robot that has waited longest, not to the nearest one** (`dispatch_views`). At 395 s robot7 was sent 26 m to (28.8, 0.8) although robot3 stood free 3 m from it; robot3 was sent 8 m
+   away one second later. In 9 of the 26 finished photo trips a free teammate, or one free within 15 s, was more than 3 m nearer, together 52 m in a straight line (n7_fast1: 8 trips, 54 m; n7_fast2: 4 trips, 19 m).
+2. **Photos: the last part of the round brings little.** The 3D model built only from the photos up to a time (mission time; whole true hall, 10 cm):
+
+   | Photos up to | Way of the team | Overlap | Photos | Right | Found |
+   |---|---|---|---|---|---|
+   | 335 s, end of the exploration | 431 m | 14.4 % | 393 | 99.2 % | 90.0 % |
+   | 385 s, both narrow aisles driven | 526 m | 21.1 % | 448 | 99.2 % | 93.2 % |
+   | 438 s | 604 m | 26.9 % | 481 | 99.0 % | 94.3 % |
+   | 565 s, end | 665 m | 31.4 % | 499 | 99.0 % | 94.8 % |
+
+3. **The useless last drive: the inside of a rack counted as unknown floor.** Through the beams the camera saw 0.6 m of the lowest shelf at (13.4, 3.9). Behind it the program saw 16.6 m2 of unknown "floor". No robot can get
+   there, so none was sent, but `call_off` still took it for work and let robot1 finish its drive.
+4. **Near-collision: the start drive ends too close to an obstacle.** robot3 drove straight ahead at the start until "space ends", which is only the braking distance: 0.6 m from its middle to the rack. A car that turns with a
+   radius of 0.8 m cannot turn away there. It tried for 35 s with four emergency stops and then went round the corner with 0.05 m. In the factory 12 of 17 such starts ended at 0.6 m, in 7 of 8 runs; one of the 12 led to emergency stops. For driving backward the rule already
+   keeps more room (`keep_clear_m`), for driving forward it does not. No protected setting has to change for it.
+5. **Thin floor: seen from far away only, and the 3D program used every second row of pixels.** Of the 7122 floor cells of 25 cm, 51 (0.7 %) have less than 10 of 25 points; 1.3 % on the start side (x < 11 m), 0.2 % elsewhere.
+   With five or more photos no cell is thin, with two 40 % are. Two thirds of the thin cells have their second photo more than 3.5 m away: there two rows are 0.17 m apart on the floor, every second one 0.3 m. The robots start
+   at x 4 m looking forward, and hardly any comes back. (The first version of this text blamed the photo rule, which asks for one photo per square. A second photo as a rule would have caught only 7 of the 51 cells.)
+
+## 5ca. The four open problems of n7_fast3 corrected — PLANNED (offline), not run in Gazebo (2026-12-25)
+Evidence: validation_logs/20261225/n7_fast3_fixes (replay.txt, turnroom.txt, thinwhy.txt, hall_3d/, missions/, scripts/). Suite: 781 tests in 53 files, 3D program 58, command 56, ruff clean. Each new test fails with the old code.
+
+| Problem | Correction | Shown on the recordings of the Gazebo runs |
+|---|---|---|
+| A photo place went to the robot that had waited longest | It goes to the robot with the shortest way. One whose teammate can be there on a way 3 m shorter leaves it for 10 s; a car that looks away needs about 5 m more | Left to a nearer teammate: 128 of 252 m in n7_fast1, 33 of 225 m in n7_fast2, 110 of 258 m in n7_fast3 |
+| Space that no robot can reach kept the last drive alive | When the photo round is over, nobody explores and the free robots have found nothing for 2 ticks, the last drives are called off | n7_fast3: decided at 524 s, called off 3 s later; robot1 arrived at 559.5 s |
+| The forward start drive ended 0.43 m in front of a rack | It ends with 1.2 m free in front of what is no teammate (`div_turn_room_m`) | 12 recorded ends in the factory: the body can turn away with at least 0.10 m of room from 0 of 12 before, from 12 of 12 now (least 0.16 m) |
+| Thin floor in the 3D model | The floor between two sampled rows of pixels is filled where the row in the middle confirms a flat surface (`fill_m`) | Same 499 photos: thin cells 51 -> 8 of 7122, right 99.0 -> 99.0 %, found 94.8 -> 95.0 %. 4 of the 8 are in no photo |
+
+**A second photo per square of floor was tried and not kept:** it would have caught 7 of the 51 thin cells and cost more driving.
+
+Whole missions, kinematic model, seven robots, `--sees 4 --pose-error 0.1`, the same seeds with the old (681f38e) and the new code; mean +/- sd:
+
+| | Factory, wedge, 8 pairs | Warehouse, diamond, 4 pairs | Better in |
+|---|---|---|---|
+| Time | 563 +/- 47 -> 537 +/- 40 s | 503 +/- 62 -> 473 +/- 79 s | 7 of 12 |
+| Way of the team | 637 +/- 52 -> 613 +/- 50 m | 551 +/- 66 -> 511 +/- 86 m | 7 of 12 |
+| Way to photo places | 320 +/- 43 -> 278 +/- 63 m | 362 +/- 99 -> 279 +/- 72 m | 10 of 12 |
+| Overlap | 31.4 +/- 4.6 -> 27.5 +/- 4.9 % | 34.6 +/- 3.6 -> 32.9 +/- 5.8 % | 9 of 12 |
+| Photos | 467 +/- 16 -> 459 +/- 24 | 350 +/- 34 -> 342 +/- 30 | 8 of 12 |
+| Surfaces finished | 91.7 +/- 1.2 -> 91.1 +/- 0.8 % | 95.0 +/- 1.0 -> 94.3 +/- 0.6 % | 5 of 12 |
+
+- **What this shows:** less driving to photo places. Trips by a robot that was not the nearest: 1097 -> 446 m in the 12 missions. Time and overlap are better on average, but the difference is smaller than the spread between seeds.
+- Slightly fewer surfaces are finished (0.7 %). No contacts, all 24 missions completed.
+- **A first version was slower in some missions:** a robot that stood near but looked away counted as the nearest and then needed two drives. Its detour counts now.
+- **The model does not show the turn room:** its robots turn on the spot. That correction is shown only by the geometry of the recorded places.
+- **Not tested:** all of it in Gazebo. The last part of the photo round still brings little (after 385 s of n7_fast3 1.6 % more of the hall for 139 m of way); a stricter `view_per_m` or `view_slow_s` would shorten it, at the price of
+  unfinished surfaces. Replay of the three runs with `view_slow_s:=30`: end of the round 14 to 22 s earlier than recorded, 0.0 to 0.4 % less finished than with 45 s.
+
+**Recheck, 2026-12-25 05:10 — PLANNED (offline), not finished.** Evidence: n7_fast3_fixes/recheck (start_sweep_result.txt, missions_result.txt). The numbers above were recomputed from the raw files and agree.
+- Start drives of 8 formations at 4 places in both halls: robots that cannot turn away where their forward drive ends: 34 of 79 with the old code, 3 of 81 with the new code. Two of the 3 stand beside a rack, one already stood there at the start.
+- Found and corrected: a robot that starts right before a wall waited 25 s for it to drive away (commit 40824d9).
+- Failures, wedge in the factory: robot3 dead from 300 s: completed in 569 s; robot5 silent from 350 to 410 s: completed in 453 s. No contacts.
+- **Open: the new code was slower with two other formations,** one pair each: V 499 -> 633 s (overlap 22.9 -> 34.3 %), double column 503 -> 571 s (28.7 -> 36.3 %). The exploration ended later, not the photo round (last frontier goal
+  317 -> 538 s and 347 -> 424 s). Whether this is the spread between missions or an effect of the corrections is not known: it needs more seeds. **Answered in 5cb.**
+- Not run after commit 40824d9: the full test suite (only test_measure.py, 30 passed).
+
+## 5cb. Photos in one pass, every robot on its own floor (ADR 0012) — PLANNED (offline) (2026-12-25)
+Evidence: validation_logs/20261225/one_pass_photos (table.txt, peak_*.txt, sub*.txt, missions/, scripts/). Commits d061a07, f02ff79. Suite: 789 + 379 tests, 3D program 59, command 56, ruff clean.
+The Gazebo run is 5cc.
+
+**The open point of 5ca.** V, three pairs: 499, 562, 498 s with the old code and 633, 577, 511 s with the corrections of 5ca: slower each time. Double column: 503, 526, 565 and 571, 550, 543 s: no clear
+difference. In the slower missions free robots drove to photo places early (33, 37, 32 instead of 7, 19, 23 drives before the last exploration goal) and a few robots finished the far end alone. With
+the rules of ADR 0012 the V start with seed 1 took 474 s (562 and 577 before) and double column 447 s (526 and 550). One pair each.
+
+**Where the overlap comes from** (four Gazebo runs, truth.csv, 0.5 m squares, activity of the second robot): photo round 42 to 64 %, exploring 31 to 49 %, the rest start, making way and creeping.
+
+| Seven camera robots, 5 pairs | Warehouse, diamond, seeds 0, 1, 2, 3 | Factory, wedge, seed 1 |
+|---|---|---|
+| Time, 7babda8 | 372, 541, 448, 530 s | 517 s |
+| Time, f02ff79 | 470, 445, 408, 409 s | 397 s |
+| Driven by two or more, 7babda8 | 24.6, 37.2, 33.5, 36.4 % | 23.3 % |
+| Driven by two or more, f02ff79 | 26.0, 30.3, 18.1, 24.3 % | 11.2 % |
+| Photos, 7babda8 | 300, 371, 342, 355 | 465 |
+| Photos, f02ff79 | 250, 255, 249, 254 | 328 |
+| Outline with one photo, with two (f02ff79) | 93, 90, 91, 93 %; 82, 79, 78, 78 % | 96 %; 79 % |
+
+- Fewer photos in 5 of 5; less time, way and overlap in 4 of 5. The warehouse with seed 0 became 98 s longer. Five pairs are few: the size of the gain is uncertain, its direction is the same as in the parts.
+- robot3 dead from 200 s: completed in 441 s. No contacts in any mission.
+- Photo rule on recorded drives and the 3D model from fewer photos: tables in ADR 0012.
+- Tried and not kept: `view_taken_cost` 3 (no less overlap; one of four missions took 618 instead of 481 s).
+- Not tested offline with the final version: V, double column.
+
+## 5cc. Photos in one pass, in the warehouse (n7_ware2) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks, 0 near-collisions (owner's RViz check open) (2026-12-25)
+Command: `./langrobot explore --robots 7 --sensor d455 --pictures --world warehouse --formation diamond --distance 1.0 --time 900 --name n7_ware2` in clean_dev (commit f02ff79, clean tree). One run.
+Evidence: validation_logs/20261225/sector_division/n7_ware2 (manifest.json, evidence.txt, metrics.json, part_done.json, map.png, pictures/, hall_3d/); scripts and output of the other numbers:
+validation_logs/20261225/n7_ware2_check. Same hall and start as n7_pictures_ware1 (5bw), but every change since then lies between the two, so a difference cannot be given to one of them.
+
+| | n7_pictures_ware1 | **n7_ware2** |
+|---|---|---|
+| Mission time | 906 s | **393 s** |
+| Way of the team | 1004 m | **436 m** |
+| Pictures | 1329 | **251** |
+| Floor mapped | 99.96 % | 99.55 % |
+| Floor squares (0.5 m) driven by two or more robots | 47.8 % | **27.3 %** |
+| Way to photo places (finished trips) | 531 m | **118 m** |
+| Collisions, near-collisions | 0, 4 | **0, 0** (least gap 0.115 m) |
+| Camera position error, mean | 0.148 m | **0.041 m** |
+| Occupied IoU of the map | 0.12 | 0.18 |
+| 3D, depth camera with errors, whole true hall (**), 10 cm: right, found | 84.6, 90.6 % (*) | **99.0, 96.6 %** |
+| 3D, network, 10 cm: right, found | 58.2, 74.3 % (whole hall) | 69.0, 54.4 % (only what its own photos show) |
+
+(*) Made with the 3D program of 2026-12-24. (**) True surfaces seen by every fifth photo of n7_pictures_ware1 or by any photo of n7_ware2.
+The offline missions of 5cb took 408 to 470 s from this start.
+
+- **Shown in Gazebo for the first time:** fewer photos with a complete 3D model, positions from walls in the warehouse, a photo place for the nearest robot (a teammate was more than 3 m nearer in 2 trips, 15 before),
+  last drives called off (3 of them, 1 s after the end of the round), no near-collision at the start. One run proves no rate of near-collisions.
+- **Floor of the 3D model:** 1 of 6092 squares of 25 cm is empty, 4 are thin.
+- **Open: a traffic jam in the south aisle.** robot2 went to (14.7, -5.7), robot1 came the other way to (15.3, -5.2) at 285 s. Both blocked each other; two attempts to make way failed, two short moves back
+  of 0.5 m freed robot2 only. **robot1 did not move again until the end, 120 s.** robot6 waited 71 s for the same aisle and gave its goal up. All 13 blocked goals and drives of the run were blocked by a teammate that stood in the way or had the route.
+- **Open: 1.89 of 415.8 m2 of floor not mapped,** between the pallets round (16, -2), (13, -2.4) and (17, -3.5): the goals behind the jam. The same places are the largest gaps of the 3D model beside high parts of the walls.
+- **Open: slow end.** From 306 to 386 s the team drove 55 m for 10 photos and 1.6 % more surfaces, then 18 s passed until the stop.
+- **Open: overlap 27.3 %,** now more while exploring (13.9) than on photo trips (11.6).
+- **Open: the network does not replace the depth camera** in this hall: half of the surfaces are missing, shelves and floor most of all. It never learned this hall.
+- 9.2 % of the surfaces above 2 m are missing in the depth camera's model, 0.1 to 2.9 % below.
+- **Limit of the 3D score:** the true hall is made from the photos of the runs, so a teammate in a photo would count as right. Checked separately: no solid thing stands on free floor in the models of n7_ware2, n7_fast3 and n7_pictures_ware1.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 

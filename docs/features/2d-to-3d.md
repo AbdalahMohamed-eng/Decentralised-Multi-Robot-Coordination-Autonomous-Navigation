@@ -97,6 +97,9 @@ On a second new run (`n7_pictures_real2`, 683 pictures): 10.0 % and 0.07 m.
 | depth camera with the errors of a real one | corrected with the measured depth | 95 % | 94 % | 95 % |
 | depth camera without errors | corrected with the measured depth | 100 % | 95 % | 97 % |
 
+**The floor far away.** The camera is 0.35 m above the floor and looks almost along it: 4.5 m away two rows of pixels are 17 cm apart on the ground. Between two rows the program fills the floor
+where the row in the middle was measured too and confirms a flat surface (`fill_m`); at an edge nothing is filled. Thin floor cells in `n7_fast3`: 8 instead of 51 of 7122, with the same photos.
+
 On `n7_pictures_real2` (683 pictures) the same two standard ways give: network 67 % right, 77 % found; depth camera with the errors of a real one 97 % right, 92 % found.
 
 Nine of ten points of the network lie at most 20 cm from the true hall. The correction brings the error of the camera places from 0.13 m to 0.06 m; 0.01 m when the

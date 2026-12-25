@@ -1,11 +1,10 @@
-# Handoff, 2026-12-25 13:50
+# Handoff, 2026-12-25 14:10
 
 Snapshot of the work on seven camera robots that map a hall and photograph it. Replace this file at the next handoff; results belong in [TEST_RESULTS.md](TEST_RESULTS.md).
 
 - **Code:** local branch `claude/complete-project` (worktree `~/ackermann_ws/clean_dev`), last code commit `f02ff79`.
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git. Paths below that start with `validation_logs/` are there.
-- **On GitHub:** `feature/2d-to-3d` has the code up to the state of the run `n7_fast3`. Everything under "Done last" is **only on the laptop**. If you read this file on GitHub,
-  the commits named there, ADR 0012 and TEST_RESULTS 5bz (reasons), 5ca and 5cb may be missing from this branch.
+- **On GitHub:** `feature/2d-to-3d` has this code, the documents and the results up to `n7_ware2`. The commit numbers below are those of the local branch; GitHub has the same content in fewer commits.
 
 ## Done last
 
@@ -14,7 +13,7 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 | `34d9856` to `7babda8` | The four open problems of `n7_fast3`: a photo place goes to the robot with the shortest way; useless last drives are called off; the start drive stops 1.2 m in front of an obstacle; no thin floor in the 3D model | Offline (5ca) |
 | `40824d9` | A robot that starts right before a wall does not wait 25 s for it to drive away | Offline (5ca, recheck) |
 | `d061a07` | The 3D model keeps what one photo sees and no other contradicts | Offline (5cb) |
-| `f02ff79` | Photos in one pass: wait for the best view, extra trips only to surfaces without any photo, every robot prefers its own floor (ADR 0012) | Offline (5cb); **Gazebo run in progress** |
+| `f02ff79` | Photos in one pass: wait for the best view, extra trips only to surfaces without any photo, every robot prefers its own floor (ADR 0012) | Gazebo run `n7_ware2` completed (5cc) |
 | `11d3678` | Results of the above in TEST_RESULTS 5cb | Document |
 
 Offline result of `f02ff79` against `7babda8`, mean of 5 pairs of missions (kinematic model, not Gazebo): time 482 -> 426 s, photos 367 -> 267, floor driven by two or more robots
@@ -32,28 +31,27 @@ All headless, seven robots, D455 camera profile, one run each. **The owner's RVi
 | `20261224/.../n7_fast1` (5bx) | `4f74dfc` | factory, wedge | COMPLETED, 516 s, 95.63 % (coverage check **failed**), 454 photos, 2 near-collisions |
 | `20261224/.../n7_fast2` (5by) | `2f12c83` | factory, wedge | COMPLETED, 738 s, 98.79 %, 453 photos, 9 of 9 checks, 1 near-collision |
 | `20261225/.../n7_fast3` (5bz) | `fffd912` | factory, wedge | COMPLETED, 565 s, 99.86 %, 499 photos, 9 of 9 checks, 0 collisions, 1 near-collision |
-| `20261225/.../n7_ware2` | `f02ff79`, clean tree | warehouse, diamond | **STILL RUNNING, no result** |
+| `20261225/.../n7_ware2` (5cc) | `f02ff79` | warehouse, diamond | COMPLETED, 393 s, 99.55 %, 251 photos, 9 of 9 checks, 0 collisions, 0 near-collisions |
 
-`...` is `sector_division`. State of `n7_ware2` at 13:48: started 13:02, 354 s into the mission (limit 900 s) at about 0.15 of real time, so it ends by about 14:50 at the latest.
-247 photos when last read. These are intermediate values, not results: collisions, coverage and map quality are only known after scoring.
+`...` is `sector_division`.
 
 ## What did not run in Gazebo
 
-- Corrections `34d9856` to `f02ff79` have no finished Gazebo run. `n7_ware2` is the first one that contains them.
-- The same code in the **factory**. `n7_ware2` is in the warehouse, so it cannot be compared with `n7_fast3`.
+- The code of `f02ff79` in the **factory**. Its only run, `n7_ware2`, is in the warehouse, so it cannot be compared with `n7_fast3`.
 - V and double column with the final version. They were not run offline with it either.
 - A failed or silent robot together with these corrections: offline only.
 - Anything on a real robot with a D455: driver, lens and on-board computer were never tried.
 
 ## Open problems
 
-1. **Overlap.** 31.4 % of the floor in `n7_fast3` was driven by two or more robots, most of it for photos. The correction is only shown offline.
-2. **Near-collisions.** 1 in `n7_fast3` (0.05 m, forward round a rack corner), 4 in `n7_pictures_ware1`. The start drive is corrected offline. The planner margins are protected files and were not changed.
-3. **V start slower.** With the corrections of 5ca all three V pairs were slower (499, 562, 498 -> 633, 577, 511 s). With the ADR 0012 rules one V start took 474 s; one mission does not settle it.
-4. **Double walls and position drift in the warehouse.** Occupied IoU was 0.12 in `n7_pictures_ware1`, with position errors up to 0.41 m. The place correction by walls was built after it and has only
-   finished runs in the factory. `n7_ware2` is its first warehouse run.
-5. **Fewer second photos.** About 75 to 85 % of the surfaces have two photos (was 85 to 90 %), so a bad single photo is corrected less often (ADR 0012).
-6. **One run per condition.** Mission times of repeats differed by 10 to 60 s. No speed-up between runs is proven.
+Details in TEST_RESULTS 5cc.
+
+1. **Traffic jam in a narrow aisle.** Two robots met in the south aisle of the warehouse; one stood there for the last 120 s, another gave up its goal.
+2. **Unmapped floor behind that jam:** 1.89 of 415.8 m2.
+3. **Slow end:** about 100 s for 1.6 % more surfaces.
+4. **Overlap 27.3 %**, half of it while exploring.
+5. **The network does not replace the depth camera** in the warehouse (54 % of the surfaces found).
+6. **One run per condition.** No near-collision in one run proves no rate. V start: slower with the corrections of 5ca, only one offline mission with the final rules.
 
 ## Uncommitted changes
 
@@ -68,18 +66,6 @@ Nobody has decided yet whether to commit or drop them.
 
 ## Exact next step
 
-**Let `n7_ware2` finish, then judge it.** Until then: no build, no second simulation, no full test suite (load is about 31 on 8 cores).
-
-1. Wait until this file ends with `done rc=0`:
-
-   ```bash
-   tail -n 3 ~/ackermann_ws/validation_logs/20261225/sector_division/n7_ware2.console
-   ```
-
-2. Read the result in `n7_ware2/`: `part_done.json` (the 9 checks), `metrics.json` (time, coverage, collisions, near-collisions, IoU), `claims_check.txt`, `views.json` (photos).
-3. Compare with `n7_pictures_ware1` (same hall and start): time 906 s, way 1004 m, 1329 photos, 4 near-collisions, IoU 0.12. Many changes lie between the two runs, so a difference cannot be given
-   to ADR 0012 alone. "Finished surfaces" cannot be compared at all: one photo counts now, two did before.
-4. Write it into TEST_RESULTS as section 5cc, also if it failed.
-5. The owner looks at the result in RViz. Only then may it be called verified.
-
-After that, with the owner's OK for each: the same code once in the factory with the wedge (comparable with `n7_fast3`), and the push of the code to `feature/2d-to-3d`. **No Gazebo run starts without telling the owner first.**
+1. The owner looks at `n7_ware2` in RViz and at `hall_3d/sensor_camera_errors_20261225_135508/hall.ply`. Only then may it be called verified.
+2. Correct the traffic jam offline first: replay the meeting of robot1 and robot2 (258 to 386 s of `n7_ware2`) in a test that fails with the present code.
+3. With the owner's OK: one run in the factory with the wedge (comparable with `n7_fast3`). **No Gazebo run starts without telling the owner first.**

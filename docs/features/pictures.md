@@ -17,7 +17,8 @@ A colour picture has no distances. Until the model exists, the robots steer by t
 | Steel of one plain colour gives a model nothing to hold on to | **Worn paint** in the factory: scratches, chips, rust, grease, labels. No shape changed |
 
 The reasons and the numbers are in [ADR 0005](../adr/0005-picture-cameras-and-picture-round.md), [ADR 0006](../adr/0006-one-front-camera-on-a-mast.md),
-[ADR 0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md) and [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md).
+[ADR 0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md), [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md) and
+[ADR 0012](../adr/0012-one-pass-photos.md).
 
 ## When is a surface finished?
 
@@ -25,7 +26,7 @@ The outline of everything on the map is cut into pieces of 25 cm, the open floor
 
 | | A piece of wall, rack or machine | A square of open floor | For |
 |---|---|---|---|
-| **`one_side`** (standard) | 2 photos from anywhere | 1 photo from 1.6 to 3.5 m | a depth camera, or a network that looks at one photo: every pixel has a distance of its own |
+| **`one_side`** (standard) | 2 photos from anywhere. **A robot is sent only for the first one**; the second is taken when a robot passes anyway | 1 photo from 1.6 to 3.5 m | a depth camera, or a network that looks at one photo: every pixel has a distance of its own |
 | `three_sides` | 3 photos, directions at least 25 degrees apart | not asked for | programs that compare photos with each other (photogrammetry) |
 
 A photo counts from at most 4 m away and not flatter than 65 degrees. A piece that no reachable place can finish is not asked for.
@@ -48,19 +49,30 @@ at the other, with photos on the way. One drive is enough, and never two robots 
 **A square of floor** without a photo counts like two pieces of wall, so two of them are worth a short trip. Once 85 % is finished, one square alone is reason enough to save a photo in passing.
 
 **The end.** When the photo round is over, small rests of unknown floor (up to 1.2 m) that somebody has already looked at are given up. In `n7_fast2` the robots drove to them for another 226 s.
-Drives to last photo places are called off then, and the mission ends when no robot has had a goal for 15 s.
+Drives to last photo places are called off then, also when unknown space is left that no robot can go to, like the inside of a rack seen between its beams. And the mission ends when no robot has had a goal for 15 s.
 
 ## Which photos are saved?
 
 Every 0.3 m or 15 degrees the robot looks at its camera picture. It saves it **only when it helps at least 3 pieces or squares that are not finished yet**. Photos of other robots count too.
 Without a map for 30 s it saves every photo, so nothing is lost when the connection fails.
 
+**It waits for the best view.** Driving on, the camera usually sees the same things and more. So a useful photo is not saved at once but kept in memory, and replaced by the next one as long as that
+shows at least 80 % of the same missing pieces and no fewer in total. It is saved just before something goes out of sight, after 2 s at the latest (`picture_hold_s`), or when the robot stands.
+
 Taking photos costs no time by itself: the robot does not stop for them. What costs time is driving to missing places. So a robot drives there only when the place brings at least half a piece per
 metre of way (`view_per_m`).
 
+**The robot with the shortest way drives.** When a teammate can be there on a way at least 3 m shorter, the place is left to it, also when it first finishes its present goal. A robot that stands near
+but looks away needs a detour of about 5 m, because a car cannot turn on the spot; that counts too. After 10 s without the teammate the robot takes the place itself. Until 25 December the robot
+that had waited longest was sent, once 26 m to a corner where a teammate stood 3 m away.
+
+**Every robot stays on its own floor.** On the way to a photo place a metre over floor that only teammates have driven over counts double (`view_taken_cost`). In four Gazebo runs 42 to 64 % of the
+floor driven by two robots was driven the second time on such ways. It is a preference, not a border: areas that nobody else may enter were tried and made the mission longer
+([ADR 0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md)).
+
 **For training a network use `picture_rule:=all`**: it saves every photo, about seven times as many.
 
-Why these numbers: [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md).
+Why these numbers: [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md) and [ADR 0012](../adr/0012-one-pass-photos.md).
 
 ## How it works
 
