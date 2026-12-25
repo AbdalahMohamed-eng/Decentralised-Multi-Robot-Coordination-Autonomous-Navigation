@@ -76,7 +76,7 @@ def test_the_two_robots_of_the_run_do_not_meet_in_the_aisle(ex, monkeypatch):
 def test_asked_a_second_time_a_robot_backs_out_as_far_as_its_map_is_free(ex, monkeypatch, far, room, want):
     monkeypatch.setattr(ex, 'free_in_map', lambda *a: room)
     asked = []
-    me = SimpleNamespace(pose=lambda: (0.0, 0.0, 0.0), boot_from=None, scan=None, state='NUDGE', nudge_dir=1, far_nudge=None, clearance=object(),
+    me = SimpleNamespace(pose=lambda: (0.0, 0.0, 0.0), boot_from=None, scan=None, state='NUDGE', since=0.0, nudge_dir=1, far_nudge=None, clearance=object(),
                          grid=SimpleNamespace(res=0.05, ox=0.0, oy=0.0), path_clearance=0.28, assignment={'kind': 'nudge', 'direction': -1, 'far': far},
                          creep_limit=lambda length, way, now: asked.append((length, way)))
     ex.Explorer.step_creep(me, 0.0)
