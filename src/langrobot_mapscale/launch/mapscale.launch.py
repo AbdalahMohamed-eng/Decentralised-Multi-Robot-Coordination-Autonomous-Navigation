@@ -65,6 +65,8 @@ PLANNER_RESOLUTION_M = 0.05
 LOOP_MATCH_VARIANCE_M2 = 0.3
 # PROVISIONAL: a metre backward counts as two, and every change of direction as half a cell more: 73 of 76 refused goals of n7_pictures_front3 get a path
 REVERSE_PENALTY, CHANGE_PENALTY = 2.0, 0.5
+SETTLE_S, ARRIVAL_S = 3.0, 1.0  # [s] a robot stands at a goal before it asks for the next one: until the map shows what it saw; or, with quick_goals, until
+#                                the photo is taken (0.6 s): the allocator leaves out what is in view until the map shows it
 CAMERA_GOAL_TOLERANCE_M = 0.05  # [m] forward camera only, see nav_params
 PLANNER_TURN_RADIUS_M = 0.70    # [m] the robot turns 0.601 m (wheelbase 0.23529 / tan 0.373302); the rest is for the path follower
 
@@ -518,6 +520,9 @@ def setup(context):
         groups = sector_division.Division(start, int(lc('formation_leader_slot')), names, lc('div_pair_right')).groups
         rear = set(groups[0]) if len(groups) > 1 else set()
         follow = set(names) - rear - {names[int(lc('formation_leader_slot'))]}
+    own_floor = lc('strategy') == 'sector_division' and prof['kind'] == 'depth'
+    joint = own_floor if lc('joint_tours') == 'auto' else lc('joint_tours') == 'true'
+    quick = own_floor if lc('quick_goals') == 'auto' else lc('quick_goals') == 'true'
     spawns, spawners, stacks, fixed = [], [], [], []
     if mode == 'robot' and lc('robot') not in names:
         raise RuntimeError(f"mode:=robot needs robot:=<one of {', '.join(names)}>")
@@ -609,6 +614,7 @@ def setup(context):
             *([Node(package='langrobot_mapscale', executable='explorer.py', namespace=ns, name='mapping_explorer',
                     output='screen', parameters=[dict(who, **sensor, out_dir=out_dir, use_reservation=resv_on, map_topic=map_topic,
                                                  nav_map=team_map, run_out=float(prof['fov']) < 6.0, nav_reverse=reverse,
+                                                 arrival_time=ARRIVAL_S if quick else SETTLE_S,
                                                  boot_mode=lc('boot_mode'), boot_direction=-1 if ns in rear else 1,
                                                  boot_follow=ns in follow,
                                                  boot_reverse_max_m=float(lc('measure_max_run_m')),
@@ -632,9 +638,8 @@ def setup(context):
     # robots come up one after another: two controller managers loading at once in one Gazebo fail
     if with_gazebo:
         actions.append(TimerAction(period=8.0 if gui else 5.0, actions=[spawns[0]]))
-    own_floor = lc('strategy') == 'sector_division' and prof['kind'] == 'depth'
     taken_cost = float(own_floor) if lc('taken_cost') == 'auto' else float(lc('taken_cost'))
-    alloc_params = {'claim_radius': float(lc('claim_radius')), 'gain_weight': float(lc('gain_weight')),
+    alloc_params = {'joint_tours': joint, 'quick_goals': quick, 'claim_radius': float(lc('claim_radius')), 'gain_weight': float(lc('gain_weight')),
                     'gain_discount': lc('gain_discount') == 'true',
                     'release_stale_claims': lc('release_stale_claims') == 'true', 'stale_ticks': int(lc('stale_ticks')),
                     'abort_blacklists_frontier': lc('abort_blacklists_frontier') == 'true',
@@ -850,6 +855,12 @@ def generate_launch_description():
                               description='what a surface needs: one_side = 2 pictures from anywhere and one of every square of open floor, for a depth '
                                           'camera or a network that looks at one picture; three_sides = 3 pictures 25 deg apart, for methods that compare '
                                           'pictures (views.RULES)'),
+        DeclareLaunchArgument('joint_tours', default_value='auto', choices=['auto', 'true', 'false'],
+                              description='goals from one plan for the whole team, a tour per robot, driving ones included (tours.py); auto = with strategy '
+                                          'sector_division and a camera'),
+        DeclareLaunchArgument('quick_goals', default_value='auto', choices=['auto', 'true', 'false'],
+                              description='a robot asks for its next goal 1 s after an arrival, not 3 s: what it sees from there is left out until the map '
+                                          'shows it; auto = with strategy sector_division and a camera'),
         DeclareLaunchArgument('taken_cost', default_value='auto',
                               description='a metre over floor that only teammates drove over counts so much more on the way to a frontier; auto = 1 with '
                                           'strategy sector_division and a camera, else 0: the campaigns with LiDAR stay as they were'),

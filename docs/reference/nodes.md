@@ -71,6 +71,8 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | view_slow_s | `VIEW_SLOW_S` |
 | view_near_m | `VIEW_NEAR_M` |
 | div_make_way_m | `sector_division.DEFAULT_MAKE_WAY_M` |
+| joint_tours | `False` |
+| quick_goals | `False` |
 | abort_blacklists_frontier | `False` |
 | robot_lost_s | `health.DEFAULT_LOST_S` |
 | robot_unfit_s | `health.DEFAULT_UNFIT_S` |
@@ -225,6 +227,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | robot_name | `'robot1'` |
 | out_dir | `'~/.ros/langrobot_mapscale'` |
 | settle_time | `3.0` |
+| arrival_time | `self.settle` |
 | goal_timeout | `150.0` |
 | path_clearance | `0.28` |
 | run_out | `False` |

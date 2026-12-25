@@ -114,6 +114,8 @@ WORLD=warehouse LAYOUT=spread eval/run_scaling.sh <run_name> 2     # recorded, m
 | div_turn_room_m | 1.2 | strategy sector_division: [m] a robot that starts forward stops with this much free in front of a wall or rack, so that it can turn away from it (turning radius 0.8 m; a robot with a larger one needs more). Behind a teammate it stops later: the teammate drives on |
 | picture_hold_s | 2.0 | picture_rule `needed`: [s] a picture waits at most so long for a better one of the same things (views.BestView); 0 = saved at once, as before 2026-12-25 |
 | taken_cost | auto | a metre over floor that only teammates drove over counts so much more on the way to a frontier. auto: 1 with a camera and strategy sector_division, else 0 |
+| joint_tours | auto | goals from one plan for the whole team: a tour per robot, driving ones included, for places to explore and for photo places (tours.py, ADR 0013). auto: with a camera and strategy sector_division |
+| quick_goals | auto | a robot asks for its next goal 1 s after an arrival instead of 3 s; what it sees from there is left out until the map shows it (4 s). auto: as joint_tours |
 | view_taken_cost | 1.0 | picture round: a metre over floor that only teammates drove over counts so much more; 0 = every way is alike |
 | view_per_m | 0.75 | picture round: pieces of surface (0.25 m) or squares of floor per metre of way that a place must bring |
 | view_slow_s | 30.0 | [s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends |

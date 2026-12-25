@@ -211,6 +211,8 @@ class Sim:
             k, _, v = kv.partition('=')
             extra[k] = json.loads(v) if re.fullmatch(r'-?[\d.]+|true|false', v) else v
         extra.setdefault('nav_reverse', self.fov < 6.0)
+        extra.setdefault('joint_tours', bool(self.fov < 6.0 and a.strategy == 'sector_division'))
+        extra.setdefault('quick_goals', bool(self.fov < 6.0 and a.strategy == 'sector_division'))
         extra.setdefault('taken_cost', float(self.fov < 6.0 and a.strategy == 'sector_division'))
         extra.setdefault('curve_radius_m', 0.7 if self.fov < 6.0 else 0.0)              # as the launch file
         self.driven = {k: set() for k in self.names}
@@ -244,7 +246,8 @@ class Sim:
         for k in self.names:
             bus.make(S['separation_guard'].SeparationGuard, robot_name=k, out_dir=out)
             bus.make(S['free_extent'].FreeExtent, robot_name=k, start_poses=flat, sensor_in_base=self.sensor_in_base)
-            bus.make(S['explorer'].Explorer, robot_name=k, run_out=a.sensor != 'lidar', out_dir=out, use_reservation=True, map_topic='/map_planning',
+            bus.make(S['explorer'].Explorer, robot_name=k, arrival_time=1.0 if extra['quick_goals'] else 3.0,
+                     run_out=a.sensor != 'lidar', out_dir=out, use_reservation=True, map_topic='/map_planning',
                      nav_map=a.team_map, sensor_in_base=self.sensor_in_base,
                      boot_mode='scan_limited', boot_direction=-1 if k in rear else 1,
                      boot_follow=k not in rear and k != self.names[0] and a.strategy == 'sector_division',

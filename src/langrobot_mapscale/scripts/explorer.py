@@ -73,6 +73,7 @@ class Explorer(Node):
         self.base_frame = f'{self.ns}/base_footprint'
         self.out_dir = os.path.expanduser(d('out_dir', '~/.ros/langrobot_mapscale').value)
         self.settle = float(d('settle_time', 3.0).value)
+        self.arrived_s, self.rest_s = float(d('arrival_time', self.settle).value), self.settle      # [s] at a goal, and now
         self.goal_timeout = float(d('goal_timeout', 150.0).value)
         self.path_clearance = float(d('path_clearance', 0.28).value)
         # run_out (sensor:=rgbd): a straight piece behind the goal, so that a forward camera arrives with the wanted heading (arrival.py)
@@ -256,7 +257,8 @@ class Explorer(Node):
         if self.state == 'WAIT':
             if self.started and self.ready():
                 self.set('BOOT')
-        elif self.state == 'SETTLE' and now - self.since >= self.settle:
+        elif self.state == 'SETTLE' and now - self.since >= self.rest_s:
+            self.rest_s = self.settle
             self.set('IDLE')
             self.report()                # the allocator need not wait 0.5 s to hear it
         elif self.state in ('IDLE', 'PLAN', 'RESERVE'):
@@ -624,6 +626,7 @@ class Explorer(Node):
                 self.get_logger().info(f'{STUCK_AFTER} goal(s) aborted without moving: nudge (backs out if blocked)')
                 self.finish('NUDGE')
                 return
+            self.rest_s = self.arrived_s                   # what it sees from here is left out of the next goals until the map shows it (allocator.py fresh)
             self.finish('SETTLE')
         elif not self.entry.get('slipping') and self.slipping(now):
             self.entry['slipping'] = True

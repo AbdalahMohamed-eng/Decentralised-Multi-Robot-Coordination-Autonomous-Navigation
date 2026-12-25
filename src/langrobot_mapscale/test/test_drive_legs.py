@@ -28,6 +28,7 @@ class Robot:
         self.entry = {'arrived': arrived} if arrived else {}
         self.future = SimpleNamespace(done=lambda: True, result=lambda: SimpleNamespace(status=status))
         self.goal_handle, self.mates, self.drive_from, self.stuck_aborts, self.refusals, self.state = object(), {}, (0.0, 0.0, 0.0), 0, 0, 'DRIVE'
+        self.arrived_s = 1.0
 
     def pose(self):
         return self.my

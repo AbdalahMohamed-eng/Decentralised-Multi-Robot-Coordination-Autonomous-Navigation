@@ -190,4 +190,6 @@ the next step.
 [0004](adr/0004-odometry-of-camera-robots.md) odometry of camera robots ·
 [0005](adr/0005-picture-cameras-and-picture-round.md) pictures · [0006](adr/0006-one-front-camera-on-a-mast.md) one camera on a mast ·
 [0007](adr/0007-reverse-gear-for-camera-robots.md) reverse gear · [0008](adr/0008-depth-from-single-pictures-then-joining.md) 3D from pictures ·
-[0009](adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md) fewer pictures
+[0009](adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md) fewer pictures ·
+[0010](adr/0010-positions-from-walls-and-shorter-missions.md) positions from walls · [0011](adr/0011-the-team-measures-the-wall-direction-together.md) common wall direction ·
+[0012](adr/0012-one-pass-photos.md) photos in one pass · [0013](adr/0013-one-plan-for-the-team-and-short-stops.md) one plan for the team

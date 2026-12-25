@@ -59,6 +59,7 @@ import bands
 import sector_bias
 import sector_division
 import sectors
+import tours
 from layouts import colours, names
 from logic import escape_direction, window
 
@@ -85,6 +86,8 @@ PASS_HOLD_S = 45.0             # [s] ... and so long for a goal there, when a te
 PASS_REST_M = 1.0              # [m] rests of unknown floor this close to a narrow aisle belong to it: no second look from outside
 PASS_LOOKS = 2.0               # looks into a narrow aisle from outside, one from each end; what is unknown then, however long, is left to the drive through it.
 #                                n7_fast2 2026-12-24: 1.7 to 4.2 m long rests there, 9 goals after the second look, the last 226 s of the mission
+TOUR_LEAVE_S = 15.0            # PROVISIONAL [s] a free robot leaves the places to the teammates that are nearer for so long; one of them may be stuck
+MAP_LAG_S = 4.0                # [s] from an arrival to a merged map with what was seen there: slam_toolbox writes its map every 2 s, the merger every 1 s
 GAP_WAY_M = 20.0               # [m] cost of a look into a gap at most. Those that n7_ware2 and n7_ware_v1 lacked cost 5 to 10 m
 GAP_PER_TICK = 1               # robots that are ranked for the gaps per tick
 VIEW_AT_M = 0.30               # [m] the goal may be this far from the offered place
@@ -175,7 +178,8 @@ class Allocator(Node):
         # exploration sensor (config/sensors.yaml): a goal is chosen where the frontier is within its range, and a sensor
         # that does not look all round must face it. Defaults = the 12 m, 360 deg LiDAR (nothing changes)
         sensor_range = float(d('sensor_range', 12.0).value)
-        self.face = float(d('sensor_fov', 2 * math.pi).value) < 2 * math.pi - 0.05
+        self.sensor_fov = float(d('sensor_fov', 2 * math.pi).value)
+        self.face = self.sensor_fov < 2 * math.pi - 0.05
         if sensor_range <= 2.0:
             raise ValueError('sensor_range must be more than 2 m')
         self.xp.view_distance = min(self.xp.view_distance, sensor_range - 1.0)
@@ -202,6 +206,7 @@ class Allocator(Node):
         self.spent = alloc.SpentPlaces()                                  # strategy sector_division: small rests nobody goes to again
         self.looked_into = alloc.SpentPlaces()                            # looks into gaps that were given up
         self.gaps_left = 0              # gaps that were given up and nobody has looked into
+        self.fresh = {}                      # robot -> (when, where) it arrived last
         self.gap_asked = {}             # robot -> when it was last asked for a look into a gap: the longest ago comes first
         self.gap_creep = set()          # robots that stand before a gap and creep on (dispatch_gaps)
         self.gap_ids = {}               # claim ident -> robot: looks into gaps that were given up (dispatch_gaps)
@@ -228,6 +233,10 @@ class Allocator(Node):
         self.make_way_m = float(d('div_make_way_m', sector_division.DEFAULT_MAKE_WAY_M).value)
         self.refusals = alloc.RefusalLimit()
         self.gone = {}                  # claim id -> ticks in a row that its frontier was not there (call_off)
+        self.joint = bool(d('joint_tours', False).value)             # goals from joint tours (tours.py)
+        self.quick = bool(d('quick_goals', False).value)             # robots ask for a goal before the map shows what they see: seen_soon
+        self.withheld, self.photo_wait = {}, {}                      # robot -> since when it has got no place to explore, to photograph
+        self.photo_vain = {}                                         # (robot, photo place) -> when it was planned and no way was found
         self.resting = {}               # robot -> ticks it is not ranked (cooperative phase, no candidate last time)
         self.key_blacklist = alloc.FrontierBlacklist(bool(d('abort_blacklists_frontier', False).value))
         self.params = {'claim_radius': self.claim_radius, 'gain_weight': self.gain_weight,
@@ -390,6 +399,8 @@ class Allocator(Node):
             return                                      # already released (lease expired): stale report
         self.registry.release(robot)
         result = d['result']
+        if result == 'SUCCEEDED' and robot in self.poses:
+            self.fresh[robot] = (self.now(), self.poses[robot])
         if claim.ident not in self.nudge_ids:
             no_way = result == 'REJECTED' and d.get('reason') == 'no Nav2 path'
             self.health.on_result(robot, result, self.now(), self.poses.get(robot), self.poses, no_way=no_way)
@@ -683,6 +694,7 @@ class Allocator(Node):
         skip = {r for r, c in self.registry.claims.items() if c.ident in self.measure_ids}
         outside = {}                                     # robot -> frontier ids whose goal is outside its region
         centroids = [f.centroid for f in fm.frontiers]
+        soon, waits = self.seen_soon(fm, now) if self.quick and self.cooperative else set(), set()
         for robot in idle:
             loose = self.cooperative or (regional and bool(self.sectors.cleanup_regions(robot)))
             if loose and self.resting.get(robot, 0) > 0:
@@ -700,7 +712,9 @@ class Allocator(Node):
                     else set(self.sectors.allowed(robot, centroids))
             ok = self.key_blacklist.allowed(robot, fm, alloc.offered(fm, self.sup.is_exhausted, self.registry, robot,
                                                                      gains, skip))
-            ok = [i for i in ok if i not in driven]
+            ok, before = [i for i in ok if i not in driven and i not in soon], ok
+            if not ok and soon.intersection(before):
+                waits.add(robot)                         # the next map tells whether anything is left there
             mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
             prefer = (self.sectors.goal_mask(robot, self.div_goal_margin_m)
                       if regional and self.div_goal_in_region and not clean
@@ -738,6 +752,9 @@ class Allocator(Node):
                 stripe = {i: self.sectors.stripe(robot, *fm.frontiers[i].centroid) for i in cands[robot]}
                 first = min(stripe.values())
                 cands[robot] = {i: c for i, c in cands[robot].items() if stripe[i] == first}
+        idle, work = [r for r in idle if r not in waits], len(waits) + sum(len(c) for c in cands.values())
+        if self.joint and self.cooperative:
+            cands = self.first_of_tours(idle, cands, fm, gains, now)
         if regional:
             idle = self.dispatch_visits(idle, cands, fm, now, reach)
         if regional:
@@ -780,7 +797,7 @@ class Allocator(Node):
                 self.check_beyond(fm)
         grants = alloc.assign(cands, fm, self.claim_radius, self.registry.same_area)
         self.phase_ms['rank_assign'].append(1000 * (time.perf_counter() - t0))
-        self.report = {'extracted': True, 'candidates': sum(len(c) for c in cands.values()),
+        self.report = {'extracted': True, 'candidates': work,
                        'frontiers': len(fm.frontiers), 'idle': len(idle),
                        # every region closed and, in the cooperative phase, no frontier left at all
                        'all_done': bool(self.strategy == 'sector_division' and self.sectors is not None
@@ -824,6 +841,97 @@ class Allocator(Node):
         self.publish_view(fm)
         self.write()
         return True
+
+    def seen_soon(self, fm, now) -> set:
+        """Frontiers in view of a robot that arrived less than MAP_LAG_S ago: the map does not show yet what it sees there."""
+        out, half = set(), self.sensor_fov / 2
+        for t, (x, y, yaw) in self.fresh.values():
+            if now - t >= MAP_LAG_S:
+                continue
+            cell = np.array([fm.grid.to_cell(x, y)])
+            for i, f in enumerate(fm.frontiers):
+                fx, fy = fm.grid.to_xy(*f.rep)
+                if math.hypot(fx - x, fy - y) <= self.xp.view_distance and abs(math.remainder(math.atan2(fy - y, fx - x) - yaw, 2 * math.pi)) <= half \
+                        and fm.grid.inside(*cell[0]) and alloc.sees_frontier(fm, i, cell)[0]:
+                    out.add(i)
+        return out
+
+    def ways(self, fm):
+        return tours.Ways(fm.free_like & (fm.clearance >= self.xp.corridor_clearance), fm.grid.res, (fm.grid.ox, fm.grid.oy))
+
+    def team_starts(self, ways):
+        """{robot: (x, y) from where it can go on, [m] until then} of the robots that take part: the free ones stand, the others drive to their goal first."""
+        out = {}
+        for r, p in self.poses.items():
+            if r in self.passing or r in self.health.unavailable:
+                continue
+            c = self.registry.claims.get(r)
+            out[r] = (p[:2], 0.0) if c is None else (c.goal[:2], float(ways.between([p[:2], c.goal[:2]])[0, 1]))
+        return out
+
+    def first_of_tours(self, idle, cands, fm, gains, now):
+        """cands with only the first place of each free robot's tour (tours.share). A robot whose tour is empty gets none: a teammate comes past there anyway.
+        After TOUR_LEAVE_S without a goal it is given one as before."""
+        gains = fm.gain_m2 if gains is None else gains
+        ids = sorted({i for c in cands.values() for i in c}, key=lambda i: (-gains[i], i))
+        spots, heads = {}, []                           # frontiers this near belong to one claim: one place to go to
+        for i in ids:
+            at = fm.frontiers[i].centroid
+            near = next((h for h in heads if math.dist(fm.frontiers[h].centroid, at) < self.claim_radius), None)
+            if near is None:
+                heads.append(i)
+            spots.setdefault(i if near is None else near, []).append(i)
+        if not heads:
+            return cands
+        ways = self.ways(fm)
+        place = [min((c[i] for c in cands.values() for i in spots[h] if i in c), key=lambda q: q[0])[1][:2] for h in heads]
+        team = self.team_starts(ways)
+        busy = [r for r in team if r not in idle]
+        d = ways.between(place + [team[r][0] for r in busy])
+        n, start = len(heads), {}
+        for k, r in enumerate(busy):
+            start[r] = d[n + k, :n] + team[r][1] + tours.STOP_M
+        pick = {}
+        for r in idle:
+            if cands.get(r) and r in team:
+                pick[r] = [min(((cands[r][i][0] + self.gain_weight * gains[i], i) for i in spots[h] if i in cands[r]), default=(tours.FAR, None))
+                           for h in heads]
+                start[r] = np.array([q[0] for q in pick[r]])
+        plan, out = tours.share(start, d[:n, :n]), dict(cands)
+        for r in pick:
+            first = next((pick[r][k][1] for k in plan[r] if pick[r][k][1] is not None), None)
+            if first is not None:
+                out[r] = {first: cands[r][first]}
+                self.withheld.pop(r, None)
+            elif now - self.withheld.setdefault(r, now) < TOUR_LEAVE_S:
+                out[r] = {}
+        self.counts['tour_plans'] = self.counts.get('tour_plans', 0) + 1
+        self.note(event='tours', plan={r: [[round(v, 1) for v in place[k]] for k in t] for r, t in plan.items() if t}, withheld=sorted(self.withheld))
+        return out
+
+    def first_photo_places(self, idle, fm, offers, now):
+        """{free robot: key of the first photo place of its tour}. None: nobody else is on the way and nobody has a tour, so every robot looks for itself."""
+        ways = self.ways(fm)
+        team = self.team_starts(ways)
+        work, at = [], [p for p, _ in team.values()]
+        for k, o in sorted(offers, key=lambda q: min((math.dist(p, q[1].get('from', (q[1]['x'], q[1]['y']))) for p in at), default=0.0)):
+            if self.registry.owner_near((o['x'], o['y'])) or 'from' in o and (
+                    not self.aisle_free(o, now) or any('from' in w and alloc.same_aisle(w, o) for _, w in work)):
+                continue                                 # given already, or the same aisle from its farther end
+            work.append((k, o))
+        n, names_ = len(work), list(team)
+        if not n or not names_:
+            return None
+        inner = np.array([math.dist(o['from'], (o['x'], o['y'])) if 'from' in o else 0.0 for _, o in work])
+        d = ways.between([o.get('from', (o['x'], o['y'])) for _, o in work] + [(o['x'], o['y']) for _, o in work] + at)
+        between, start = d[n:2 * n, :n] + inner, {}
+        for j, r in enumerate(names_):
+            start[r] = d[2 * n + j, :n] + inner + team[r][1]
+            start[r][[now - self.photo_vain.get((r, k), -math.inf) < VIEW_LEFT_S for k, _ in work]] = tours.FAR
+        plan = tours.share(start, between, worth=[o['gain'] / self.view_per_m if self.view_per_m > 0 else math.inf for _, o in work])
+        first = {r: work[plan[r][0]][0] for r in idle if plan.get(r)}
+        self.note(event='photo_tours', plan={r: [[work[k][1]['x'], work[k][1]['y']] for k in t] for r, t in plan.items() if t}, places=n)
+        return first if first or len(idle) < len(names_) else None
 
     def on_sectors(self, msg):
         if self.sectors is not None or self.bias is not None:
@@ -1264,7 +1372,7 @@ class Allocator(Node):
         offers = self.open_views()
         for robot in self.names:
             self.view_wait[robot] = self.view_wait.get(robot, 0) + 1 if robot in idle and not cands.get(robot) else 0
-        ranked = 0
+        ranked, first = 0, self.first_photo_places(idle, fm, offers, now) if self.joint and offers else None
         for robot in sorted(idle, key=lambda r: -self.view_wait[r]):
             if not offers or ranked >= VIEW_PER_TICK:
                 break
@@ -1278,10 +1386,16 @@ class Allocator(Node):
                 free = [(k, o) for k, o in free if o['gain'] >= VIEW_NEAR_FACETS and math.dist((o['x'], o['y']), here[:2]) <= near]
                 if not free:
                     continue
+            elif first is not None and now - self.photo_wait.setdefault(robot, now) < TOUR_LEAVE_S:
+                free = [(k, o) for k, o in free if k == first.get(robot)]
+                if not free:
+                    continue                             # a teammate comes past there
             ranked += 1
+            planned = first is not None and [k for k, _ in free] == [first.get(robot)]       # what it is worth was weighed for the whole team
             mates, left = [(p[0], p[1]) for n, p in self.poses.items() if n != robot], []
             best = alloc.view_goal(fm, self.poses[robot], mates, self.xp, [o for _, o in free], VIEW_AT_M, VIEW_HEAD_START_M,
-                                   self.blacklist.active(robot, now), self.view_per_m, self.view_limits(robot, free, now), left,
+                                   self.blacklist.active(robot, now), 0.0 if planned else self.view_per_m,
+                                   None if planned else self.view_limits(robot, free, now), left,
                                    self.driven.of_mates(robot, fm.grid) if self.view_taken_cost > 0 else None, self.view_taken_cost) if free else None
             for i in left:
                 self.view_left.setdefault((robot, free[i][0]), now)
@@ -1291,6 +1405,8 @@ class Allocator(Node):
             if best is None:
                 turn = [(k, o) for k, o in free if self.run_ups.get(k, 0) < VIEW_RUN_UPS]
                 best = alloc.run_up_goal(fm, self.poses[robot], mates, self.xp, [o for _, o in turn], self.blacklist.active(robot, now)) if turn else None
+                if best is None and planned:
+                    self.photo_vain[robot, free[0][0]] = now             # it cannot get there: a teammate's, in the next plan
                 if best is None:
                     self.view_wait[robot] = 0            # the others first; its turn comes again
                     if self.quiet is not None and self.views['t'] > self.quiet and not left and len(free) == len(offers):
@@ -1307,6 +1423,7 @@ class Allocator(Node):
                 self.counts['grants_refused_by_registry'] += 1
                 continue
             self.view_ids[claim.ident] = None if run_up else key
+            self.photo_wait.pop(robot, None)
             if go is not None:
                 self.passing[robot] = go
             tries, count = (self.run_ups, 'view_run_ups') if run_up else (self.view_tries, 'view_grants')
