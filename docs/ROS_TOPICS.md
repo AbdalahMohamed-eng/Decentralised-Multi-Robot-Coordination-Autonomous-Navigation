@@ -15,7 +15,7 @@ A topic change updates this file and every consumer in the same commit.
 | `/map_planning` | nav_msgs/OccupancyGrid | map_merger (planning_map) | frontier_allocator, band_leader, view_planner, picture_recorder (picture_rule needed), Nav2 static layer | gap-filled copy |
 | `/team/start` | String | team_coordinator | allocator, mapping_explorer, band_leader, division_leader | latched |
 | `/team/stop` | String | team_coordinator | mapping_explorer | stop condition |
-| `/team/pose` | String | team_awareness (each robot) | allocator, coordinator, reservation, guard, leaders, free_extent, video_feed | 5 Hz; robot, t (when it was there), x, y, yaw |
+| `/team/pose` | String | team_awareness (each robot) | allocator, coordinator, reservation, guard, leaders, free_extent, video_feed, static_frames (SLAM guard), view_planner | 5 Hz; robot, t (when it was there), x, y, yaw, slam (true: placed by its own SLAM; false: start pose or last correction, and odometry) |
 | `/team/status` | String | mapping_explorer | allocator, coordinator, division_leader | 2 Hz, `state` IDLE/..., `assignment` (id of the goal it holds) |
 | `/team/assign` | String | frontier_allocator | mapping_explorer, coordinator, band_leader, division_leader | `kind: convoy` (bands), `kind: measure` or `kind: depart` (a follower leaving the column) + `seq`, `kind: make_way` + `for` (a parked robot moving out of a teammate's route) (sector_division); `kind: visit`, `make_way`, `nudge` (creep ahead a little, no goal); `kind: view` (picture round) |
 | `/team/result` | String | mapping_explorer | allocator, coordinator, band_leader, division_leader | one per goal |

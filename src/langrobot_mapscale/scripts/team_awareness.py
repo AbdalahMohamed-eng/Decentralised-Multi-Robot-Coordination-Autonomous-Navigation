@@ -60,7 +60,7 @@ class TeamAwareness(Node):
         self.cloud_pub = self.create_publisher(PointCloud2, f'/{self.ns}/teammates_cloud', 10)
         self.create_subscription(String, '/team/pose', self.on_pose, 100)
         self.create_subscription(LaserScan, f'/{self.ns}/scan', self.on_scan, qos_profile_sensor_data)
-        self.found_at = 0.0
+        self.found_at, self.by_slam = 0.0, False
         self.still_since, self.me, self.relax_until = {}, None, -1.0      # robot -> (x, y, t) of its last real move
         self.nav_pub = None
         self.grid_pub = self.create_publisher(OccupancyGrid, f'/{self.ns}/team_grid', LATCHED) \
@@ -76,7 +76,7 @@ class TeamAwareness(Node):
         self.create_timer(0.2, self.tick)
 
     def lookup(self, child):
-        """Pose of `child` in 'map'; before SLAM is up, spawn pose composed with odometry."""
+        """Pose of `child` in 'map'; before SLAM is up, spawn pose composed with odometry (self.by_slam says which of the two)."""
         for parent in ('map', f'{self.ns}/odom'):
             try:
                 found = self.tf.lookup_transform(parent, child, rclpy.time.Time())
@@ -84,6 +84,7 @@ class TeamAwareness(Node):
             except TransformException:
                 continue
             x, y, yaw = t.translation.x, t.translation.y, yaw_of(t.rotation)
+            self.by_slam = parent == 'map'
             if parent != 'map':
                 sx, sy, syaw = self.spawn
                 c, s = math.cos(syaw), math.sin(syaw)
@@ -125,7 +126,8 @@ class TeamAwareness(Node):
         if pose:
             self.me = pose
             self.pose_pub.publish(String(data=json.dumps(
-                {'robot': self.ns, 't': round(self.found_at, 3), 'x': round(pose[0], 3), 'y': round(pose[1], 3), 'yaw': round(pose[2], 3)})))
+                {'robot': self.ns, 't': round(self.found_at, 3), 'x': round(pose[0], 3), 'y': round(pose[1], 3), 'yaw': round(pose[2], 3),
+                 'slam': self.by_slam})))
         pts = [(x, y, 0.1) for mate in self.others.values() for x, y in outline_points(*mate, LEN, WID)]
         header = Header(stamp=self.get_clock().now().to_msg(), frame_id='map')
         self.cloud_pub.publish(point_cloud2.create_cloud_xyz32(header, pts))

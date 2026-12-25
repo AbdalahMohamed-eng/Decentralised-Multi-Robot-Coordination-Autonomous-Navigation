@@ -83,6 +83,7 @@ class Explorer(Node):
         self.route_retries, self.stall_s, self.stall_m = 3, 25.0, 0.15
         self.map_msg, self.started, self.stopped = None, False, ''
         self.assignment, self.my_pose, self.mates = None, None, {}
+        self.located = False                 # its own SLAM places it in 'map' (/team/pose: slam)
         # map_topic: /map (default) or /map_planning (launch argument planning_map): the grid of the path check
         self.create_subscription(OccupancyGrid, str(d('map_topic', '/map').value),
                                  lambda m: setattr(self, 'map_msg', m), LATCHED)
@@ -154,7 +155,7 @@ class Explorer(Node):
     def on_pose(self, msg):
         d = json.loads(msg.data)
         if d['robot'] == self.ns:
-            self.my_pose = (d['x'], d['y'], d['yaw'])
+            self.my_pose, self.located = (d['x'], d['y'], d['yaw']), bool(d.get('slam', True))
             self.track.add(float(d.get('t', self.now())), self.my_pose)
             self.watch_arrival()
         else:
@@ -223,7 +224,9 @@ class Explorer(Node):
         return p
 
     def ready(self):
-        return self.map_msg is not None and self.pose() is not None and all(
+        """n7_ware_v2 (2026-12-25): the slam_toolbox of robot4 never took in a scan. The map here is the team's and the pose came from the odometry, so
+        the robot called itself ready, and Nav2, which needs map -> odom, refused all its 22 goals. Ready is who is placed by its own SLAM."""
+        return self.map_msg is not None and self.located and self.pose() is not None and all(
             c.server_is_ready() for c in (self.nav, self.planner))
 
     def report(self):

@@ -430,3 +430,14 @@ def test_the_room_to_turn_reaches_every_robot(given, wanted):
     explorer = next(kw for kw in started if kw.get('executable') == 'explorer.py')
     got = {k: v for p in explorer['parameters'] if isinstance(p, dict) for k, v in p.items()}
     assert got['boot_turn_room_m'] == (wanted or logic.TURN_ROOM_M)
+
+
+def test_the_slam_programs_are_watched_where_they_run(monkeypatch):
+    """A SLAM program that comes up deaf is ended by slam_guard.py and started again by the launch file (n7_ware_v2 2026-12-25: robot4 without a map)."""
+    for kw, robots in ((dict(mode='sim', n=2), ['robot1', 'robot2']), (dict(mode='robot', robot='robot1'), ['robot1']), (dict(mode='gazebo', n=2), [''])):
+        with monkeypatch.context() as m:
+            for p in params_of(m, 'static_frames.py', sensor='d455_mast', **kw):
+                assert p['guard_robots'] == robots
+    with open(os.path.join(HERE, '..', 'launch', 'mapscale.launch.py')) as fh:
+        slam = fh.read().split("executable='async_slam_toolbox_node'")[1].split('TimerAction')[0]
+    assert 'respawn=True' in slam

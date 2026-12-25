@@ -364,6 +364,7 @@ class Allocator(Node):
         if d['robot'] in self.passing:
             self.passing[d['robot']].at(self.poses[d['robot']])
         self.health.on_heard(d['robot'], self.now())
+        self.health.on_placed(d['robot'], d.get('slam', True), float(d.get('t', self.now())), self.now())
 
     def on_status(self, msg):
         d = json.loads(msg.data)
@@ -383,7 +384,8 @@ class Allocator(Node):
         self.registry.release(robot)
         result = d['result']
         if claim.ident not in self.nudge_ids:
-            self.health.on_result(robot, result, self.now(), self.poses.get(robot), self.poses)
+            self.health.on_result(robot, result, self.now(), self.poses.get(robot), self.poses,
+                                  no_way=result == 'REJECTED' and d.get('reason') == 'no Nav2 path')
         if self.strategy == 'sector_division' and result == 'BLOCKED':
             blocker = sector_division.blocker_of(d.get('reason', ''))
             if blocker is not None and blocker != robot:

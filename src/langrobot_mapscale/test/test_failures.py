@@ -197,3 +197,63 @@ def test_robot_blocked_by_teammates_is_not_unfit():
     for k in range(20):
         h.on_result('robot1', 'BLOCKED', float(k), (1.0, 1.0, 0.0))
     assert h.unfit_until == {}
+
+
+def test_a_robot_whose_slam_never_placed_it_gets_no_goals():
+    """n7_ware_v2 (Gazebo 2026-12-25): the SLAM of robot4 never took in a scan. It went on sending poses from its odometry and got 22 goals."""
+    h = health.TeamHealth(['robot3', 'robot4'], lost_s=8.0)
+    h.start(12.0)
+    for t in range(0, 40):
+        for r, slam in (('robot3', True), ('robot4', False)):
+            h.on_heard(r, float(t))
+            h.on_placed(r, slam, float(t), float(t))
+    assert h.update(19.0) == {} and h.update(39.0) == {'robot4': 'no_map'}
+    h.on_placed('robot4', True, 39.5, 39.5)
+    assert h.update(39.6) == {}, 'back as soon as its SLAM places it'
+
+
+def test_a_robot_whose_slam_stops_gets_no_goals():
+    h = health.TeamHealth(['robot1'], lost_s=8.0)
+    h.start(0.0)
+    for t in range(0, 60):
+        h.on_heard('robot1', float(t))
+        h.on_placed('robot1', True, min(float(t), 30.0), float(t))             # tf2 goes on giving the last transform: only its stamp stands
+    assert h.update(37.0) == {} and h.update(59.0) == {'robot1': 'no_map'}
+
+
+def test_a_robot_that_creeps_between_refused_goals_is_taken_out():
+    """The results of robot4 in n7_ware_v2, in their order: (t, result, x). It crept twice; the count of failures without moving never came to 5 before it."""
+    h = health.TeamHealth(['robot4'])
+    h.start(12.0)
+    out = None
+    goals = [(42.0, 'a', 0.5), (48.2, 'b', 0.5), (64.0, 'c', 1.2), (93.0, 'd', 3.9), (107.0, 'e', 3.2), (113.0, 'f', 2.5), (119.0, 'g', 1.8), (132.0, 'h', 1.1)]
+    for t, _, x in goals:
+        h.on_heard('robot4', t)
+        assert not h.update(t), 'at most 7 refusals in a row for a robot that went on driving (55 recorded runs)'
+        h.on_result('robot4', 'REJECTED', t, (x, 1.4), no_way=True)
+        out = h.update(t)
+    assert out == {'robot4': 'unfit'}
+    h.on_heard('robot4', 300.0)
+    assert h.update(300.0) == {}, 'tried again after its rest'
+    h.on_result('robot4', 'REJECTED', 300.0, (1.1, 1.4), no_way=True)
+    assert h.update(300.0) == {}
+
+
+
+def test_a_deaf_slam_is_started_again_and_a_slow_one_is_not():
+    """n7_ware_v2: six SLAM programs registered within 14 s, that of robot4 never."""
+    import slam_watch
+    names = [f'robot{i}' for i in range(1, 8)]
+    w, asked = slam_watch.SlamWatch(names), []
+    for t in range(80, 260):
+        for i, r in enumerate(names):
+            w.on_pose(r, r != 'robot4' and t >= 88 + 3 * i, float(t))         # the slowest of 98 recorded came 22 s after the first
+        asked += [(t, r) for r in w.due(float(t))]
+    assert [r for _, r in asked] == ['robot4'] * slam_watch.TRIES and asked[0][0] == 119
+    assert w.given_up == {'robot4'}
+    w = slam_watch.SlamWatch(['robot1'])
+    for t in range(0, 55):
+        w.on_pose('robot1', False, float(t))
+        assert not w.due(float(t))
+    w.on_pose('robot1', True, 55.0)
+    assert not w.due(500.0), 'placed once: a later failure is for health.py'

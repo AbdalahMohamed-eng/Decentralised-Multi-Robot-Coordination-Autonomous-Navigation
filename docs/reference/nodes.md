@@ -379,6 +379,15 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | robot_name | `'robot1'` |
 | out_dir | `'~/.ros/langrobot_mapscale'` |
 
+### slam_guard
+
+`src/langrobot_mapscale/scripts/slam_guard.py`. Starts a SLAM program that came up deaf again, before the mission (logic and reasons:
+
+| | Type | Name |
+|---|---|---|
+| listens to | String | `/team/pose` |
+| listens to | String | `/team/start` |
+
 ### team_awareness
 
 `src/langrobot_mapscale/scripts/team_awareness.py`. One per robot:

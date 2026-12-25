@@ -123,6 +123,8 @@ drive into something that layer 4 sees.
 |---|---|---|
 | robot dies | goal and route released after 8 s, area taken over, body stays an obstacle | Gazebo |
 | robot stuck, 5 goals fail in a row | rests 120 s, then tries again | offline |
+| robot without its own map (its SLAM takes in no scan) | SLAM started again before the start; not ready, no goals | the case itself in Gazebo (`n7_ware_v2`), the answer with the real SLAM program without Gazebo |
+| planner of a robot refuses everything | after 8 goals it rests, others take its work; its refusals do not count against the places | offline |
 | robot comes back | told to drop its old goal, gets work | offline |
 | leader dies before dividing | the last or a makeshift division becomes final | offline |
 | station dies | every robot stops, mission over | unit test |

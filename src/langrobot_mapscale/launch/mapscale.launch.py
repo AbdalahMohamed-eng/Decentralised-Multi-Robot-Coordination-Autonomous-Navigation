@@ -279,10 +279,11 @@ def scan_frame(ns, prof):
     return f'{ns}/base_footprint', f"{ns}/{prof['scan_frame']}", x, y, float(CAMERA_LINK[2]), yaw
 
 
-def static_frames(frames, sim_time):
-    """All fixed frames of this launch from one process (scripts/static_frames.py says why)."""
-    return Node(package='langrobot_mapscale', executable='static_frames.py', name='static_frames', output='log',
-                parameters=[dict(sim_time, parents=[f[0] for f in frames], children=[f[1] for f in frames], poses=[float(v) for f in frames for v in f[2:]])])
+def static_frames(frames, sim_time, guard=(), out_dir=''):
+    """All fixed frames of this launch from one process (scripts/static_frames.py says why). guard: robots whose SLAM runs on this computer."""
+    return Node(package='langrobot_mapscale', executable='static_frames.py', name='static_frames', output='screen',
+                parameters=[dict(sim_time, guard_robots=list(guard) or [''], out_dir=out_dir,
+                                 parents=[f[0] for f in frames], children=[f[1] for f in frames], poses=[float(v) for f in frames for v in f[2:]])])
 
 
 def add_depth_camera(urdf, ns, prof, pictures=False):
@@ -601,7 +602,8 @@ def setup(context):
                                   base_frame=f'{ns}/base_link', scan_topic=f"/{ns}/{'scan_filtered' if prof['kind'] == 'lidar' else 'scan_slam'}",
                                   map_update_interval=2.0, resolution=0.05)],
                  remappings=[('/map', f'/{ns}/map'), ('/map_metadata', f'/{ns}/map_metadata'),
-                             ('/tf', '/tf'), ('/tf_static', '/tf_static')]),
+                             ('/tf', '/tf'), ('/tf_static', '/tf_static')],
+                 respawn=True, respawn_delay=2.0),      # slam_guard.py ends one that takes in no scan
             TimerAction(period=5.0 + (NAV_STAGGER_S * i if mode == 'sim' else 0.0),
                         actions=nav_stack(ns, nav_file, use_sim)),
             *([Node(package='langrobot_mapscale', executable='explorer.py', namespace=ns, name='mapping_explorer',
@@ -725,7 +727,8 @@ def setup(context):
                          output='screen', parameters=[dict(sim_time, out_dir=out_dir,
                                                            v_res=interrobot.V_RES_SHARE * nav_speed)]))
     if fixed:
-        actions.append(static_frames(fixed, sim_time))
+        here = {'sim': names, 'robot': [lc('robot')]}.get(mode, [])
+        actions.append(static_frames(fixed, sim_time, here if explore else [], out_dir))
     if mode == 'station':
         return actions + team
     if mode == 'robot':
