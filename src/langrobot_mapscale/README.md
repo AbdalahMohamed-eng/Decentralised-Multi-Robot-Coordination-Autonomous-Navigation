@@ -221,6 +221,7 @@ Message payloads on `/team/*` are JSON in `std_msgs/String` (typed interfaces ar
 - **FastRTPS takes 100 participants on one computer** (one per process that uses ROS). Above it most processes stop hearing the clock and the team never starts. Seven D455
   robots have 88 lasting ones; `test_launch_modes.py` keeps it there. Before adding a process per robot, put the work into one that exists.
   `config/dds_one_computer.xml` gives the start more time and the pictures more room (docs/TEST_RESULTS.md 5bv).
+  Every program that the launch file starts has a message box of its own (`dds_numbers.py`, 5cj). `python3 eval/message_start_test.py` checks a start without Gazebo.
   `eval/drive_through.sh` and `eval/run_scaling.sh` still inherit it from the shell (recorded, not fixed).
 - Every finished robot may help in other regions, at most two helpers per region (`div_help_mode:=share`, owner's decision 2026-12-22; `leader` = the rule
   before). A robot without a region cleans up closed regions meanwhile.

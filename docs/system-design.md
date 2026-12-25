@@ -136,6 +136,7 @@ drive into something that layer 4 sees.
 | planner finds no way around a parked robot | that robot moves | Gazebo |
 | late position transforms (computer too slow) | the run is marked invalid | Gazebo |
 | the description of the first robot gets lost (Gazebo then waits for ever: 4 of about 70 starts) | seen in the log at once, given up; robot1 is put in 15 s after the start instead of 5 | the case in Gazebo (`n7_fact_dc`), the answer on recorded logs |
+| a program inherits the message box of a program that has ended and stays deaf, without an error | every program has a number of its own (`dds_numbers.py`); a lost box or no job in the first 60 s ends the run | shown and corrected in `eval/message_start_test.py`; the case in Gazebo (`n7_fact_dc2`) |
 | simulator does not start | given up after 900 s wall, or 90 s after the simulated clock stops arriving; repeated at most twice | the repetition in Gazebo (2026-12-24), the 90 s not yet |
 | wrong input in the terminal | one sentence, exit code 2, nothing started | unit test |
 | formation does not fit | refused before the start | unit test |

@@ -1821,6 +1821,31 @@ Evidence: validation_logs/20261225/sector_division/n7_fact_dc (launch.log line 2
 - **Corrected:** the run script recognises that line at once (it had waited up to 900 s; tested on the 99 recorded logs). robot1 is put into the simulation 15 s after the start instead of 5, so that the
   programs have found each other. Whether that is enough is **not proven**; that needs starts of Gazebo.
 
+## 5cj. The factory run, second start (n7_fact_dc2) — GAZEBO-EXECUTED, FAILED: no robot ever got a job; cause found and corrected without Gazebo (2026-12-25/26)
+
+Command: as 5ci with `--name n7_fact_dc2`, commit 5a147e9, clean tree. Stopped by hand at 374 s of simulated time.
+Evidence: validation_logs/20261225/sector_division/n7_fact_dc2 (launch.log, run.json, tf_lag.csv), validation_logs/20261225/n7_fact_dc_check/dc2_live.txt (the running programs).
+
+- **What happened:** the start of 5ci worked this time, all seven SLAM programs took in scans. The team drove 5 m in all during its start-up and then stood still. The allocator sent 0 jobs
+  and wrote 0 lines: it had lost its message box (shared memory `fastrtps_port26711`, marked "(deleted)" in its own memory map). From 40 s on all seven SLAM programs refused every
+  scan, although a new listener could place every scan; why that happened to all of them at the same moment is **not explained**.
+- launch.log has 13 lines `Failed init_port fastrtps_port26711`. Six runs since 2026-12-22 have such lines and all six were lost; about 95 others have none. Every time the first
+  errors were at the number that was free when the big group of programs started (program 25 to 38).
+- **Cause, shown without Gazebo** (`eval/message_start_test.py`, Fast DDS 2.6 source): a program takes the first free number. When it inherits the number of a program that ended without
+  a good-bye, those that had already sent to the old box go on sending there, and the new program hears nothing from them, without any error message. Which program left its box behind in
+  the run is not known: normal ends do clean up.
+
+| 25 programs send, a helper ends uncleanly, 60 programs start at once | Starts with a program that heard nothing |
+|---|---|
+| Fast DDS searches for numbers (as until now) | 5 of 5, one program each time |
+| every program has a number of its own (new) | 0 of 5 |
+
+- **Corrected:** the launch file gives every program its own number, never used twice, also after a restart (`langrobot_mapscale/dds_numbers.py`; a killed SLAM program came back with
+  number 31 instead of 15). It applies to real robots too, where helpers end as well; not tried on one.
+- **A lost start is seen early now:** a lost message box before the mission, or no job in its first 60 s (44 earlier runs: 20 s at the latest), ends the run (`eval/rviz_check.sh`).
+- The time limit of 5bv (10 s) was tested against 3 s and 1 s: no difference. It stays. The first series of these tests was disturbed by files of my own aborted tests and is kept only as
+  `tries_*_jammed_domain.txt` in validation_logs/20261226/message_start.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
