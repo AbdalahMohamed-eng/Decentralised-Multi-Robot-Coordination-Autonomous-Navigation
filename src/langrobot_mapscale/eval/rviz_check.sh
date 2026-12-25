@@ -80,6 +80,8 @@ if [ "$(get strategy "$@" coop)" = sector_division ] && [ -z "$(get rviz_config 
 { echo "kind: FUNCTIONAL CHECK with RViz (not isolated, not a measurement)"; echo "date: $(date -Is)"
   echo "launch: mapscale.launch.py n:=$N time_limit:=$LIMIT rviz:=$RV gui:=$GZ out_dir:=$OUT ${ARGS[*]}"
   echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID RMW_IMPLEMENTATION=$RMW_IMPLEMENTATION FASTRTPS_DEFAULT_PROFILES_FILE=$FASTRTPS_DEFAULT_PROFILES_FILE"; uptime; echo "$PRE"; } > "$OUT/meta.txt"
+# the helper service of the ros2 commands outlives a run and keeps a message box whose number a program of this run may own (dds_numbers.py)
+timeout 15 ros2 daemon stop > /dev/null 2>&1
 # SPLIT=1: the start-up of physical robots, one launch per computer (eval/launch_split.sh)
 CMD=(ros2 launch langrobot_mapscale mapscale.launch.py n:=$N)
 [ "${SPLIT:-0}" = 1 ] && { CMD=(bash "$PKG/eval/launch_split.sh" "$N"); echo "start-up: SPLIT (gazebo, station, one launch per robot) CAMERA_DRIVER=${CAMERA_DRIVER:-0}" >> "$OUT/meta.txt"; }

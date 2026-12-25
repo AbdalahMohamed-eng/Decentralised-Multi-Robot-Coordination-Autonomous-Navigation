@@ -5,7 +5,8 @@ first free number. When a program ended without a good-bye, its box is replaced 
 the old box go on sending into it. The program that inherited the number never hears them, and nothing reports an error; when the last of them lets
 go of the old box, the library deletes the new one by its name. In a run the controller spawner of the last robot ends just before 50 programs start:
 the allocator (n7_fact_dc2 2026-12-25) or the SLAM of a robot (n7_ware_v2) became deaf. docs/TEST_RESULTS.md 5cj; eval/message_start_test.py shows it
-in seconds. With numbers given beforehand, and none given twice, nobody inherits a box."""
+in seconds. With numbers given beforehand, and none given twice, nobody inherits a box.
+Several launch files on one computer (eval/launch_split.sh) give the same numbers: where one is taken, the library searches as before."""
 import os
 import re
 
