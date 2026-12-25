@@ -50,6 +50,8 @@ STUCK_MOVE_M = 0.3   # [m] the same 'did not move' distance as the refusal strea
 REPLAN_WAIT_S = 4.0  # [s] before planning again after a refused route
 RELAX_WAIT_S = 2.5   # [s] the same after asking for small teammate discs: one map (1 Hz) and one costmap update (1 Hz)
 RELAX_FOR_S = 8.0    # [s] how long the small discs stay
+CREEP_S = 40.0       # [s] a creep is over after this, and so is waiting for the first scan
+NAV_ANSWER_S = 15.0  # [s] Nav2 says whether it takes a goal within this, else the goal is given back
 NEAR_MATE_M = 1.3    # [m] a goal that ends ABORTED / stalled with a teammate this close ahead was held by the separation
 #                      guard (interrobot.D_SLOW 1.25): reported as BLOCKED by that teammate, so that the allocator asks
 #                      it to make way instead of black-listing the frontier (n7_final_r2..r4 2026-12-21)
@@ -148,7 +150,7 @@ class Explorer(Node):
         self.slip, self.slips, self.scans_alone, self.track = SlipWatch(self.sensor), [], [], PoseTrack()
         self.state, self.since = 'WAIT', 0.0
         self.goal = self.future = self.goal_handle = self.grid = self.entry = self.clearance = self.free_like = None
-        self.goals, self.boot_attempts, self.boot_result = [], 0, ''
+        self.goals, self.boot_attempts, self.boot_result, self.sent = [], 0, '', 0.0
         self.create_timer(0.5, self.tick)
         self.create_timer(0.1, self.boot_tick)      # the open-loop drive needs a steady command rate
 
@@ -168,8 +170,8 @@ class Explorer(Node):
             return
         if 'cancel' in d:                        # lease expired at the allocator
             if self.assignment and self.assignment['id'] == d['cancel']:
-                if self.goal_handle is not None and self.state in ('DRIVE', 'PLAN'):
-                    self.goal_handle.cancel_goal_async()
+                if self.state in ('DRIVE', 'PLAN'):
+                    self.let_go()
                 self.release_route('cancel')
                 self.route_tries, self.route_answer = 0, None
                 self.assignment = self.goal = self.goal_handle = self.future = self.entry = None
@@ -183,6 +185,14 @@ class Explorer(Node):
         else:                                    # the allocator saw an out-of-date status: give the claim back at once
             self.result_pub.publish(String(data=json.dumps(
                 {'robot': self.ns, 'id': d['id'], 'result': 'DECLINED', 'reason': f'robot was {self.state}'})))
+
+    def let_go(self):
+        """Nav2 shall not work on the present goal any more, also when it has not said yet whether it takes it: it would accept it later and drive
+        the whole path, with nobody watching and the corridor already given back."""
+        if self.goal_handle is not None:
+            self.goal_handle.cancel_goal_async()
+        elif self.future is not None:
+            self.future.add_done_callback(lambda f: f.result().cancel_goal_async() if f.result().accepted else None)
 
     def send_result(self, result, reason=''):
         a = self.assignment
@@ -225,8 +235,9 @@ class Explorer(Node):
 
     def ready(self):
         """n7_ware_v2 (2026-12-25): the slam_toolbox of robot4 never took in a scan. The map here is the team's and the pose came from the odometry, so
-        the robot called itself ready, and Nav2, which needs map -> odom, refused all its 22 goals. Ready is who is placed by its own SLAM."""
-        return self.map_msg is not None and self.located and self.pose() is not None and all(
+        the robot called itself ready, and Nav2, which needs map -> odom, refused all its 22 goals. Ready is who has a scan and is placed by its own SLAM."""
+        scan = self.scan is not None or self.boot_mode != 'scan_limited'
+        return scan and self.map_msg is not None and self.located and self.pose() is not None and all(
             c.server_is_ready() for c in (self.nav, self.planner))
 
     def report(self):
@@ -247,7 +258,18 @@ class Explorer(Node):
                 self.set('BOOT')
         elif self.state == 'SETTLE' and now - self.since >= self.settle:
             self.set('IDLE')
-        elif self.state == 'IDLE' and self.assignment is not None:
+            self.report()                # the allocator need not wait 0.5 s to hear it
+        elif self.state in ('IDLE', 'PLAN', 'RESERVE'):
+            self.step_ready(now)
+        elif self.state == 'REPLAN_WAIT' and now - self.since >= (RELAX_WAIT_S if self.relaxed else REPLAN_WAIT_S):
+            self.step_start()
+        elif self.state == 'DRIVE':
+            self.step_drive(now)
+
+    def step_ready(self, now):
+        """The steps in which a robot stands and waits for an answer. Every 0.1 s (boot_tick): looked at every 0.5 s, as before 2026-12-25, they took 1.5 s
+        of standing at every goal."""
+        if self.state == 'IDLE' and self.assignment is not None:
             if self.assignment.get('kind') == 'nudge':     # the allocator found no goal for this robot: see NUDGE_AFTER
                 self.set('NUDGE')
             else:
@@ -256,13 +278,11 @@ class Explorer(Node):
             self.step_plan(now)
         elif self.state == 'RESERVE':
             self.step_reserve(now)
-        elif self.state == 'REPLAN_WAIT' and now - self.since >= (RELAX_WAIT_S if self.relaxed else REPLAN_WAIT_S):
-            self.step_start()
-        elif self.state == 'DRIVE':
-            self.step_drive(now)
 
     def boot_tick(self):
-        if self.state == 'BOOT' and self.reverse is not None and not self.stopped:
+        if self.state in ('IDLE', 'PLAN', 'RESERVE') and not self.stopped:
+            self.step_ready(self.now())
+        elif self.state == 'BOOT' and self.reverse is not None and not self.stopped:
             self.step_reverse(self.now())
         elif self.state in ('BOOT', 'NUDGE') and not self.stopped:
             self.step_creep(self.now())
@@ -333,8 +353,10 @@ class Explorer(Node):
                 back = free_in_map(self.clearance, self.grid.res, (self.grid.ox, self.grid.oy), pose, -1, self.path_clearance)
                 self.far_nudge = back if back > NUDGE_M else None
             want = self.creep_limit(2.0 if self.state == 'BOOT' else self.far_nudge or NUDGE_M, self.nudge_dir, now)
-            if want is None:
-                return          # scan_limited and no scan yet
+            if want is None:    # scan_limited and no scan yet
+                if now - self.since > CREEP_S:
+                    self.end_creep('NO_SCAN', 0.0)     # else it would "drive" for ever, and the mission never end
+                return
             if self.state == 'NUDGE' and want == 0.0 and self.nudge_dir > 0:
                 # scan_limited: no room ahead. As a blocked forward creep does, back out instead: the rear part of
                 # the same first scan, the same margin and 0.5 m skip rule; the drive goes through the ultrasonic
@@ -358,24 +380,25 @@ class Explorer(Node):
             return
         # a creep that does not move at all (held by the guard or the supervisor) is over after NUDGE_HELD_S
         held = self.state == 'NUDGE' and self.nudge_dir < 0 and moved < 0.05 and now - self.since > NUDGE_HELD_S
-        if moved >= want or held or now - self.since > 40.0:
-            self.cmd_pub.publish(Twist())
-            result = 'SKIPPED' if want <= 0 else 'SUCCEEDED' if moved >= want else 'TIMEOUT'
-            if self.state == 'BOOT':
-                self.boot_result = result
-            else:
-                self.nudges.append({'t': round(now, 1), 'moved_m': round(moved, 2), 'result': result,
-                                    'reversed': self.nudge_dir < 0})
-            self.get_logger().info(f'{self.state.lower()} drive {result}, {moved:.2f} m')
-            self.boot_from, self.nudge_dir, self.far_nudge = None, 1, None
-            if self.assignment is not None and self.assignment.get('kind') == 'nudge':
-                self.send_result('SUCCEEDED' if moved >= 0.3 else 'REJECTED', f'nudge {moved:.2f} m')
-                self.assignment = None
-            self.set('SETTLE')
+        if moved >= want or held or now - self.since > CREEP_S:
+            self.end_creep('SKIPPED' if want <= 0 else 'SUCCEEDED' if moved >= want else 'TIMEOUT', moved)
             return
         cmd = Twist()
         cmd.linear.x = 0.15 * (self.nudge_dir if self.state == 'NUDGE' else 1)
         self.cmd_pub.publish(cmd)
+
+    def end_creep(self, result, moved):
+        self.cmd_pub.publish(Twist())
+        if self.state == 'BOOT':
+            self.boot_result = result
+        else:
+            self.nudges.append({'t': round(self.now(), 1), 'moved_m': round(moved, 2), 'result': result, 'reversed': self.nudge_dir < 0})
+        self.get_logger().info(f'{self.state.lower()} drive {result}, {moved:.2f} m')
+        self.boot_from, self.nudge_dir, self.far_nudge = None, 1, None
+        if self.assignment is not None and self.assignment.get('kind') == 'nudge':
+            self.send_result('SUCCEEDED' if moved >= 0.3 else 'REJECTED', f'nudge {moved:.2f} m')
+            self.assignment = None
+        self.set('SETTLE')
 
     def creep_limit(self, want, direction, now):
         """Length of a start-up / nudge drive: want (fixed_2m), or with scan_limited the free length the latest raw
@@ -416,7 +439,8 @@ class Explorer(Node):
 
     def step_plan(self, now):
         if not self.future.done():
-            if now - self.since > 15.0:
+            if now - self.since > NAV_ANSWER_S:
+                self.let_go()
                 self.reject('planner timeout')
             return
         answer = self.future.result()
@@ -493,7 +517,7 @@ class Explorer(Node):
         if way < 0:
             wall = ndimage.distance_transform_edt(self.grid.state != OCCUPIED) * self.grid.res
             self.behind = Behind(self.clearance, self.grid.res, (self.grid.ox, self.grid.oy), wall)
-        self.goal_handle, self.future = None, self.nav.send_goal_async(goal)
+        self.goal_handle, self.future, self.sent = None, self.nav.send_goal_async(goal), self.now()
         self.progress = None
 
     def on_route_reply(self, msg):
@@ -531,6 +555,9 @@ class Explorer(Node):
     def step_drive(self, now):
         if self.goal_handle is None:
             if not self.future.done():
+                if now - self.sent > NAV_ANSWER_S:
+                    self.let_go()
+                    self.reject('no answer from FollowPath')
                 return
             answer = self.future.result()
             if not answer.accepted:
@@ -736,8 +763,8 @@ class Explorer(Node):
         self.stopped = msg.data
         if self.state in ('BOOT', 'NUDGE'):
             self.cmd_pub.publish(Twist())
-        if self.goal_handle is not None and self.state in ('BOOT', 'DRIVE'):
-            self.goal_handle.cancel_goal_async()
+        if self.state == 'DRIVE':
+            self.let_go()
         if self.state == 'DRIVE' and self.entry:
             self.record('CUT_OFF', msg.data)
             self.send_result('CANCELED', msg.data)

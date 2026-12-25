@@ -395,3 +395,16 @@ def test_a_spot_of_floor_without_a_photo_gets_one(radius, trip):
     wanted.use_map(vm)
     x, y = vm.xy[squares[0]]
     assert wanted.wants((x - 2.5, y, 0.0, math.radians(86))), 'who passes by takes the photo'
+
+
+def test_what_a_teammate_is_on_its_way_to_photograph_is_not_offered_again():
+    """Gazebo runs of 2026-12-24 and 25: 2 to 6 times per run two robots were on their way to photograph pieces less than 2 m apart."""
+    vm, cam = hall(boxes=[(5, 3, 7, 5)]), [views.Camera(0.0, 1.5)]
+    offers, state = views.plan(vm, [], cam, [(2.0, 2.0)], 40)
+    first = offers[0]
+    soon = [(first['x'], first['y'], first['yaw'], 1.5)]
+    rest, same = views.plan(vm, [], cam, [(2.0, 2.0)], 40, soon)
+    assert {k: v for k, v in same.items() if k != 'aisles'} == {k: v for k, v in state.items() if k != 'aisles'}        # nothing is photographed yet
+    taken, _ = views.plan(vm, soon, cam, [(2.0, 2.0)], 40)
+    assert rest == taken and rest != offers
+

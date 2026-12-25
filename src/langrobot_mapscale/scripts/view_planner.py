@@ -3,6 +3,7 @@
 
   in : /team/pictures   std_msgs/String JSON {robot, camera, x, y, yaw, fov}: every saved picture (picture_recorder.py)
        /team/pose       where the robots are (which places can be reached)
+       /team/assign, /team/result   photo places that robots are on their way to: no second robot is sent for the same surfaces
        <map_topic>      the merged map
   out: /team/views      std_msgs/String JSON {t, offers: [{x, y, yaw, gain, at}], aisles: [...], facets, possible, ready, left, pictures}.
        aisles: narrow aisles, driven through once: {x, y, yaw, gain, at, from, via, open}. In at from [x, y], over via, out at x, y; open: nobody has seen the
@@ -28,6 +29,7 @@ from std_msgs.msg import ColorRGBA, String
 from visualization_msgs.msg import Marker, MarkerArray
 
 LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+SOON_S = 4.0            # [s] after the arrival: the photo has been taken and heard of
 PERIOD_S = 3.0          # [s] the map changes once a second, a robot needs 10 s and more per goal
 
 
@@ -44,9 +46,12 @@ class ViewPlanner(Node):
         self.rule = views.RULES[str(d('sides', views.STANDARD).value)]                  # views.RULES: what a surface needs
         self.most = int(d('offers', 40).value)          # places offered at the same time: enough that some lie near every robot
         self.shots, self.poses, self.map_msg, self.series, self.ms = [], {}, None, [], []
+        self.soon = {}                                  # robot -> [goal id, pose, until]: what it is on its way to photograph
         self.create_subscription(OccupancyGrid, str(d('map_topic', '/map_planning').value), lambda m: setattr(self, 'map_msg', m), LATCHED)
         self.create_subscription(String, '/team/pictures', self.on_picture, 200)
         self.create_subscription(String, '/team/pose', self.on_pose, 100)
+        self.create_subscription(String, '/team/assign', self.on_assign, 50)
+        self.create_subscription(String, '/team/result', self.on_result, 50)
         self.pub = self.create_publisher(String, '/team/views', LATCHED)
         self.markers = self.create_publisher(MarkerArray, '/team/view_markers', LATCHED)
         self.create_timer(PERIOD_S, self.tick)
@@ -59,6 +64,28 @@ class ViewPlanner(Node):
         p = json.loads(msg.data)
         self.poses[p['robot']] = (p['x'], p['y'])
 
+    def now(self):
+        return self.get_clock().now().nanoseconds * 1e-9
+
+    def on_assign(self, msg):
+        p = json.loads(msg.data)
+        if p.get('kind') == 'view':
+            self.soon[p['robot']] = [p['id'], p['goal'], math.inf]
+        elif self.soon.get(p['robot'], [None])[0] == p.get('cancel', -1):
+            del self.soon[p['robot']]
+
+    def on_result(self, msg):
+        p = json.loads(msg.data)
+        if self.soon.get(p['robot'], [None])[0] == p['id']:
+            if p['result'] == 'SUCCEEDED':
+                self.soon[p['robot']][2] = self.now() + SOON_S
+            else:
+                del self.soon[p['robot']]
+
+    def on_the_way(self):
+        """The photos that robots will take at the places they are driving to."""
+        return [(x, y, yaw + c.yaw, c.fov) for _, (x, y, yaw), until in self.soon.values() if self.now() < until for c in self.cameras]
+
     def tick(self):
         m = self.map_msg
         if m is None or not self.poses:
@@ -66,8 +93,8 @@ class ViewPlanner(Node):
         t0 = time.perf_counter()
         o = m.info.origin.position
         vm = views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y), self.rule)
-        offers, state = views.plan(vm, self.shots, self.cameras, self.poses.values(), self.most)
-        now = self.get_clock().now().nanoseconds * 1e-9
+        offers, state = views.plan(vm, self.shots, self.cameras, self.poses.values(), self.most, self.on_the_way())
+        now = self.now()
         self.pub.publish(String(data=json.dumps(dict(state, t=round(now, 2), offers=offers, pictures=len(self.shots)))))
         self.ms.append(1000 * (time.perf_counter() - t0))
         self.series.append([round(now, 1), len(self.shots), state['facets'], state['possible'], state['ready']])

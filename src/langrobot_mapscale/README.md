@@ -31,6 +31,9 @@ simplified). Use it to try worlds, formations, sensors and failures quickly; a r
 | Failure | Behaviour | Where |
 |---|---|---|
 | a robot is silent for 8 s (power, computer, radio) | claim and route released, its region taken over by the nearest finished robot, it stays an obstacle for planner and guard | `health.py`, `allocator.check_team`, `reservation.py`, `separation_guard.py` |
+| its explorer hangs, the pose goes on | the same after 24 s without `/team/status` | `health.py` |
+| its SLAM or its odometry stops | SLAM: the last correction and the odometry go on (`slam` false). Odometry: it says nothing instead of an old place, teammates treat it as silent | `team_awareness.py` |
+| a goal is taken back before Nav2 has accepted it | it is cancelled as soon as Nav2 accepts it; no answer for 15 s: given back | `explorer.py` |
 | the leader is lost before the division | the last division (or one made from the present poses) becomes final; the leader's job goes to the others | `sector_division.freeze_division`, `fallback_division` |
 | 5 goals in a row fail without moving (stuck, dead sensor) | the robot rests 120 s, its region is taken over, then it is tried again | `health.py` |
 | a robot's SLAM never takes in a scan, or stops for 8 s | before the start it is started again (after 30 s when a teammate is placed, 60 s else, at most three times; `slam_guard.json`); such a robot is not ready, gets no goals and gives its work back | `slam_guard.py`, `slam_watch.py`, `health.py` (`no_map`) |
@@ -38,7 +41,7 @@ simplified). Use it to try worlds, formations, sensors and failures quickly; a r
 | a robot comes back | it is told to drop its old goal and gets work again | `allocator.on_status` |
 | a robot does not hear the station for 10 s, or loses its own pose for 2 s | it stops (zero command into the safety chain) | `separation_guard.py` |
 | a scan is missing for 0.5 s | it stops (as before) | `ultrasonic_safety` |
-| a robot is not ready at the start | with `start_timeout_s` > 0 the others start without it | `coordinator.py` |
+| a robot is not ready at the start (scan, own map, Nav2) | the others start without it after `start_timeout_s` (60 s) | `coordinator.py` |
 | two robots block each other | the higher number makes way, the other waits until it has moved | `sector_division.give_way` |
 | a robot is held next to a parked one | the parked one makes way (where it stands, once everybody helps everywhere), the goal area is not black-listed | `explorer.py`, `allocator.dispatch_make_way` |
 | the station computer fails | every robot stops; the mission is over (no standby station) | known limitation |
@@ -122,7 +125,7 @@ WORLD=warehouse LAYOUT=spread eval/run_scaling.sh <run_name> 2     # recorded, m
 | mode, robot, hardware, use_sim_time | sim, '', true, auto | `sim`: everything here in Gazebo; `robot` / `station`: physical robots (see above); `gazebo`: only the simulator, to try `robot` and `station` against it |
 | serial_device, baud_rate, i2c_device, lidar_port, ultrasonic_port | robot.xacro defaults, /dev/ttyUSB0, '' | mode robot with hardware |
 | nav_team_map | auto | the planner's static map is `/robotK/map_nav`: the merged map with every teammate at its present place, 0.9 m clear of parked ones (`logic.stamp_teammates`). auto = only with strategy sector_division |
-| start_timeout_s | 0 | [s] > 0: start without robots that are not ready this long after the first ready one |
+| start_timeout_s | 60 | [s] start without robots that are not ready this long after the first ready one; 0: wait for all, for ever |
 | div_min_hop_m | 4.0 | strategy sector_division: preferred shortest drive per goal (PROVISIONAL); 0 = nearest spot that sees the frontier |
 | seed | 0 | drives every random choice (today: start jitter only) |
 | start_jitter_xy / start_jitter_yaw | 0.0 / 0.0 | [m] / [rad] uniform +- jitter of the start poses, seeded |

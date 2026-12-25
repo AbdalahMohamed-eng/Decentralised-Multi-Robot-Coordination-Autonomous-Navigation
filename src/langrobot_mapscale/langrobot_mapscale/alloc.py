@@ -95,6 +95,10 @@ class ClaimRegistry:
                 return robot
         return None
 
+    def goal_near(self, point, robot, radius=TRANSIT_RADIUS):
+        """Another robot goes to a place within the radius of point. What it looks at from there (the centroid) does not count."""
+        return any(r != robot and math.dist(point[:2], c.goal[:2]) < radius for r, c in self.claims.items())
+
     def grant(self, robot, centroid, goal, now, rep=None, exclusive=True, radius=None):
         """Give the frontier to robot. Returns the Claim, or None if the robot already holds one or another
         robot owns the place (never granted; counted as a violation only if it was granted anyway).
@@ -896,6 +900,12 @@ class SpentPlaces:
         weight = SPENT_WEIGHT.get(result, 0.0)
         if weight:
             self.tries.append((tuple(centroid[:2]), weight))
+
+    def take_back(self, centroid, result: str) -> None:
+        """This try does not count: the robot could not have gone anywhere."""
+        entry = (tuple(centroid[:2]), SPENT_WEIGHT.get(result, 0.0))
+        if entry in self.tries:
+            self.tries.remove(entry)
 
     def looks(self, where) -> float:
         """Goals given for a rest whose centroid fulfils where(centroid)."""

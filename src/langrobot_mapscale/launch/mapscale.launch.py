@@ -909,7 +909,7 @@ def generate_launch_description():
                                           'sector_division (formation-anchored division after measuring the hall, '
                                           'langrobot_mapscale.sector_division, division_leader.py, free_extent.py; '
                                           'UNVERIFIED IN GAZEBO)'),
-        DeclareLaunchArgument('start_timeout_s', default_value='0.0',
+        DeclareLaunchArgument('start_timeout_s', default_value='60.0',
                               description='[s] > 0: start without robots that are not ready this long after the first '
                                           'ready one (physical robots); 0 = wait for all'),
         DeclareLaunchArgument('nav_team_map', default_value='auto',

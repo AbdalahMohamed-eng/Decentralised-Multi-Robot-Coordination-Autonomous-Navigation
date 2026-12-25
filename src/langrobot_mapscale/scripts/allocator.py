@@ -239,6 +239,7 @@ class Allocator(Node):
                        'sector_done': self.sector_done, 'sector_done_ticks': self.sector_done_ticks,
                        'sector_bias_m': self.sector_bias_m, 'sector_fade_s': self.sector_fade_s}
         self.get_logger().info(f'allocation parameters {self.params}')
+        self.no_way = {}                     # robot -> [(centroid, photo place or None)] of its last goals, when its planner refused all of them
         # failure handling (health.py): lost or unfit robots get no goals, their claims and regions go to the others
         self.health = health.TeamHealth(self.names, float(d('robot_lost_s', health.DEFAULT_LOST_S).value),
                                         float(d('robot_unfit_s', health.DEFAULT_UNFIT_S).value))
@@ -303,11 +304,16 @@ class Allocator(Node):
             self.note(event='robot_' + e['state'], robot=e['robot'])
             self.counts.setdefault('robot_health', []).append(dict(e, t=round(now, 1)))
             self.get_logger().warning(f"{e['robot']} {e['state']}")
+            for at, key in self.no_way.pop(e['robot'], []) if e['state'] in ('unfit', 'no_map') else []:
+                # it could not have gone anywhere: its refusals say nothing about the places. n7_ware_v2: 22 of robot4, two are enough to give one up
+                if key in self.view_tries:
+                    self.view_tries[key] -= 1
+                self.spent.take_back(at, 'REJECTED')
         for robot in out:
             claim = self.registry.claims.get(robot)
             if claim is not None:
                 self.registry.release(robot)
-                for ids in (self.convoy_ids, self.make_way_ids, self.measure_ids, self.visit_ids, self.nudge_ids, self.view_ids):
+                for ids in (self.convoy_ids, self.make_way_ids, self.measure_ids, self.visit_ids, self.nudge_ids, self.view_ids, self.gap_ids):
                     ids.pop(claim.ident, None)
                 self.counts['released']['LOST'] = self.counts['released'].get('LOST', 0) + 1
                 self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': claim.ident})))
@@ -370,7 +376,7 @@ class Allocator(Node):
     def on_status(self, msg):
         d = json.loads(msg.data)
         self.status[d['robot']] = d
-        self.health.on_heard(d['robot'], self.now())
+        self.health.on_spoke(d['robot'], self.now())
         claim = self.registry.claims.get(d['robot'])
         if d.get('assignment') is not None and (claim is None or claim.ident != d['assignment']):
             # it drives to a goal that was taken back while it was out of contact: cancel it (again)
@@ -385,8 +391,12 @@ class Allocator(Node):
         self.registry.release(robot)
         result = d['result']
         if claim.ident not in self.nudge_ids:
-            self.health.on_result(robot, result, self.now(), self.poses.get(robot), self.poses,
-                                  no_way=result == 'REJECTED' and d.get('reason') == 'no Nav2 path')
+            no_way = result == 'REJECTED' and d.get('reason') == 'no Nav2 path'
+            self.health.on_result(robot, result, self.now(), self.poses.get(robot), self.poses, no_way=no_way)
+            if no_way:
+                self.no_way.setdefault(robot, []).append((claim.centroid, self.view_ids.get(claim.ident)))
+            else:
+                self.no_way.pop(robot, None)
         if self.strategy == 'sector_division' and result == 'BLOCKED':
             blocker = sector_division.blocker_of(d.get('reason', ''))
             if blocker is not None and blocker != robot:
@@ -777,7 +787,9 @@ class Allocator(Node):
                                         and self.sectors.div_json is not None and len(self.sectors.done) == self.sectors.n
                                         and not (self.cooperative and any(g >= alloc.MIN_GAIN_M2 for g in self.work_gains(fm))))}
         if self.view_round:                              # the mission is not over while there is something to photograph
-            self.view_report(bool(grants), now)
+            # somebody still drives to a frontier or a gap: the exploration goes on. In n7_fast2 and n7_ware_v2 (2026-12-24, 25) the round ended meanwhile
+            others = {*self.view_ids, *self.nudge_ids, *self.make_way_ids}
+            self.view_report(bool(grants) or any(c.ident not in others for c in self.registry.claims.values()), now)
         given = {r for r, *_ in grants}
         for robot, i, cost, goal in grants:
             f = fm.frontiers[i]
@@ -1230,9 +1242,12 @@ class Allocator(Node):
             if goal is None:
                 self.end_pass(robot, 'looked')
                 continue
-            claim = self.registry.grant(robot, goal[:2], goal, now, radius=alloc.TRANSIT_RADIUS)
+            # n7_ware_v2 2026-12-25: robot3 looked from 2.4 m away at a frontier near robot5, which was refused its way on 46 times; after 45 s the aisle was
+            # given up for the whole team. What counts is where the others go
+            claim = None if self.registry.goal_near(goal, robot) else \
+                self.registry.grant(robot, goal[:2], goal, now, exclusive=False, radius=alloc.TRANSIT_RADIUS)
             if claim is None:
-                self.counts['grants_refused_by_registry'] += 1        # somebody stands or drives there: again in the next tick
+                self.counts['grants_refused_by_registry'] += 1        # a teammate goes there: again in the next tick
             else:
                 self.view_ids[claim.ident] = self.view_key(offer)
                 msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in goal], 'centroid': offer['at'], 'gain_m2': 0.0,

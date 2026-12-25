@@ -103,8 +103,9 @@ while ! field result; do
   el=$((SECONDS - start))
   if ! kill -0 $L 2>/dev/null; then echo "the launch ended by itself, see launch.log" | tee -a "$OUT/meta.txt"; rc=5; break; fi
   # a healthy start takes at most 187 s wall (25 runs of 2026-12-22); n7_rel_r15 stood still for ever: gz_ros2_control lost the answer to
-  # its request for robot1's description and blocked Gazebo. sequence.sh starts the run again on exit status 4
-  if ! field t_start && [ $el -gt "${START_WAIT_S:-400}" ]; then echo "team never started" | tee -a "$OUT/meta.txt"; rc=4; break; fi
+  # its request for robot1's description and blocked Gazebo. sequence.sh starts the run again on exit status 4. Longer than that, because a robot whose
+  # SLAM does not start is helped first (slam_guard.py, up to 120 s wall) and after start_timeout_s (60 s simulated, about 430 s wall) the others start
+  if ! field t_start && [ $el -gt "${START_WAIT_S:-900}" ]; then echo "team never started" | tee -a "$OUT/meta.txt"; rc=4; break; fi
   # truth.csv is written at every step of the simulated clock from the first second on: when it stands, the start is lost, no need to wait longer
   if ! field t_start && [ "$(wc -l 2>/dev/null < "$OUT/truth.csv" || echo 0)" -gt 1 ] && [ $(($(date +%s) - $(stat -c %Y "$OUT/truth.csv"))) -gt "${CLOCK_WAIT_S:-90}" ]; then
     echo "team never started: the simulated clock no longer arrives" | tee -a "$OUT/meta.txt"; rc=4; break; fi

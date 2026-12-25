@@ -257,3 +257,29 @@ def test_a_deaf_slam_is_started_again_and_a_slow_one_is_not():
         assert not w.due(float(t))
     w.on_pose('robot1', True, 55.0)
     assert not w.due(500.0), 'placed once: a later failure is for health.py'
+
+
+def test_a_robot_whose_explorer_hangs_is_lost_though_its_pose_goes_on():
+    """Another program sends the pose. Before, its claim was held for 180 s, again and again."""
+    h = health.TeamHealth(['robot1', 'robot2'])
+    h.start(0.0)
+    for t in range(60):
+        for r in h.names:
+            h.on_heard(r, float(t))
+            if r == 'robot1' or t < 20:
+                h.on_spoke(r, float(t))
+        now = h.update(float(t))
+        assert now == ({'robot2': 'lost'} if t > 19 + health.QUIET_S else {})
+
+
+
+@pytest.mark.parametrize('script', sorted(f[:-3] for f in os.listdir(os.path.join(HERE, '..', 'scripts')) if f.endswith('.py')))
+def test_no_parameter_is_declared_twice(script):
+    """rclpy refuses it and the node does not start; the offline simulator took it (allocator.py, found on 2026-12-25 before the Gazebo run)."""
+    import ast
+    with open(os.path.join(HERE, '..', 'scripts', script + '.py')) as fh:
+        tree = ast.parse(fh.read())
+    for cls in [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]:
+        names = [c.args[0].value for c in ast.walk(cls) if isinstance(c, ast.Call) and c.args and isinstance(c.args[0], ast.Constant)
+                 and (getattr(c.func, 'id', '') == 'd' or getattr(c.func, 'attr', '') == 'declare_parameter')]
+        assert len(names) == len(set(names)), sorted(n for n in names if names.count(n) > 1)

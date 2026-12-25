@@ -3,7 +3,7 @@
 #   sequence.sh <log_root> <name> <command...> [--- <name> <command...>]...
 # Waits while /tmp/langrobot_validation.lock is held or Gazebo runs (another session's simulation). A command that
 # exits 3 (the lock was taken in between) is retried; its empty run folder <log_root>/<name> is removed first.
-# A run whose team never started (exit 4, nothing has driven) is kept as <name>_nostart1, _nostart2 and started again, twice at most.
+# A run whose team never started (exit 4, nothing has driven) is kept as <name>_nostart1, _nostart2 and started again, twice at most (START_TRIES=0: never).
 # Writes <log_root>/sequence.log (start: time + load average; end: exit status) and <log_root>/<name>.console.
 set -u
 ROOT=$1; shift
@@ -19,7 +19,7 @@ one() {
     if [ "$rc" = 3 ]; then
       echo "$(date -Is) lock taken, retry $name" >> "$LOG"; rm -rf "${ROOT:?}/$name"; sleep 30; continue
     fi
-    if [ "$rc" = 4 ] && [ $tries -lt 2 ]; then
+    if [ "$rc" = 4 ] && [ $tries -lt "${START_TRIES:-2}" ]; then
       tries=$((tries + 1))
       echo "$(date -Is) $name never started, kept as ${name}_nostart$tries, start again" >> "$LOG"
       mv "$ROOT/$name" "$ROOT/${name}_nostart$tries"; mv "$ROOT/$name.console" "$ROOT/${name}_nostart$tries.console"

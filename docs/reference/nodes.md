@@ -437,6 +437,8 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | listens to | OccupancyGrid | `/map_planning (parameter map_topic)` |
 | listens to | String | `/team/pictures` |
 | listens to | String | `/team/pose` |
+| listens to | String | `/team/assign` |
+| listens to | String | `/team/result` |
 | publishes | String | `/team/views` |
 | publishes | MarkerArray | `/team/view_markers` |
 

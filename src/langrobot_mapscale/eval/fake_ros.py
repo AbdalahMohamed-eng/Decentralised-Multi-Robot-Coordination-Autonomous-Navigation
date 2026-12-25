@@ -100,9 +100,12 @@ class Bus:
 
 class Node:
     def __init__(self, name, **kw):
-        self._bus, self._owner, self._name = Bus.current, Bus.current.owner, name
+        self._bus, self._owner, self._name, self._declared = Bus.current, Bus.current.owner, name, set()
 
     def declare_parameter(self, name, default=None, *a):
+        if name in self._declared:                       # as rclpy: the node would not start
+            raise ValueError(f'parameter {name} is declared twice in {self._name}')
+        self._declared.add(name)
         return types.SimpleNamespace(value=self._bus.params.get(name, default))
 
     def create_publisher(self, kind, topic, qos=None):

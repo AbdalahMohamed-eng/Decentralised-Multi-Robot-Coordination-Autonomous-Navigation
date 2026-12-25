@@ -423,9 +423,10 @@ class BestView:
         self.wanted.saved(best[1])
 
 
-def plan(vm: ViewMap, shots, cameras, robots, most: int = 12):
+def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=()):
     """What is missing and the best places to go. Returns (offers, state): offers [{x, y, yaw, gain, at}], the best first, at least AWAY_M
     apart, each counted without what the ones before it will add; state {facets, possible, ready, left}.
+    soon: photos that robots are on their way to take: they count as taken for the offers, not for the state.
     state['aisles']: every narrow aisle [{x, y, yaw, gain, at, from [x, y], via [x, y], open}], in at 'from', over 'via', out at (x, y); open: a part of
     the way or its end is not known yet, (x, y) is via, as far as it is known. Those worth it are offers too. Both directions are listed."""
     count, lo, hi = vm.seen(shots)
@@ -461,6 +462,9 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12):
     state = {'facets': n, 'possible': int(can.sum()), 'ready': int((have & can).sum()), 'left': int((can & ~have).sum()),
              'full': int((vm.ready(count, lo, hi) & can).sum()),
              'aisles': []}
+    if len(soon):
+        count, lo, hi = vm.seen([*shots, *soon])
+        have = vm.ready(count, lo, hi, trips=True)
     # a look helps a facet that lacks pictures, or that would then be seen from a new side
     new_side = (count[f] == 0) | (slant < lo[f] - NEW_SIDE) | (slant > hi[f] + NEW_SIDE)
     use = can[f] & ~have[f] & (new_side | (count[f] < vm.need[f]))

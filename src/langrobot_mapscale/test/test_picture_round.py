@@ -298,3 +298,58 @@ def test_every_free_robot_is_asked_for_a_look_into_a_gap(tmp_path):
         a.dispatch_gaps(list(a.names), {}, fm, 50.0 + t)
     a.view_limits = real
     assert asked == [a.names[0], a.names[1]] * 2
+
+
+def test_a_robot_in_an_aisle_goes_on_past_a_teammate_that_only_looks_at_it(tmp_path):
+    """n7_ware_v2 (Gazebo 2026-12-25): robot3 looked from 2.4 m away at a frontier 1.0 m from robot5, which was refused its way on 46 times in 45 s."""
+    sim, robot = in_the_aisle(tmp_path)
+    a, now = sim.allocator, sim.bus.t
+    other = next(n for n in sim.names if n != robot)
+    a.assign_pub.publish = lambda m: None
+    for r in sim.names:
+        a.registry.release(r)
+    a.passing[robot].since, a.views = now, dict(a.views, t=now + 1.0)
+    a.passing[robot].update(a.views['aisles'])
+    goal = a.passing[robot].goal(a.poses[robot]) or a.passing[robot].on(a.poses[robot])
+    beside = (goal[0], goal[1] + 1.0)
+    a.registry.grant(other, beside, (goal[0] + 1.0, goal[1], 0.0), now)               # it will stand 1 m from there: wait
+    assert a.dispatch_pass([robot], now + 20.0) == [] and robot not in a.registry.claims
+    a.registry.release(other)
+    a.registry.grant(other, beside, (goal[0] + 2.4, goal[1], 0.0), now)
+    assert a.dispatch_pass([robot], now + 21.0) == [] and robot in a.registry.claims
+
+
+def test_the_round_does_not_end_while_somebody_drives_to_a_frontier(tmp_path):
+    """n7_fast2 (Gazebo 2026-12-24): over at 524 s, robot6 was on its way to a frontier; six more followed, 231 s without a planned photo."""
+    out, log = mission(tmp_path)
+    busy, ended = set(), []
+    for e in log:
+        if e['event'] in ('grant', 'gap_look'):
+            busy.add(e['id'])
+        elif e['event'] in ('release', 'gap_result', 'expire', 'stale_release'):
+            busy.discard(e['id'])
+        elif e['event'] == 'view_round_over':
+            ended.append(set(busy))
+    assert out['result'] == 'COMPLETED' and not any(ended)
+
+
+def test_refusals_of_a_robot_that_could_not_go_anywhere_do_not_count(tmp_path):
+    """n7_ware_v2: robot4 had no map; its planner refused 22 goals. Two refusals of a photo place or four of a small frontier give it up for the team."""
+    fastsim = pytest.importorskip('fastsim')
+    a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    robot, now = a.names[0], a.now()
+    a.assign_pub.publish = lambda m: None
+    a.health.start(now)
+    a.poses = {n: (2.0 + k, 2.0, 0.0) for k, n in enumerate(a.names)}
+    for k in range(8):
+        key = ('place', k % 2)
+        claim = a.registry.grant(robot, (5.0, 5.0), (4.0, 5.0, 0.0), now)
+        if k < 4:
+            a.view_ids[claim.ident], a.view_tries[key] = key, a.view_tries.get(key, 0) + 1
+        a.on_result(Msg(json.dumps({'robot': robot, 'id': claim.ident, 'result': 'REJECTED', 'reason': 'no Nav2 path'})))
+    assert max(a.view_tries.values()) == 2 and a.spent.looks(lambda c: True) == 2.0
+    for n in a.names:
+        a.health.on_heard(n, now)
+    a.check_team(now)
+    assert a.health.unavailable == {robot: 'unfit'}
+    assert max(a.view_tries.values()) == 0 and a.spent.looks(lambda c: True) == 0.0

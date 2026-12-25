@@ -40,6 +40,9 @@ def yaw_of(q):
     return math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
 
 
+POSE_OLD_S = 1.0     # [s] an older transform is no position any more; the oldest in the four Gazebo runs of 2026-12-25 was 0.3 s old
+
+
 class TeamAwareness(Node):
 
     def __init__(self):
@@ -75,22 +78,32 @@ class TeamAwareness(Node):
             if self.declare_parameter('free_rays', False).value else None
         self.create_timer(0.2, self.tick)
 
+    def transform(self, parent, child):
+        """The newest transform there is: ((x, y, yaw), its time), or None."""
+        try:
+            found = self.tf.lookup_transform(parent, child, rclpy.time.Time())
+        except TransformException:
+            return None
+        t = found.transform
+        return (t.translation.x, t.translation.y, yaw_of(t.rotation)), found.header.stamp.sec + found.header.stamp.nanosec * 1e-9
+
     def lookup(self, child):
-        """Pose of `child` in 'map'; before SLAM is up, spawn pose composed with odometry (self.by_slam says which of the two)."""
-        for parent in ('map', f'{self.ns}/odom'):
-            try:
-                found = self.tf.lookup_transform(parent, child, rclpy.time.Time())
-                t, self.found_at = found.transform, found.header.stamp.sec + found.header.stamp.nanosec * 1e-9
-            except TransformException:
-                continue
-            x, y, yaw = t.translation.x, t.translation.y, yaw_of(t.rotation)
-            self.by_slam = parent == 'map'
-            if parent != 'map':
-                sx, sy, syaw = self.spawn
-                c, s = math.cos(syaw), math.sin(syaw)
-                x, y, yaw = sx + c * x - s * y, sy + s * x + c * y, syaw + yaw
-            return x, y, yaw
-        return None
+        """Pose of `child` in 'map'. While its SLAM is not up, or has stopped: the last correction of the SLAM (at first the spawn pose) and the odometry
+        since then (self.by_slam False). None when the odometry has stopped too: an old place that looks new would mislead every teammate, silence does not
+        (separation guard, reservation and health.py know since when a robot is silent)."""
+        now, odom = self.now(), f'{self.ns}/odom'
+        found = self.transform('map', child)
+        if found is not None and now - found[1] <= POSE_OLD_S:
+            self.by_slam, self.found_at = True, found[1]
+            return found[0]
+        found = self.transform(odom, child)
+        if found is None or now - found[1] > POSE_OLD_S:
+            return None
+        (x, y, yaw), last = found[0], self.transform('map', odom)
+        self.by_slam, self.found_at = False, found[1]
+        sx, sy, syaw = self.spawn if last is None else last[0]
+        c, s = math.cos(syaw), math.sin(syaw)
+        return sx + c * x - s * y, sy + s * x + c * y, syaw + yaw
 
     def on_pose(self, msg):
         d = json.loads(msg.data)

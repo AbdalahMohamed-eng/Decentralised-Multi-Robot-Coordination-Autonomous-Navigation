@@ -128,14 +128,14 @@ drive into something that layer 4 sees.
 | robot comes back | told to drop its old goal, gets work | offline |
 | leader dies before dividing | the last or a makeshift division becomes final | offline |
 | station dies | every robot stops, mission over | unit test |
-| robot not ready at the start | the others start without it after `start_timeout_s` (off by default) | not tested |
+| robot not ready at the start | the others start without it after `start_timeout_s` (60 s) | not tested |
 | hall end not visible | that side stays open; one correction later | Gazebo |
 | too narrow for a cut | the direction is not used, the reason is in `/team/division` | unit test |
 | unreachable frontier | two looks, then given up and listed | Gazebo |
 | two robots face each other in an aisle | the higher number makes way | Gazebo |
 | planner finds no way around a parked robot | that robot moves | Gazebo |
 | late position transforms (computer too slow) | the run is marked invalid | Gazebo |
-| simulator does not start | given up after 400 s, or 90 s after the simulated clock stops arriving; repeated at most twice | the repetition in Gazebo (2026-12-24), the 90 s not yet |
+| simulator does not start | given up after 900 s wall, or 90 s after the simulated clock stops arriving; repeated at most twice | the repetition in Gazebo (2026-12-24), the 90 s not yet |
 | wrong input in the terminal | one sentence, exit code 2, nothing started | unit test |
 | formation does not fit | refused before the start | unit test |
 | installed code differs from the source | the run refuses to start | Gazebo |

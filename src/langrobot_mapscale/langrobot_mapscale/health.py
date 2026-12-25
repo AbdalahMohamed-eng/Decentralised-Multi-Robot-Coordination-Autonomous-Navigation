@@ -1,6 +1,6 @@
 """Which robots of the team can be given work now. Pure logic, no ROS (used by scripts/allocator.py).
 
-LOST:  nothing heard (no /team/pose, no /team/status) for lost_s: power, computer or radio failure.
+LOST:  nothing heard (no /team/pose, no /team/status) for lost_s: power, computer or radio failure; or no /team/status for QUIET_S: its explorer hangs.
 UNFIT: FAILS_UNFIT goals in a row failed while the robot moved less than MOVED_M: blocked wheels, a dead sensor (the
        supervisor holds it), wedged. It is rested for unfit_s, then tried again. A teammate that stood beside it and drives
        away changes the situation: the count starts again and the rest ends (n7_clean_auto1 2026-12-23: robots 3 and 4,
@@ -16,6 +16,7 @@ DEFAULT_UNFIT_S = 120.0       # [s] rest of an unfit robot (= the black-list exp
 FAILS_UNFIT = 5               # failed goals in a row without moving
 REFUSED_UNFIT = 8             # goals in a row that its planner refused: in 55 recorded runs of 7 robots at most 7 for a robot that went on driving, 9 to 27 for
 #                               the 5 that did nothing more. n7_ware_v2: robot4 22; it crept 0.7 m now and then, so FAILS_UNFIT never counted to 5
+QUIET_S = 24.0                # [s] 3 x DEFAULT_LOST_S: the pose goes on (another program sends it), the status does not
 MOVED_M = 0.3                 # [m] the explorer's own 'did not move' distance
 BESIDE_M = 1.5                # PROVISIONAL [m] a teammate this near can be what blocks a robot (turning radius 0.6 m, bodies 0.34 m)
 
@@ -27,6 +28,7 @@ class TeamHealth:
             raise ValueError('lost_s and unfit_s must be positive')
         self.names, self.lost_s, self.unfit_s = list(names), float(lost_s), float(unfit_s)
         self.heard, self.fails, self.unfit_until, self.t0 = {}, {}, {}, None
+        self.spoke = {}                                    # robot -> its last /team/status
         self.placed, self.refused = {}, {}                 # robot -> when its SLAM last placed it; refusals of its planner in a row
         self.beside = {}                                   # robot -> {teammate: (x, y)} when its failures began
         self.unavailable, self.events = {}, []             # robot -> 'lost' | 'no_map' | 'unfit'; events not yet taken
@@ -38,6 +40,9 @@ class TeamHealth:
 
     def on_heard(self, robot, t):
         self.heard[robot] = t
+
+    def on_spoke(self, robot, t):
+        self.heard[robot] = self.spoke[robot] = t
 
     def on_placed(self, robot, by_slam, stamp, t):
         """A pose of the robot: placed by its own SLAM (or by odometry alone), stamp: of that transform."""
@@ -80,7 +85,7 @@ class TeamHealth:
             del self.unfit_until[r]
         if self.t0 is not None:
             for r in self.names:
-                if t - self.heard.get(r, self.t0) > self.lost_s:
+                if t - self.heard.get(r, self.t0) > self.lost_s or r in self.spoke and t - max(self.spoke[r], self.t0) > QUIET_S:
                     now[r] = 'lost'
                 elif r in self.placed and t - max(self.placed[r], self.t0) > self.lost_s:
                     now[r] = 'no_map'
