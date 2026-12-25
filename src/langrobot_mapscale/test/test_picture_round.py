@@ -281,3 +281,20 @@ def test_simulated_drives_arrive_with_the_goal_heading(tmp_path):
     sim.allocator.note = note
     assert sim.run()['result'] == 'COMPLETED' and len(off) > 8
     assert sorted(off)[len(off) // 2] < 15.0 and max(off) < 40.0
+
+
+def test_every_free_robot_is_asked_for_a_look_into_a_gap(tmp_path):
+    """n7_ware_v2 (Gazebo 2026-12-25): one robot is asked per tick. It was always the one that had waited longest: 3 of 7 robots in the whole mission."""
+    fastsim = pytest.importorskip('fastsim')
+    import test_reliability
+    fm, i = test_reliability.pallet_rows()
+    a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    a.assign_pub.publish = lambda m: None
+    a.poses = {a.names[0]: (2.0, 1.2, 0.0), a.names[1]: (2.0, 9.0, 0.0)}
+    a.sup.observed[fm.keys[i]] = a.sup.max_observations
+    a.view_wait, asked, real = {a.names[0]: 99, a.names[1]: 9}, [], a.view_limits
+    a.view_limits = lambda robot, offers, now: asked.append(robot) or [0.0] * len(offers)        # too far for everybody: nobody goes
+    for t in range(4):
+        a.dispatch_gaps(list(a.names), {}, fm, 50.0 + t)
+    a.view_limits = real
+    assert asked == [a.names[0], a.names[1]] * 2

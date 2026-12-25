@@ -202,6 +202,7 @@ class Allocator(Node):
         self.spent = alloc.SpentPlaces()                                  # strategy sector_division: small rests nobody goes to again
         self.looked_into = alloc.SpentPlaces()                            # looks into gaps that were given up
         self.gaps_left = 0              # gaps that were given up and nobody has looked into
+        self.gap_asked = {}             # robot -> when it was last asked for a look into a gap: the longest ago comes first
         self.gap_creep = set()          # robots that stand before a gap and creep on (dispatch_gaps)
         self.gap_ids = {}               # claim ident -> robot: looks into gaps that were given up (dispatch_gaps)
         self.view_none = {}             # robot -> since when it is known that it can reach none of the places that are left
@@ -558,12 +559,14 @@ class Allocator(Node):
             if self.view_over is None and self.nudge(robot, 1, now):
                 idle = [r for r in idle if r != robot]
         self.gaps_left = len(gaps)
-        for robot in sorted(idle, key=lambda r: -self.view_wait.get(r, 0)):
+        # n7_ware_v2 2026-12-25: the robot that had waited longest was asked in every tick, 3 of 7 robots in the whole mission
+        for robot in sorted(idle, key=lambda r: (self.gap_asked.get(r, -math.inf), -self.view_wait.get(r, 0))):
             if not gaps or asked >= GAP_PER_TICK:
                 break
             if cands.get(robot) or self.view_wait.get(robot, 0) < VIEW_IDLE_TICKS:
                 continue
             asked += 1
+            self.gap_asked[robot] = now
             mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
             ranked = alloc.rank(fm, self.poses[robot], mates, self.xp, self.blacklist.active(robot, now), 0.0, only=gaps, face=True,
                                 curve_radius=self.curve_radius, reverse=self.reverse, into=gaps)
@@ -1160,7 +1163,11 @@ class Allocator(Node):
 
     # ------------------------------------------------------------ picture round
     def on_views(self, msg):
-        self.views = dict(json.loads(msg.data), heard=self.now())
+        old, self.views = self.views, dict(json.loads(msg.data), heard=self.now())
+        aisles = [[*o['from'], o['x'], o['y'], o['gain'], o['open']] for o in self.views.get('aisles', [])]
+        if aisles != (old or {}).get('noted'):               # else a replay of the run cannot know them
+            self.note(event='aisles', aisles=aisles)
+        self.views['noted'] = aisles
 
     @staticmethod
     def view_key(offer):
