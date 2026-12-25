@@ -160,6 +160,10 @@ Cause and numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5bx.
 1 near-collision. A robot drove behind the last rack for the first time, and the wall there is complete. Still open: overlap 31 % instead of 25 %, most of it in the photo round, and 35 s for one useless last
 drive. Numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5bz.
 
+**With one plan for the whole team** (`n7_fact_dc3`, double column, GAZEBO-EXECUTED on 2026-12-26, one run, 9 of 9 checks, not yet checked in RViz by the owner): 385 s, 99.95 % of the floor mapped,
+**265 photos**, 521 m, 20.2 % of the driven floor used by two or more robots (29.9 % before), no collision and no near-collision. The start formation differs from the run before, so not all of it is the
+work of the new code. The price is the upper part of the hall: fewer photos show it. Numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5ck.
+
 ## Limits
 
 - The direction of the map comes from the start: each robot measures the walls once with its own gyro, the team takes the mean. A turn of the whole map of some tenths of a degree remains.

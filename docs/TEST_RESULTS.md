@@ -1846,6 +1846,45 @@ Evidence: validation_logs/20261225/sector_division/n7_fact_dc2 (launch.log, run.
 - The time limit of 5bv (10 s) was tested against 3 s and 1 s: no difference. It stays. The first series of these tests was disturbed by files of my own aborted tests and is kept only as
   `tries_*_jammed_domain.txt` in validation_logs/20261226/message_start.
 
+## 5ck. The factory run with one plan for the team (n7_fact_dc3) — GAZEBO-EXECUTED, COMPLETED, 9 of 9 checks, owner's RViz check open (2026-12-26)
+
+Command: `START_TRIES=0 ./langrobot explore --robots 7 --distance 1 --formation double_column --world factory --sensor d455 --pictures --time 900 --name n7_fact_dc3`, clean_dev commit c636bb5, clean tree,
+00:52 to 01:45, headless. Evidence: validation_logs/20261226/sector_division/n7_fact_dc3 (evidence.txt with ros2 node list, metrics.json, part_done.json, map.png, pictures, hall_3d), comparison scripts and
+their output in validation_logs/20261226/n7_fact_dc3_check. First Gazebo run of the code of 5cf, 5ch and 5cj.
+
+Same hall (same world hash), same camera, seed and end rule as n7_fast3. **Two things differ: the code and the start formation**, so the gain cannot be given to the code alone. One run each.
+
+| | n7_fast3 (wedge, fffd912) | **n7_fact_dc3 (double column, c636bb5)** | Change |
+|---|---|---|---|
+| Mission time | 565 s | **385 s** | -32 % |
+| Last exploring goal ended | 379 s | **296 s** | -22 % |
+| 95 % of the floor known after | 246 s | **186 s** | -24 % |
+| Way of all robots | 665 m | **521 m** | -22 % |
+| Floor squares driven by two or more robots | 29.9 % | **20.2 %** | -9.7 points |
+| Photos | 499 | **265** | -47 % |
+| Floor mapped (official score) | 99.86 % | **99.95 %** | |
+| Collisions, near-collisions | 0, 1 | **0, 0** | |
+| Smallest distance to a thing, to a teammate | 0.05, 0.32 m | **0.16, 0.39 m** | |
+| Standing at goals and planning, per robot | 81 s | **20 s** | |
+| Waiting without a job, per robot | 133 s | **87 s** | |
+| Error of the places at the photos: mean, largest | 0.044, 0.139 m | **0.042, 0.105 m** | |
+| Outline never photographed | 24 of 1149 pieces | 59 of 1164 pieces | worse |
+| 3D model, depth camera with real errors, against the whole hall, 10 cm: right, found | 96.3, 98.5 % | 97.6, 96.5 % | |
+| the same, walls between 3.5 and 5 m: found | 95 % | 85 % | worse |
+
+Both 3D models in the table are built with today's converter; n7_fast3 as built on 2026-12-25 reaches 98.9 and 90.9 % against this hall (it left the high walls out).
+
+- **The start fault of 5cj did not come back:** 0 lost message boxes, no program attached to a deleted one, first job 14 s after the start of the mission, all seven SLAM programs took in every scan, transform
+  lag -0.1 s. One good start does not prove a rate: about 6 of 100 starts failed before.
+- **Short stops hold with SLAM errors:** the places are as exact as before although the robots stand still for 16 s instead of 54 s each. This was the open question of ADR 0013.
+- **The price of fewer photos** is the upper part of the hall: shelves between 2.1 and 3.2 m are seen in 72 % instead of 81 % of the pieces, between 3.2 and 4.3 m in 41 % instead of 50 %.
+- **A hole in the floor of the 3D model**, 1 m2 at x 1.2 to 2.7, y 7.6 to 9.0. The planner knew it: a photo place for these two squares was still on its list when the round ended because it brought too little
+  per minute. 7 places were left. Rule of the end, not a fault.
+- **Against the offline simulation:** it gave 330 to 375 s and 12 to 19 % for this start; Gazebo gave 385 s and 20.2 %. Slightly too good, as expected without SLAM errors and computing time.
+- **What is left of the overlap** (points of the 20.2 %): photo trips 10.2, exploring 6.7, common start 3.2. After the last exploring goal come 89 s, in which each robot stands without a job for 42 s on average.
+- **Colour photos alone** (network): 81.5 % right, 73.1 % found. Still no replacement for the depth camera; most is missing above 3 m.
+- All 53 programs with an error at the end stopped after the signal to stop, as many as in n7_fast3.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
