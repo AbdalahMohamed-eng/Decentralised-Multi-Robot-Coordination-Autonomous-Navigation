@@ -38,6 +38,11 @@ def docstring_nodes(t):
     return out
 
 
+def about_programs(name) -> bool:
+    """f'/proc/{pid}/...': what the system says about a running program (slam_guard.py finds the SLAM program of a robot with it). Nothing about the world."""
+    return isinstance(name, ast.JoinedStr) and isinstance(name.values[0], ast.Constant) and str(name.values[0].value).startswith('/proc/')
+
+
 def problems(path):
     t, out = tree(path), []
     docs = docstring_nodes(t)
@@ -56,7 +61,7 @@ def problems(path):
                 out += [f'from layouts import {a.name}' for a in n.names if a.name not in LAYOUTS_ALLOWED]
         elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'open' and '/scripts/' in path:
             mode = n.args[1].value if len(n.args) > 1 and isinstance(n.args[1], ast.Constant) else 'r'
-            if not any(m in mode for m in 'wa'):
+            if not any(m in mode for m in 'wa') and not about_programs(n.args[0]):
                 out.append(f'open(...) for reading (line {n.lineno})')
     return [f'{os.path.relpath(path, PKG)}: {p}' for p in out]
 

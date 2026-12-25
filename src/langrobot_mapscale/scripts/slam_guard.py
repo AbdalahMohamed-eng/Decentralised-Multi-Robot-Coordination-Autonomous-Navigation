@@ -20,12 +20,12 @@ LATCHED = QoSProfile(depth=1, reliability=ReliabilityPolicy.RELIABLE, durability
 KILL_AFTER_S = 5.0            # [s] wall: no reaction to SIGINT
 
 
-def slam_pids(robot, proc='/proc') -> list:
+def slam_pids(robot) -> list:
     """Process ids of the robot's SLAM program on this computer."""
     out = []
-    for pid in filter(str.isdigit, os.listdir(proc)):
+    for pid in filter(str.isdigit, os.listdir('/proc')):
         try:
-            with open(f'{proc}/{pid}/cmdline', 'rb') as fh:
+            with open(f'/proc/{pid}/cmdline', 'rb') as fh:
                 args = fh.read().decode(errors='replace').split('\0')
         except OSError:
             continue                                   # it has just ended
@@ -34,10 +34,10 @@ def slam_pids(robot, proc='/proc') -> list:
     return out
 
 
-def ports_of(pid, proc='/proc') -> list:
+def ports_of(pid) -> list:
     """Shared memory of the DDS library that the program has open."""
     try:
-        with open(f'{proc}/{pid}/maps') as fh:
+        with open(f'/proc/{pid}/maps') as fh:
             return sorted({line.split(None, 5)[5].strip() for line in fh if 'fastrtps' in line})
     except OSError as e:
         return [f'not readable: {e}']
