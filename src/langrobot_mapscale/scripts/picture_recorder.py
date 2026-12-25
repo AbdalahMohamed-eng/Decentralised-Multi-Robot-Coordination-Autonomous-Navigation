@@ -200,7 +200,8 @@ class PictureRecorder(Node):
                     continue
                 q.popleft()
                 p, o = t.translation, t.rotation
-                pose = pictures.camera_of_robot(((p.x, p.y, p.z), (o.x, o.y, o.z, o.w)), self.mounts[v[1]])
+                # the base is on the floor, z = 0. TF puts it 19 mm lower (base_link is at 0 there), and so was every camera until 2026-12-25
+                pose = pictures.camera_of_robot(((p.x, p.y, 0.0), (o.x, o.y, o.z, o.w)), self.mounts[v[1]])
                 yaw = pictures.heading(pose[1])
                 shot = (pose[0][0], pose[0][1], yaw, self.fov)
                 if self.full:

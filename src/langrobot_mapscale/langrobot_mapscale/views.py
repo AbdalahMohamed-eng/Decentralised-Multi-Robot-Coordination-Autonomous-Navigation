@@ -63,10 +63,11 @@ class Rule:
     spread: float             # [rad] between the outermost directions
     floor: bool
     save: int = 1
+    again: float = 1.0         # so much a facet counts that has a picture already, when it is decided whether a picture is worth keeping
     trip: 'int | None' = None  # pictures that a robot is sent for; those above are taken only when one passes anyway. None: all
 
 
-RULES = {'one_side': Rule(2, 0.0, True, 3, trip=1),
+RULES = {'one_side': Rule(2, 0.0, True, 3, again=0.34, trip=1),
          'three_sides': Rule(3, math.radians(25.0), False)}        # PROVISIONAL: 0.9 m between two cameras that are 2 m away
 STANDARD = 'one_side'
 
@@ -351,8 +352,9 @@ class Wanted:
         """shot: x, y, direction and field of view."""
         return self.vm is None or self.value(self.adds(shot)) >= self.vm.rule.save
 
-    def value(self, facets) -> int:
-        return int(self.worth[facets].sum())
+    def value(self, facets) -> float:
+        second = (self.state[0][facets] > 0) & ~self.vm.floor[facets]
+        return float((self.worth[facets] * np.where(second, self.vm.rule.again, 1.0)).sum())
 
     def adds(self, shot):
         """The facets (their numbers) that this picture would help."""

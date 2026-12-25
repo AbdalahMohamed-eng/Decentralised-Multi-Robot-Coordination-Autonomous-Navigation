@@ -198,3 +198,13 @@ def test_a_measured_middle_row_must_confirm_the_surface():
     d, pose = floor()
     d[1::2] *= 1.3
     assert len(cloud.between_rows(d, CAM_BIG, pose, FEW)[0]) == 0
+
+
+def test_a_high_wall_is_taken_from_farther_away_than_the_floor():
+    """n7_ware2 2026-12-25: 99 % of the walls up to 3 m were in the model and 33 % above 3.5 m, although the pictures show them: all beyond 5 m was dropped."""
+    s = dataclasses.replace(S, far_m=7.0, low_far_m=5.0, high_m=2.0)
+    seen = [cloud.View(lambda m=m: view(m, wall=6.0, box=6.0), lambda: GREY, m) for m in PLACES[:4]]
+    heights = [cloud.hall(seen, CAM, q)[0] for q in (dataclasses.replace(s, far_m=5.0), s, dataclasses.replace(s, low_far_m=0.0))]
+    assert len(heights[0]) == 0
+    assert heights[1][:, 2].min() > 1.9 and heights[1][:, 2].max() > 3.0
+    assert heights[2][:, 2].min() < 0.5, 'without the limit everything up to far_m'

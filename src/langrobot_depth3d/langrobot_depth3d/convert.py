@@ -7,6 +7,7 @@ The cameras stand where the robots believed to be. Writes a new folder <run fold
 hall.png, report.json. When the run comes from the simulation and has a data set, the report also says how far the cloud is from the true hall."""
 import argparse
 import dataclasses
+import functools
 import json
 import os
 import subprocess
@@ -18,7 +19,7 @@ import numpy as np
 import yaml
 from langrobot_mapscale import camera_noise
 
-from langrobot_depth3d import cloud, dataset, draw, places, recording
+from langrobot_depth3d import cloud, dataset, draw, places, recording, upright
 
 PLACES = {'believed': 'as the robots believed', 'true': 'true',
           'sensor': 'corrected with the measured depth', 'model': "corrected with the network's depth"}
@@ -54,7 +55,11 @@ def true_hall(shots, poses: dict, cam: dict, s: cloud.Settings):
     views = [recording.view(q, None, poses[q.name]) for q in shots if q.name in poses]
     if not views or not all(q.has_depth() for q in shots):
         return None
-    return cloud.fuse(views, np.ones(len(views)), cam, dataclasses.replace(s, min_points=1))
+    return cloud.fuse(cloud.without_far_floor(views, cam, s), np.ones(len(views)), cam, dataclasses.replace(s, min_points=1))
+
+
+def on_the_map(view: cloud.View, cam: dict, hall: upright.Map) -> np.ndarray:
+    return upright.correct(view.depth(), cam, view.pose, hall)
 
 
 def commit() -> str:
@@ -87,6 +92,8 @@ def main(argv=None) -> int:
     ap.add_argument('--places', choices=('auto', 'sensor', 'model', 'believed', 'true'), default='auto',
                     help='where the cameras stood. believed: as the robots thought; sensor, model: corrected by laying on top of each other what several '
                          'robots saw, with the measured depth or that of the network; auto: sensor when the depth was saved, else model; true: simulation')
+    ap.add_argument('--map', default='auto', help="with the network: the 2D map (yaml) that says where things stand (upright.py); auto: collective_map.yaml "
+                                                 'of the run when it is there, off: without')
     ap.add_argument('--config', default=CONFIG)
     a = ap.parse_args(argv)
     if a.every < 1:
@@ -99,7 +106,12 @@ def main(argv=None) -> int:
             wanted = {e.name for e in dataset.read(folder)[a.list]}
             shots = [q for q in shots if q.name in wanted]
         shots, truth = shots[::a.every], recording.true_poses(folder)
-        by = a.places
+        by, hall = a.places, None
+        if a.source == 'model' and a.map != 'off':
+            file = os.path.join(os.path.expanduser(a.run), 'collective_map.yaml') if a.map == 'auto' else os.path.expanduser(a.map)
+            hall = upright.read(file) if a.map != 'auto' or os.path.exists(file) else None
+        if by == 'auto' and hall:
+            by = 'believed'                          # the map was drawn from the places the robots believed in: they fit together
         if by == 'auto':
             by = 'sensor' if a.source == 'sensor' or any(q.has_depth() for q in shots) else 'model'
         if by == 'model' and a.source == 'sensor':
@@ -121,7 +133,8 @@ def main(argv=None) -> int:
         os.makedirs(out)
         print(f'{len(shots)} pictures of {len({q.name.split("/")[0] for q in shots})} robots -> {out}', flush=True)
         moving = moving.get(by)
-        report = {'pictures': len(shots), 'left_out_without_depth': whole - len(shots), 'source': a.source, 'places': PLACES[by], 'list': a.list,
+        report = {'pictures': len(shots), 'map': a.map if hall else None,
+                  'left_out_without_depth': whole - len(shots), 'source': a.source, 'places': PLACES[by], 'list': a.list,
                   'camera_errors': dataclasses.asdict(noise) if noise else None,
                   'settings': dataclasses.asdict(s),
                   'settings_places': dataclasses.asdict(moving) if moving else None, 'commit': commit(),
@@ -132,11 +145,17 @@ def main(argv=None) -> int:
             report['weights_sha256'] = network.sha256(net['weights'])
             files = predict(shots, network.DepthNetwork(net['model'], net['weights'], net['size'], a.threads),
                             os.path.join(os.path.dirname(out), 'depth_' + report['weights_sha256'][:12]), lambda t: print(t, flush=True))
+            if hall:
+                s = dataclasses.replace(for_few(dataclasses.replace(s, align_rounds=0), len(shots), a.config), far_m=s.far_m, low_far_m=0.0)
+                report['settings'] = dataclasses.asdict(s)
         else:
             s = for_few(dataclasses.replace(s, align_rounds=0), len(shots), a.config)       # a measured distance needs no correction
             report['settings'] = dataclasses.asdict(s)
         measured = [recording.view(q, None) for q in shots] if by == 'sensor' else None
-        p, c, k, at = cloud.hall([recording.view(q, f) for q, f in zip(shots, files, strict=True)], cam, s, moving, measured,
+        seen = [recording.view(q, f) for q, f in zip(shots, files, strict=True)]
+        if hall:
+            seen = [dataclasses.replace(v, depth=functools.partial(on_the_map, v, cam, hall)) for v in seen]
+        p, c, k, at = cloud.hall(seen, cam, s, moving, measured,
                                  lambda t: print(time.strftime('%H:%M:%S ') + t, flush=True))
         cloud.write_ply(os.path.join(out, 'hall.ply'), p, c)
         cv2.imwrite(os.path.join(out, 'hall.png'), draw.from_above(p, c)[:, :, ::-1])

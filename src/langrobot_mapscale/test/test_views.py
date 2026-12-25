@@ -204,6 +204,19 @@ def test_a_picture_that_adds_almost_nothing_is_not_kept():
     assert not w.wants(look) and not w.wants((6.05, 3.0, 0.0, FRONT[0].fov)) and w.wants((6.0, 3.0, math.pi, FRONT[0].fov))
 
 
+def test_a_second_picture_of_a_wall_counts_a_third():
+    """Recorded pictures (2026-12-25): n7_ware2 251 -> 172, n7_fast3 499 -> 325, the 3D model from the measured depth found 2 % less."""
+    vm, w = hall(rule='one_side'), views.Wanted()
+    w.use_map(vm)
+    looks = [(x, 3.0, t, FRONT[0].fov) for x in (2.0, 4.0, 6.0) for t in (0.0, math.pi / 2, math.pi, -math.pi / 2)]
+    look = max(looks, key=lambda q: (~vm.floor[w.adds(q)]).sum())
+    f = w.adds(look)
+    wall = f[~vm.floor[f]]
+    first = w.value(wall)
+    w.saved(look)
+    assert len(wall) > 0 and first == len(wall) and w.value(wall) == pytest.approx(0.34 * first)
+
+
 def test_a_robot_is_not_sent_for_a_second_picture():
     """n7_fast3 2026-12-25: 56 of 100 pictures of the picture round showed only what had one already. Such drives were most of the floor driven twice."""
     vm, w = hall(boxes=[(5.0, 3.0, 7.0, 5.0)], rule='one_side'), views.Wanted()

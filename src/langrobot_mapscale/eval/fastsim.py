@@ -242,7 +242,7 @@ class Sim:
         for k in self.names:
             bus.make(S['separation_guard'].SeparationGuard, robot_name=k, out_dir=out)
             bus.make(S['free_extent'].FreeExtent, robot_name=k, start_poses=flat, sensor_in_base=self.sensor_in_base)
-            bus.make(S['explorer'].Explorer, robot_name=k, out_dir=out, use_reservation=True, map_topic='/map_planning',
+            bus.make(S['explorer'].Explorer, robot_name=k, run_out=a.sensor != 'lidar', out_dir=out, use_reservation=True, map_topic='/map_planning',
                      nav_map=a.team_map, sensor_in_base=self.sensor_in_base,
                      boot_mode='scan_limited', boot_direction=-1 if k in rear else 1,
                      boot_follow=k not in rear and k != self.names[0] and a.strategy == 'sector_division',

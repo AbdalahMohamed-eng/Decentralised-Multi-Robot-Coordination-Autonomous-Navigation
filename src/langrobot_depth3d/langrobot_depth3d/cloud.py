@@ -29,6 +29,8 @@ class Settings:
     cube_m: float = 0.05
     near_m: float = 0.3
     far_m: float = 5.0
+    low_far_m: float = 0.0       # what is lower than high_m counts only up to this distance; 0: up to far_m like everything
+    high_m: float = 2.0
     step_px: int = 4
     min_points: int = 3
     agree: float = 0.10          # a picture agrees with a cube when its distance is right within this share
@@ -54,6 +56,21 @@ def clean(depth, s: Settings) -> np.ndarray:
     """Depth [m] with 0 where it is too near, too far or not measured."""
     d = np.asarray(depth, float)
     return np.where(np.isfinite(d) & (d >= s.near_m) & (d <= s.far_m), d, 0.0)
+
+
+def without_far_floor(views: Sequence[View], cam: dict, s: Settings) -> list:
+    """The upper part of a high wall is seen from far away only (15 deg up: 3.5 m high from 3.1 m on), what is lower also from near and more exactly."""
+    if s.low_far_m <= 0 or s.low_far_m >= s.far_m:
+        return list(views)
+    v, u = np.mgrid[0:cam['h'], 0:cam['w']]
+    ray = np.stack([(u + 0.5 - cam['cx']) / cam['fl_x'], (v + 0.5 - cam['cy']) / cam['fl_y'], np.ones(u.shape)], -1).astype(np.float32)
+
+    def cut(view):
+        def depth():
+            d = np.nan_to_num(np.asarray(view.depth(), np.float32), posinf=0.0)
+            return np.where((d > s.low_far_m) & (d * (ray @ view.pose[2, :3].astype(np.float32)) + view.pose[2, 3] < s.high_m), 0.0, d)
+        return replace(view, depth=depth)
+    return [cut(q) for q in views]
 
 
 def between_rows(depth, cam: dict, pose, s: Settings):
@@ -205,7 +222,8 @@ def hall(views: Sequence[View], cam: dict, s: Settings, p: 'places.Settings | No
          say: Callable[[str], None] = lambda _: None):
     """Points, colours, the factor of every picture, and the places (4 x 4) that were used: with p the corrected ones.
     measured: the same pictures with the depth of a camera. It is exact enough to find the places much better than a network's guess."""
-    k = np.ones(len(views))
+    views, k = without_far_floor(views, cam, s), np.ones(len(views))
+    measured = measured and without_far_floor(measured, cam, s)
     if p is not None and p.rounds > 0:
         say('laying on top of each other what several robots saw')
         better, k = settle(views, align(views, cam, s), cam, s, p) if measured is None else settle(measured, np.ones(len(views)), cam, s, p)

@@ -326,6 +326,9 @@ class Explorer(Node):
             # the allocator may ask for a direction (away from the teammate it blocks)
             if self.state == 'NUDGE' and self.assignment is not None and self.assignment.get('direction') == -1:
                 self.nudge_dir = -1
+            if self.state == 'NUDGE' and self.assignment is not None and self.assignment.get('far') and self.clearance is not None and self.nudge_dir < 0:
+                back = free_in_map(self.clearance, self.grid.res, (self.grid.ox, self.grid.oy), pose, -1, self.path_clearance)
+                self.far_nudge = back if back > NUDGE_M else None
             want = self.creep_limit(2.0 if self.state == 'BOOT' else self.far_nudge or NUDGE_M, self.nudge_dir, now)
             if want is None:
                 return          # scan_limited and no scan yet
@@ -439,8 +442,10 @@ class Explorer(Node):
         if len(self.legs) == 1:
             self.path_msg.poses.extend(self.stamped(*q, self.goal[2]) for q in beyond)
         self.beyond = beyond
-        poses += beyond
         if self.use_reservation:
+            # up to the goal, without the run-out: the robot stops at the goal (226 recorded arrivals: at most 0.09 m past it), and the reservation takes the
+            # last point for the place where it will stand. n7_ware2 2026-12-25: with the run-out robot1 was sent past a place 0.6 m from the real one
+
             self.route_id = self.assignment['id']
             self.route_answer = None
             self.route_req_pub.publish(String(data=json.dumps(

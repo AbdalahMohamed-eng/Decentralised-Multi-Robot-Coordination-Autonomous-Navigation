@@ -632,9 +632,9 @@ def way_over(geo, cell, there, res) -> float:
 
 def view_goal(fm, pose, mates, xp, offers, at_m, head_start_m, blacklist=(), per_m=0.0, limits=None, left=None, taken=None, taken_cost=0.0):
     """Picture round (views.py): the offer [{'x', 'y', 'yaw', 'gain'}, ...] with the most gain per metre of way that this robot can reach, as
-    (index, (x, y, yaw), way [m]), or None. A place that brings less than per_m facets per metre of way is not worth it. That a car can leave the place
-    again has been checked by views.py. An offer with 'from' is a narrow aisle that is passed from there to (x, y): only for a robot that is nearer to
-    'from'. From the other side it would have to turn in the aisle. Its goals come from AislePass.
+    (index, (x, y, yaw), way [m]), or None. A place that brings less than per_m facets per metre of way is not worth it (taken floor counts more, see
+    below). That a car can leave the place again has been checked by views.py. An offer with 'from' is a narrow aisle that is passed from there to
+    (x, y): only for a robot that is nearer to 'from'. From the other side it would have to turn in the aisle. Its goals come from AislePass.
     limits: longest way [m] per offer; a place farther away than that is left to a teammate, and its index goes into the list left.
     taken: grid of the floor that only teammates drove over (DrivenFloor.of_mates); a metre of it counts as 1 + taken_cost metres."""
     cells = _goal_cells(fm, pose, mates, xp, blacklist)
@@ -655,9 +655,9 @@ def view_goal(fm, pose, mates, xp, offers, at_m, head_start_m, blacklist=(), per
                 continue
             (r, c), goal = cand[k], (float(cx[k]), float(cy[k]), float(o['yaw']))
             way = float(geo[r, c])
-        if o['gain'] < per_m * way:
-            continue
         cost = way if taken is None or taken_cost <= 0 else way + taken_cost * way_over(geo, (int(r), int(c)), taken, g.res)
+        if o['gain'] < per_m * cost:
+            continue
         if limits is not None and cost > limits[i]:
             if left is not None:
                 left.append(i)

@@ -87,7 +87,7 @@ PASS_LOOKS = 2.0               # looks into a narrow aisle from outside, one fro
 #                                n7_fast2 2026-12-24: 1.7 to 4.2 m long rests there, 9 goals after the second look, the last 226 s of the mission
 VIEW_AT_M = 0.30               # [m] the goal may be this far from the offered place
 VIEW_HEAD_START_M = 4.0        # [m] a place is worth gain / (way + this): near places first, but not for a few facets
-VIEW_PER_M = 0.5               # facets per metre of way that a place must bring. Offline in the factory (2026-12-24) the last 100 s of the round were ways of
+VIEW_PER_M = 0.75              # facets per metre of way that a place must bring. Offline in the factory (2026-12-24) the last 100 s of the round were ways of
 #                                15 to 27 m for 4 to 8 facets (1 to 2 m of wall) each
 VIEW_NEARER_M = 3.0            # [m] a place is left to a teammate whose way there is this much shorter, also when it is still on its way to a goal
 VIEW_DETOUR = 1.25             # way / straight line, for the teammate's way: 90 % of the 97 photo trips of n7_fast1 to n7_fast3 were below
@@ -105,6 +105,8 @@ VIEW_NEAR_M = 0.0              # [m] with 4: a robot that still explores photogr
 #                                formations, 570 instead of 449 s and 569 instead of 535 m of way (95 instead of 92 % finished); six small halls: 9 % less way
 VIEW_NEAR_FACETS = 12          # only when this many facets (3 m of outline) wait there; with 8, small rests stay everywhere (93 instead of 95 % finished)
 VIEW_RUN_UPS = 2               # per place and direction: a robot that stands there but looks elsewhere drives away first (alloc.run_up_goal)
+CREPT_NEAR_M = 1.5             # [m] a robot that has to creep away again so near is still in the way (n7_ware2 2026-12-25: 0.5 m back, then 120 s in the aisle)
+VIEW_REST_S = 5.0              # [s] the round is over and nobody has a goal: the mission ends after so long (15 s until 2026-12-25)
 VIEW_STUCK_S = 15.0            # [s] places are left, nobody drives, nobody can reach one that is worth its way: the round ends.
 #                                All robots are asked 3 times in that time, with 5 lists of views.py. Until 2026-12-25 30 s: every mission ended with it
 VIEWS_SILENT_S = 30.0          # [s] no word from view_planner.py for so long: the mission ends without it
@@ -212,6 +214,7 @@ class Allocator(Node):
         self.run_ups = {}                                # place key -> how often a robot drove away to come back to it
         self.view_near, self.view_stuck = float(d('view_near_m', VIEW_NEAR_M).value), None
         self.back_off = set()           # robots whose make-way move failed: they creep away from the nearest teammate
+        self.crept = {}                  # robot -> where it last crept away: a second time at the same place it goes as far as the map is free
         self.waits_for = {}              # blocked robot -> make-way claim id it waits for (no goal until that move ends)
         self.make_way_m = float(d('div_make_way_m', sector_division.DEFAULT_MAKE_WAY_M).value)
         self.refusals = alloc.RefusalLimit()
@@ -905,7 +908,10 @@ class Allocator(Node):
             # its planned move failed (tight corner, the other robot is in the way too): creep away from the nearest teammate
             self.back_off.discard(robot)
             direction = sector_division.away_direction(self.poses[robot], [p for n, p in self.poses.items() if n != robot])
-            if self.nudge(robot, direction, now):
+            here = self.poses[robot][:2]
+            again = robot in self.crept and math.dist(self.crept[robot], here) < CREPT_NEAR_M
+            if self.nudge(robot, direction, now, far=again):
+                self.crept[robot] = here
                 idle = [r for r in idle if r != robot]
         # everybody works everywhere in the cooperative phase: a robot steps aside where it stands. Gazebo 2026-12-24 (3 runs): it drove 15 to 23 m back to
         # its old region, up to 106 s, and the blocked teammate waited for it
@@ -1255,14 +1261,15 @@ class Allocator(Node):
         waiting = not self.view_over and (self.elapsed(now) < VIEWS_SILENT_S if v is None else
                                           v['t'] < self.view_last + 1.0 and now - self.view_last < VIEWS_SILENT_S)
         self.report['candidates'] += max(left, int(waiting), len(self.passing))      # a robot in an aisle waits for the next map without a claim
-        # nobody has had anything to do for VIEW_STUCK_S: the mission need not wait COMPLETION_TICKS more for a rest that nobody can reach
-        nothing = self.view_over is not None and self.quiet is not None and now - self.quiet > VIEW_STUCK_S and self.report['candidates'] == 0
+        # nobody has had anything to do for VIEW_REST_S: the mission need not wait COMPLETION_TICKS more for a rest that nobody can reach
+        nothing = self.view_over is not None and self.quiet is not None and now - self.quiet > VIEW_REST_S and self.report['candidates'] == 0
         self.report['all_done'] = bool((self.report['all_done'] or nothing) and not left and not waiting and not self.passing)
         self.report['views'] = {'left': left, **({} if v is None else {k: v[k] for k in ('ready', 'possible', 'facets', 'pictures')})}
         self.counts['views'] = dict(self.report['views'], over=self.view_over)
 
-    def nudge(self, robot, direction, now):
-        """One short creep (explorer NUDGE) ahead (1) or back (-1), as a goal of kind 'nudge'. False: it holds a claim."""
+    def nudge(self, robot, direction, now, far=False):
+        """One short creep (explorer NUDGE) ahead (1) or back (-1), as a goal of kind 'nudge'. far: back as far as the robot's map is free
+        (logic.BACK_OUT_M). False: it holds a claim."""
         here = self.poses[robot]
         claim = self.registry.grant(robot, here[:2], here, now, exclusive=False, radius=alloc.TRANSIT_RADIUS)
         if claim is None:
@@ -1270,7 +1277,7 @@ class Allocator(Node):
         self.nudge_ids[claim.ident] = robot
         msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in here],
                'centroid': [round(v, 2) for v in here[:2]], 'gain_m2': 0.0, 'cost': 0.0, 'lease_s': alloc.LEASE_S,
-               'kind': 'nudge', 'direction': direction}
+               'kind': 'nudge', 'direction': direction, 'far': far}
         self.assign_pub.publish(String(data=json.dumps(msg)))
         self.note(event='nudge_grant', **msg)
         return True

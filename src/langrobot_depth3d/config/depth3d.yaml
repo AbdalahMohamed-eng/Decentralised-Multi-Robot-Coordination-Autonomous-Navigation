@@ -18,6 +18,9 @@ cloud:                        # tuned 2026-12-24 on 404 pictures of n7_pictures_
   max_through: 0.5
 cloud_few:                    # measured depth and few pictures: every picture gives more points, and two that agree are enough
   below_pictures: 1000        # with more, the points of 3414 pictures would not fit into the memory
+  far_m: 7.0                  # [m] for what is higher than high_m; the rest as before up to low_far_m. n7_ware2 (2026-12-25), errors of a real camera, whole hall:
+  low_far_m: 5.0              # walls between 3.5 and 5 m high found 33 -> 89 %; points above 2 m at most 10 / 20 cm wrong 97 / 100 -> 92 / 100 %.
+  high_m: 2.0                 # With 10 m: 95 % found, but only 81 / 97 % right
   step_px: 2                  # n7_pictures_real2, 504 pictures chosen by views.RULES['one_side'], compared with the whole hall (2026-12-24): right / found
   fill_m: 0.5                 # [m] longest gap on flat floor between two sampled rows. n7_fast3 (2026-12-25), 499 pictures: 25 cm cells with less than 10 of 25
                               # points 51 -> 8 of 7122, right / found 99.0 / 94.8 -> 99.0 / 95.0 %. 0.42 m apart are two rows of step_px 2 at far_m

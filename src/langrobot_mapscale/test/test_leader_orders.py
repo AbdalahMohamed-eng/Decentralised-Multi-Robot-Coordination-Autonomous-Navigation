@@ -850,3 +850,18 @@ def test_checklist_reports_near_collisions():
                                                  'robot3': {'near_collisions': 1, 'min_gap_m': 0.052}}}
     assert '1' in final_map.near_text(safety) and '0.052' in final_map.near_text(safety)
     assert 'robot2' not in final_map.near_text(safety) and '0 near' in final_map.near_text({'near_collisions': 0})
+
+
+def test_a_robot_that_is_in_the_way_again_backs_out_far(allocator_mod):
+    """n7_ware2 2026-12-25: robot1 crept 0.5 m back twice and stood in the aisle until the end."""
+    sent = []
+    me = SimpleNamespace(back_off={'robot1'}, crept={}, poses={'robot1': (15.3, -5.16, math.pi), 'robot2': (14.7, -5.6, 0.0)}, make_way_req={}, waits_for={},
+                         cooperative=True, div_goal_in_region=True, registry=SimpleNamespace(claims={}),
+                         nudge=lambda robot, way, now, far=False: sent.append((robot, way, far)) or True)
+    run = allocator_mod.Allocator.dispatch_make_way
+    run(me, ['robot1'], 0.0)
+    me.back_off, me.poses['robot1'] = {'robot1'}, (15.8, -5.16, math.pi)
+    run(me, ['robot1'], 20.0)
+    me.back_off, me.poses['robot1'] = {'robot1'}, (19.0, -5.16, math.pi)                # somewhere else: a short one again
+    run(me, ['robot1'], 60.0)
+    assert sent == [('robot1', -1, False), ('robot1', -1, True), ('robot1', -1, False)]

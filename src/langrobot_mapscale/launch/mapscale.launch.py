@@ -852,7 +852,7 @@ def generate_launch_description():
                                           'strategy sector_division and a camera, else 0: the campaigns with LiDAR stay as they were'),
         DeclareLaunchArgument('view_taken_cost', default_value='1.0',
                               description='picture round: a metre over floor that only teammates drove over counts so much more; 0 = every way is alike'),
-        DeclareLaunchArgument('view_per_m', default_value='0.5',
+        DeclareLaunchArgument('view_per_m', default_value='0.75',
                               description='picture round: facets (0.25 m of surface or a square of floor) per metre of way that a place must bring'),
         DeclareLaunchArgument('view_slow_s', default_value='45.0',
                               description='[s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends'),
