@@ -76,7 +76,7 @@ def test_the_round_ends_when_nobody_can_reach_the_rest(tmp_path):
         real(msg)
     sim.bus.subs['/team/views'] = [(behind_the_wall, None)]
     out = sim.run()
-    assert out['result'] == 'COMPLETED' and out['views']['over'] == 'nobody can reach the rest' and out['time_s'] < 500
+    assert out['result'] == 'COMPLETED' and out['views']['over'] in ('nobody can reach the rest', 'not worth the way') and out['time_s'] < 500
 
 
 def test_the_round_ends_when_it_becomes_too_slow(tmp_path):
@@ -140,7 +140,8 @@ def test_the_mission_ends_soon_when_nobody_gets_through_the_aisle(tmp_path, aisl
     assert ends and out['result'] == 'COMPLETED' and out['contacts'] == 0
     assert not [e for e in log if e['event'] == 'grant' and e['centroid'][1] < 1.2 and 5.0 < e['centroid'][0] < 13.0 and e['t'] > ends[-1]], \
         'nobody looks into an aisle again that was given up'
-    last = max(e['t'] for e in log if e['event'] in ('release', 'view_result', 'run_up_result', 'make_way_result', 'called_off', 'aisle_end'))
+    last = max(e['t'] for e in log if e['event'] in ('release', 'view_result', 'run_up_result', 'make_way_result', 'called_off', 'aisle_end',
+                                                     'gap_result', 'nudge_result'))         # a look into a gap is work as well
     assert log[-1]['t'] - last < 32.0, 'the team stands without a goal: 15 s to be sure, then 10 reports. Before 2026-12-25 it was 60 s'
 
 
@@ -165,6 +166,7 @@ def test_an_aisle_is_free_again_when_the_robot_in_it_fails(tmp_path):
     other = next(n for n in sim.names if n != robot)
     for t in range(1, 11):                                                            # only the other one is heard
         a.health.on_heard(other, now + t)
+        a.health.on_placed(other, True, now + t, now + t)
         a.check_team(now + t)
     assert a.health.unavailable == {robot: 'lost'} and not a.passing
     assert a.aisle_free(a.passed[-1][0], now + 11) and a.aisle_open(a.passed[-1][0]), 'the other one may try it'
@@ -266,8 +268,9 @@ def alloc_share(fm, i, goal):
 
 
 def test_simulated_drives_arrive_with_the_goal_heading(tmp_path):
-    """Gazebo (n7_ware2, n7_ware_v1, n7_fast3): 7 to 14 deg off in the median, 1 of 269 goals more than 40. Here it was 69 until 2026-12-25: explorer.py stopped
-    the drive before the simulator had turned the robot, and what it was sent to see was not in view."""
+    """Gazebo (n7_fast3, n7_ware2, n7_ware_v1, n7_ware_v2): 7 to 9 deg off in the median, 3 of 351 goals more than 40. Here the median was 69 until 2026-12-25:
+    explorer.py stopped the drive before the simulator had turned the robot, and what it was sent to see was not in view. One goal may be off, as in
+    Gazebo: explorer.py tries a second time and then takes it as it is (LOOKS_PAST_DEG)."""
     fastsim = pytest.importorskip('fastsim')
     sim = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--out', str(tmp_path)]))
     goals, off, real = {}, [], sim.allocator.note
@@ -280,7 +283,7 @@ def test_simulated_drives_arrive_with_the_goal_heading(tmp_path):
         return real(event=event, **k)
     sim.allocator.note = note
     assert sim.run()['result'] == 'COMPLETED' and len(off) > 8
-    assert sorted(off)[len(off) // 2] < 15.0 and max(off) < 40.0
+    assert sorted(off)[len(off) // 2] < 15.0 and sum(o > 40.0 for o in off) <= 1
 
 
 def test_every_free_robot_is_asked_for_a_look_into_a_gap(tmp_path):

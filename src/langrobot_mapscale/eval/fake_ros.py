@@ -38,10 +38,18 @@ class GoalStatus:
 
 class Future:
     def __init__(self):
-        self.value, self.ready = None, False
+        self.value, self.ready, self.then = None, False, []
 
     def set(self, value):
         self.value, self.ready = value, True
+        for callback in self.then:
+            callback(self)
+
+    def add_done_callback(self, callback):
+        if self.ready:
+            callback(self)
+        else:
+            self.then.append(callback)
 
     def done(self):
         return self.ready
