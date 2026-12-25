@@ -26,16 +26,25 @@ ROS 2 Humble, Gazebo Fortress, Nav2, SLAM Toolbox. Final-year project.
 
 ## The hall in 3D, from photos
 
-Seven robots drive through the factory and take photos with their front camera. A neural network says how far away every pixel is, and all photos together become one
-3D model of the hall.
+Seven robots drive through the factory and take photos with their front camera. A depth camera or a neural network says how far away every pixel is, and all photos together become
+one 3D model of the hall.
 
 ![Six photos the robots took in the simulated factory](docs/images/factory_photos.jpg)
 
 *The factory, seen by the robots (Gazebo run `n7_pictures_real2`).*
 
+![3D model of the factory, made from 499 photos](docs/images/factory_3d_fast3.jpg)
+
+*3D model from only 499 photos (Gazebo run `n7_fast3`, seven robots, 565 s of simulated time). Distances from the simulated depth camera, with the measuring errors of a real one added:
+99 % of the points are within 10 cm of the true hall, 95 % of the hall is found.*
+
+![Right wall of the factory in two runs](docs/images/right_wall_before_after.jpg)
+
+*The right wall in two runs. Above: no robot had driven behind the last rack. Below: one has.*
+
 ![3D model of the factory, made from 3414 photos](docs/images/factory_3d_from_photos.jpg)
 
-*3D model from 3414 photos, distances from the network: 82 % of the points are within 10 cm of the true hall, 93 % of the hall is found. The network had learned most of this
+*The same hall from 3414 photos of another run, distances from the network: 82 % of the points are within 10 cm of the true hall, 93 % of the hall is found. The network had learned most of this
 hall; in a part it had not learned, 67 % are right and 77 % found.*
 
 | From a photo to distances (red near, blue far) | A part of the hall with the distances of a depth camera |

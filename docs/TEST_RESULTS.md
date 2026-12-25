@@ -1061,8 +1061,7 @@ Command as 5bg with `--video --name n1_rgbd_w4` (commit 7cc47c5). Stopped by han
   (w2 0.07 / 0.04, w3 0.12 / 0.09, w4 0.18 / 0.09 m, new / old): the first direction, learned from the first walls, was up to 0.7 deg wrong and now stays.
   More walls for the first learning (3 to 96) gave no consistent gain. NOT RUN in Gazebo yet.
 - Loops in the choice of goals (5bg), more PLANNED pairs with refusals and position noise, without / with: two robots 521 / 479, 569 / 574 s; seven, warehouse
-
-## 473 / 368, 445 / 351; seven, factory 492 / 462. All 9 pairs: 7 faster, mean 53 s less. (The first pair of two robots and of seven in the warehouse are already in 5bg; the comparison was cut short.)
+  473 / 368, 445 / 351; seven, factory 492 / 462. All 9 pairs: 7 faster, mean 53 s less. (The first pair of two robots and of seven in the warehouse are already in 5bg; the comparison was cut short.)
 
 ## 5bi. One camera robot, fifth run (n1_rgbd_w5) — GAZEBO-EXECUTED, headless, COMPLETED by itself (owner's RViz check open) (2026-12-23)
 Command: `DEV_BAG=1 ./langrobot explore --robots 1 --sensor rgbd --time 1800 --name n1_rgbd_w5 --video` in clean_dev (commit 8f1cae0), warehouse, RTF 0.6.
@@ -1164,8 +1163,6 @@ Command: `./langrobot explore --robots 7 --sensor rgbd --pictures --world factor
   leave the hall 284 -> 0.
 - After the last picture the mission took another 110 s: one robot without a way out got three short creeps, each starts the 30 quiet seconds of the end rule anew. Not changed.
 - Both corrections are NOT RUN in Gazebo yet.
-
-473 / 368, 445 / 351; seven, factory 492 / 462. All 9 pairs: 7 faster, mean 53 s less. (One pair of 5bg belongs to these, the comparison was cut short.)
 
 ## 5bq. Pictures run with both map corrections (n7_pictures_front6) — GAZEBO-EXECUTED, STOPPED by hand at about 325 s, NOT A RESULT (2026-12-24)
 Same command as 5bp with another name (commit c4ff054). Evidence: validation_logs/20261224/sector_division/n7_pictures_front6 (STOPPED.txt).
@@ -1352,6 +1349,163 @@ pictures/report.json, hall_3d/). The robots steered by a depth picture **without
   together; where the whole hall stands it cannot know.
 - **The network in a new hall:** one picture is 18 % wrong on average (9 to 10 % in the factory it was trained in), typically 0.16 m closer than 3 m (0.06 to 0.07 m). Walls, gates and
   floor are good, but the shelves with their barrels are mostly lost. It needs pictures of the hall it is used in.
+
+## 5bx. Faster mission, fewer pictures, places from walls: seven D455 robots in the factory from a wedge (n7_fast1) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 8 of 9 checks: COVERAGE CHECK FAILED (95.63 %, needed 98), 2 near-collisions (owner's RViz check open) (2026-12-24)
+Command: `./langrobot explore --robots 7 --sensor d455 --pictures --world factory --formation wedge --distance 1.0 --time 900 --name n7_fast1` in clean_dev (commit 4f74dfc).
+Evidence: validation_logs/20261224/sector_division/n7_fast1 (meta.txt, evidence.txt, metrics.json, part_done.json, collective_map.png, pictures/report.json, hall_3d/). One run. The robots
+steered by a depth picture without the errors of a real camera; these were added only for the 3D model.
+The earlier runs in the table had another start (double column), another camera (`rgbd_mast`) and, for the finished surfaces, a stricter rule. So this is a comparison of whole versions, not of one change.
+
+| | real1 | real2 | Offline, same start (3 runs) | **n7_fast1** |
+|---|---|---|---|---|
+| Mission time | 1105 s | 911 s | 442 to 539 s | **516 s** |
+| Way of the team | 1497 m | 1155 m | 498 to 642 m | **595 m** |
+| Pictures | 4400 | 3414 | 467 to 512 | **454** |
+| Floor squares (0.5 m) driven through by two or more robots | 61.6 % | 49.6 % | 23 to 31 % | **26.3 %** |
+| Floor mapped (official score) | 99.96 % | 99.89 % | 98.2 to 99.8 % | **95.63 %** |
+| Collisions, near-collisions | 0, 1 | 0, 0 | 0 contacts | 0, **2** |
+| Error of the places at the end | 0.25 m | 0.16 m | | **0.41 m** |
+| the same, when the map as a whole may be turned and shifted | 0.21 m | 0.15 m | | **0.08 m** |
+
+- **Why the coverage check failed: the whole map is turned by 1.1 degrees.** No floor was left out: with the common turn taken out the same map covers 99.61 % (calculated afterwards, extra
+  information, it does not replace the score), free IoU 0.968 (real2: 0.937), occupied IoU 0.24 (real2: 0.17).
+- **Cause of the turn** (corrected the same evening; the first version of this text said that the walls had been measured wrongly). The walls were measured right. The heading of robot1 had
+  already drifted by 1 to 2 degrees when it saw its first wall 24 s after the start, and that drift went into its value for the direction of the walls. The six others had no value of their own yet
+  and took it over; within about 30 s their headings were pulled to it. The weakness is older than this version: real1 learned -0.5, real2 0.3, ware1 -0.8 degrees.
+  Fixed afterwards: every robot measures for itself, the team uses the mean ([ADR 0011](adr/0011-the-team-measures-the-wall-direction-together.md)).
+  The new place correction (`wallplace.py`) did its part: the shape of the map is two times better than before, but it cannot see a common turn.
+- **The near-collisions**: robot2 0.073 m from a rack (189 s, standing), robot5 0.062 m from a rack (324 s, slowly backwards). Both believed to be 0.30 and 0.39 m beside their true place, mostly from the turn.
+  That it caused them is likely, not proven.
+- **The end:** the round ended by the new rule "too slow" at 493 s. 95 % of the surfaces that could be finished were finished (1478 of 1550); 20 small rests were given up instead of being driven to again.
+- Ran at 0.13 of real time (64 minutes). Transforms never late.
+
+**The 3D model** from the 454 pictures (depth camera with the errors of a real one, 67 s of calculation), compared with the whole true hall, 10 cm:
+
+| | Right | Found |
+|---|---|---|
+| as it is, turned by 1.1 degrees | 52 % | 57 % |
+| without the common turn | 94.8 % | 93.9 % |
+| for comparison, real2 with 3414 pictures | 97.3 % | 97.5 % |
+
+About 4 m of the south wall near x = 17 m are missing. They lie behind the last rack, in an aisle of 1 m. A robot can drive through it (robot5 did in `n7_real_all1`), but the picture round never
+asked for it: it only knew places where a robot can stop and turn. (Corrected the same evening; the first version said that no robot can enter.) The first correction did not work in Gazebo, see 5by.
+
+## 5by. The same mission with the corrected wall direction and the drive through narrow aisles (n7_fast2) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks, 1 near-collision, BUT THE WALL IS STILL MISSING AND THE END WAS SLOW (owner's RViz check open) (2026-12-24)
+Command: `./langrobot explore --robots 7 --sensor d455 --pictures --world factory --formation wedge --distance 1.0 --time 900 --name n7_fast2` in clean_dev (commit 2f12c83). One run.
+Evidence: validation_logs/20261224/sector_division/n7_fast2 (meta.txt, evidence.txt, metrics.json, part_done.json, collective_map.png, pictures/report.json, hall_3d/). `n7_fast2_nostart1` is a start that
+failed because the packages had been built the wrong way (WHY.txt in it), no result. Two changes against n7_fast1, so differences cannot be given to one of them alone.
+
+| | n7_fast1 | **n7_fast2** |
+|---|---|---|
+| Mission time | 516 s | **738 s** |
+| of it after the end of the picture round (corrected 2026-12-25: 35 s and **226 s**; the start at 12 s had been left out) | 23 s | **214 s** |
+| Way of the team | 595 m | 671 m |
+| Pictures | 454 | 453 |
+| Floor squares (0.5 m) driven through by two or more robots | 26.3 % | 25.4 % |
+| Floor mapped (official score) | 95.63 %, failed | **98.79 %** |
+| Turn of the whole map | 1.13 degrees | **0.20 degrees** |
+| Error of the places, at the pictures: mean, largest | 0.29, 0.58 m | **0.08, 0.19 m** |
+| Collisions, near-collisions | 0, 2 | 0, 1 |
+| 3D model against the whole true hall, 10 cm: right, found | 52, 57 % | **93, 91 %** |
+| the same without the common turn | 95, 94 % | 99, 93 % |
+
+- **Fixed in Gazebo: the turned map** ([ADR 0011](adr/0011-the-team-measures-the-wall-direction-together.md)).
+- **Not fixed: the wall behind the last rack.** About 4 m are missing as before (16 to 20 m along the south wall; up to 24 points per metre between 16 and 19 m, elsewhere about 1900). No robot was ever in the
+  aisle. The new rule offered an aisle only when every metre of it was known. 0.6 m in its middle could not be seen from outside and stayed unknown to the end, so the rule found nothing.
+  The offline test had not shown this, because the simulated camera there saw the aisle completely.
+- **Slow end.** After the round the robots drove 214 s to small rests of unknown floor, most of them at the mouth of this aisle, one after another, and stood in each other's way (21 blocked goals in the whole run).
+- **A hole in the floor** of the 3D model, about 2 x 1 m at (2, 3): five squares behind the start formation had no picture.
+- **Near-collision:** robot2, 0.085 m from a machine (430 s), driving backward past its corner. It believed to be 0.17 m beside its true place. Same pattern as two of the three before
+  (n7_fast1, n7_pictures_real1). Not changed: the margins of the planner are protected settings, and behind the robot only the ultrasonic sensors look.
+
+### Correction afterwards — PLANNED (offline), not run in Gazebo
+Evidence: validation_logs/20261224/offline_aisle (README.txt, missions/, nav2_planner_*.txt, recorded_maps.txt).
+
+An aisle may now be unknown inside or at its far end: the robot gets a goal as far in as is known, looks, and gets the next one ([guide](features/pictures.md#when-is-a-surface-finished)). Robots do not look into it again
+and again from outside, and small rests that somebody has looked at are given up when the round is over. Two squares of floor without a picture are worth a trip.
+
+1. **Recorded maps.** In the maps of n7_fast2 the new rule finds the aisle from 300 s on, the old one never. On 1372 recorded maps of 61 runs it never failed, and every aisle it gave had room for the robot.
+2. **The real Nav2 planner, without Gazebo,** on seven recorded maps of n7_fast2 (300 to 685 s), from the places where the robots really stood: 68 of 70 paths into the aisle accepted, 69 of 70
+   when the robot lines up in front of it first (one was too narrow at the mouth, one far away from the aisle). Inside, all 20 drives (10 with each of two assumptions for the view) went straight on and came out
+   at the far end. Four needed the short hop of 2 m: two after a refused path, two because the map showed nothing new.
+3. **Whole missions** in `eval/fastsim.py`, seven robots, factory, wedge, errors of the places 0.05 m (seed 0: none). To make this test fail like Gazebo it got the option `--sees 4`: the camera sees no
+   farther than 4 m. One mission per cell.
+
+| Seed | Mission time, old -> new | After the picture round, old -> new | Photos behind the rack, old -> new | Longest piece of its 9 m wall without a photo beside it, old -> new |
+|---|---|---|---|---|
+| 0 | 601 -> 474 s | 143 -> 8 s | 0 -> 15 | 9.0 -> 2.6 m |
+| 1 | 557 -> 558 s | 29 -> 4 s | 0 -> 21 | 9.0 -> 1.0 m |
+| 2 | 535 -> 548 s | 72 -> 33 s | 0 -> 20 | 9.0 -> 1.0 m |
+| 3 | 509 -> 550 s | 43 -> 29 s | 0 -> 16 | 9.0 -> 1.5 m |
+| mean +/- sd | 551 +/- 39 -> 533 +/- 39 s | 72 +/- 51 -> 19 +/- 15 s | 0 -> 18 | |
+
+   No contacts. The mission as a whole is not clearly faster (4 pairs, the difference is smaller than the spread); the end after the round is shorter. Warehouse (`depot`, one pair): 445 -> 450 s, no narrow aisle there.
+4. **A fault of the first version of this correction**, found by counting the photos: with the middle still unknown the robot got the far end as its next goal, turned round, drove there outside the rack, and the aisle
+   counted as done with 0 to 7 photos. Now the far end is a goal only when all of the way is known, and only metres driven inside count.
+
+A small mission with the same trap is now part of the tests (`test_picture_round.py`); with the code of n7_fast2 it fails, because nobody drives in.
+
+**Not tested:** whether the path follower keeps the robot on the middle line of this aisle, with the real errors of the map. That needs Gazebo.
+
+### Review of all of it before the next run — PLANNED (offline), not run in Gazebo (2026-12-25)
+Evidence: validation_logs/20261225/offline_review (README.txt, missions/, scripts/).
+
+The offline test above was too kind: its robots knew their places exactly or nearly so. With errors of 0.1 m (`--pose-error 0.1 --sees 4`) its times come close to those of Gazebo, and it showed more faults. New options
+of `eval/fastsim.py`: `--aisles refused` (the planner finds no path into a narrow aisle) and `--aisles stuck` (the path follower gives up inside).
+
+| Fault | Seen | Now |
+|---|---|---|
+| Rests of 1.7 to 4.2 m of unknown floor in the aisle were never given up, only those up to 1.2 m. If the drive through had failed, the slow end would have come back | recorded maps of n7_fast2: all of them were still "work" to the end | given up after a look from each end, or when the aisle has been driven or given up; on the same maps from 300 s on |
+| Only 0.9 and 1.9 m of the aisle were seen from its two ends: no aisle for the rule (2 m), and with the first correction 6 m2 of floor stayed unknown | offline | 1 m is enough when nobody knows what comes then |
+| A robot that failed in an aisle kept it for ever; one without a next goal waited there for ever | reading the code | the aisle is free again, after 45 s in the second case |
+| Others were sent to look into an aisle while a robot drove through it | offline | not offered to them |
+| A robot that had to make way in the last phase drove back to its old region | Gazebo: 19 to 23 m, 53 to 106 s, in n7_fast1, n7_fast2, n7_pictures_real1 and _ware1 | it steps aside where it stands |
+| After the round robots finished drives that nobody needed (up to 66 s), then two waits of 30 s followed each other | offline | called off; one wait of 15 s, then 10 reports |
+
+Mission time, factory, seven robots, wedge, places 0.1 m wrong, one mission per cell (seeds 0, 1, 2):
+
+| Aisle | Before | After the review | Floor left unknown, after |
+|---|---|---|---|
+| can be driven | 670, 729, 660 s (mean 686) | 622, 622, 518 s (mean 587); seed 3: 571 s | 0.00 to 0.08 % |
+| path follower gives up inside, seed 2 | 565 s | 562 s | 0.87 %, all of it in this aisle |
+
+- The aisle was driven to its far end in all four missions of the first row. No contacts. 454 to 500 photos.
+- Warehouse (`depot`), seeds 0 and 1: 428 and 573 s, no contacts. No comparison with the old code under the same errors.
+- An intermediate version without the "1 m" rule was faster (mean 556 s) but left up to 1.25 % of the floor unknown, all of it in this aisle. It was not kept.
+- The new rule for the aisle finds more of them: on 211 late maps of recorded runs 127 more, 103 of them really passable, 23 blocked farther on (all in `depot`). In a blocked one the planner refuses or the robot stops and
+  the aisle is given up.
+- Three seeds are few. The difference is about as large as the spread between seeds.
+
+## 5bz. The drive behind the last rack and the shorter end, in Gazebo (n7_fast3) — GAZEBO-EXECUTED, headless, COMPLETED by itself, 9 of 9 checks, 1 near-collision (owner's RViz check open) (2026-12-25)
+Command: `./langrobot explore --robots 7 --sensor d455 --pictures --world factory --formation wedge --distance 1.0 --time 900 --name n7_fast3` in clean_dev (commit fffd912). One run.
+Evidence: validation_logs/20261225/sector_division/n7_fast3 (manifest.json, evidence.txt, metrics.json, collective_map.png, pictures/, hall_3d/, analysis/ = the scripts of the numbers below).
+Same world, start, sensor and seed as n7_fast2; the program differs in all corrections since then (5by, both parts), so a difference cannot be given to one of them alone.
+
+| | n7_fast1 | n7_fast2 | **n7_fast3** |
+|---|---|---|---|
+| Mission time | 516 s | 738 s | **565 s** |
+| of it after the end of the picture round | 35 s | 226 s | **53 s** |
+| Floor mapped (official score) | 95.63 %, failed | 98.79 % | **99.86 %** |
+| Right wall behind the last rack, metres with nearly no point (of 9) | not measured | 4 | **0** |
+| 3D model against the whole true hall, 10 cm: right, found | 52, 57 % | 93, 91 % | **99, 95 %** |
+| Turn of the whole map | 1.13 degrees | 0.20 degrees | **0.06 degrees** |
+| Error of the places, at the pictures: mean, largest | 0.29, 0.58 m | 0.08, 0.19 m | **0.04, 0.14 m** |
+| Drives to make way: number, way | 4, 33 m | 9, 34 m | **2, 4 m** |
+| Way of the team | 595 m | 671 m | 665 m |
+| Pictures | 454 | 453 | **499** |
+| Floor squares (0.5 m) driven through by two or more robots | 26.3 % | 25.4 % | **31.4 %** |
+| Collisions, near-collisions | 0, 2 | 0, 1 | 0, 1 |
+
+- **Shown in Gazebo for the first time: the drive behind the last rack.** robot5 went in at x 23 at 351 s, stood about 7 s at its first goal inside (x 20), and came out at x 12 at 385 s, without a safety stop inside. The wall there has 1100 to 2000 points per metre now (n7_fast2: 0 to 100 in
+  four of them). The part that was missing holds a door and a fire extinguisher. The second narrow aisle (x 29.4) was driven too. Times in this list are those of the simulation; the mission started at 12 s.
+- **The hole in the floor** at (2, 3) is gone. 1.1 m2 (0.2 %) without a point are left, at (20.5, 0.9).
+- **The end is shorter, not perfect.** When the round was over (524 s), robot1 drove on to a last photo place for 35 s; it had to plan again on the way. The rule that calls such drives off did not work: one piece of unknown
+  floor that no robot could reach still counted as work. Then the 15 s and the 10 reports. Not corrected yet.
+- **Worse than before: overlap and number of pictures.** The exploration was finished after 335 s with 16 % overlap. The picture round after it drove 228 m for 30 places (n7_fast2: 192 m for 36) and brought the
+  finished surfaces from 86 to 93 %; most of the overlap comes from there. From 408 to 512 s they rose from 89 to 93 %.
+- **Near-collision:** robot3, 0.05 m from the corner of a rack at (13, 4.8), 118 s, driving **forward** at 0.18 m/s round it. It believed to be exactly where it was, so this is the margin of the path, not the position. Its
+  safety stop had worked 2 s before and had let it go again. The margins are protected settings, not changed.
+- One run. Mission times of repeats differ by 10 to 60 s in earlier runs.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 

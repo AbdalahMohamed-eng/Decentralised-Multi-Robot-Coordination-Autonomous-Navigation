@@ -119,6 +119,7 @@ A photo is only useful when you know where it was taken. Without a laser scanner
 | When | Model | File |
 |---|---|---|
 | while driving: direction | walls in a hall stand at right angles, so every wall in view shows the direction | `wallheading.py` |
+| while driving: place | the first look at a wall stores it; every later look, also by another robot, measures how far the robot has drifted. A Kalman filter weighs both | `wallplace.py` |
 | after the mission | the way of every robot is cut into pieces of 2.5 m. They are moved until the walls that several robots saw lie on top of each other (least squares). Each camera gets a scale factor of its own | `places.py` |
 
 ## 4. The model that joins the photos
@@ -131,10 +132,14 @@ A photo is only useful when you know where it was taken. Without a laser scanner
 
 ## 5. The rule that chooses the photos
 
-`views.py`. The outline of everything on the map is cut into pieces of 25 cm. A piece is finished when 3 photos show it, from directions at least 25 degrees apart, from at most 4 m away. A
-photo is saved only when it shows a piece that is not finished yet. When nothing is left to explore, the robots drive to places from which missing pieces can be seen.
+`views.py`. The robots cut all walls and objects on the map into pieces of 25 cm and the open floor into squares of 1 m. The rule `one_side`:
 
-The reasons and the numbers: [ADR 0005](../adr/0005-picture-cameras-and-picture-round.md) and [ADR 0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md).
+- a wall piece needs 2 photos from any side, a floor square needs 1;
+- a photo is saved only when it helps at least 3 pieces;
+- a robot drives to a place only when that is worth the way;
+- an aisle that is too narrow to stop and turn in is driven through once.
+
+The reasons and the numbers: [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md).
 
 ## Use the network later
 
@@ -162,7 +167,7 @@ metres = network(rgb)
 ## What we did and what we did not do
 
 - We did **not invent** the network and did not train it from zero. In a report say: "Depth Anything V2 Small, fine-tuned on our own simulated photos".
-- Our own work: the photos, the training and its test, the camera error model, the position correction, the joining, the photo rule, and the measurements on this page.
+- Our own work: the photos, the training and its test, the camera error model, both position corrections, the joining, the photo rule, and the measurements on this page.
 
 ## Sources
 

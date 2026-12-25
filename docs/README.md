@@ -15,7 +15,7 @@
 ## Features
 
 - [Sector division](features/sector-division.md): the team divides a hall and maps it
-- [Pictures](features/pictures.md): colour pictures for a 2D-to-3D model, every object from enough sides
+- [Pictures](features/pictures.md): colour pictures for a 2D-to-3D model, as few as needed
 - [2D pictures to 3D](features/2d-to-3d.md): a neural network and the camera positions make a 3D model of the hall
 - [The models behind the 3D hall](features/models.md): the network, its training and its errors, and the geometry programs
 - [Direction choice](features/direction-choice.md): the leader decides between a vertical and a horizontal division

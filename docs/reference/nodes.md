@@ -65,6 +65,8 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | div_min_hop_m | `sector_division.DEFAULT_MIN_HOP_M` |
 | view_round | `False` |
 | view_time_s | `900.0` |
+| view_per_m | `VIEW_PER_M` |
+| view_slow_s | `VIEW_SLOW_S` |
 | view_near_m | `VIEW_NEAR_M` |
 | div_make_way_m | `sector_division.DEFAULT_MAKE_WAY_M` |
 | abort_blacklists_frontier | `False` |
@@ -317,6 +319,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | save_depth | `True` |
 | out_dir | `''` |
 | save_rule | `'all'` |
+| sides | `views.STANDARD` |
 | map_topic | `'/map_planning'` |
 | max_rate_hz | `5.0` |
 | camera_info | `False` |
@@ -429,6 +432,7 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | camera_yaws | `[0.0]` |
 | camera_fovs | `[1.0]` |
 | out_dir | `''` |
+| sides | `views.STANDARD` |
 | offers | `40` |
 | map_topic | `'/map_planning'` |
 
@@ -444,6 +448,8 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | listens to | LaserScan | `scan` |
 | publishes | Vector3Stamped | `/team/wall_direction` |
 | listens to | Vector3Stamped | `/team/wall_direction` |
+| publishes | String | `/team/walls` |
+| listens to | String | `/team/walls` |
 
 | Parameter | Default |
 |---|---|
@@ -453,7 +459,10 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 | range | `[0.3, 6.0]` |
 | robot_name | `''` |
 | start_yaw | `0.0` |
+| start_x | `0.0` |
+| start_y | `0.0` |
 | wall_heading | `False` |
+| wall_place | `False` |
 
 ## Leader, followers, formations and safety (`langrobot_formation`)
 

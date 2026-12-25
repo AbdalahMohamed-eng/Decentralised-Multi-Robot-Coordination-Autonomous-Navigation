@@ -109,6 +109,15 @@ piece of wall behind the last rack is missing, no robot took pictures there.
 With the depth camera and the errors of a real one, all 3414 pictures of `n7_pictures_real2` give 97 % right and 97 % found (2026-12-24, with the correction that finds the error of every
 camera; 79 and 78 % before it).
 
+**Only 499 pictures** (`n7_fast3`, seven robots in 565 s, depth camera with the errors of a real one, GAZEBO-EXECUTED on 2026-12-25, one run): **99 % right and 95 % found**.
+
+![Factory in 3D from 499 pictures](../images/factory_3d_fast3.jpg)
+
+In the run before it (`n7_fast2`, 453 pictures: 93 % right, 91 % found) no robot had driven behind the last rack, and 4 m of the wall were missing
+([TEST_RESULTS.md](../TEST_RESULTS.md), sections 5by and 5bz):
+
+![Right wall of the factory: n7_fast2 above, n7_fast3 below](../images/right_wall_before_after.jpg)
+
 **A hall the network has never seen** (warehouse, `n7_pictures_ware1`, all 1329 pictures):
 
 ![Warehouse in 3D: depth camera above, network below](../images/warehouse_3d_both.jpg)

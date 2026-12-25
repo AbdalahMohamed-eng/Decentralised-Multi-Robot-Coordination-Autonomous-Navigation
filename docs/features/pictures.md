@@ -12,24 +12,55 @@ A colour picture has no distances. Until the model exists, the robots steer by t
 
 | Problem | Solution |
 |---|---|
-| The robots stop when the floor map is complete, but not every object was seen from enough sides | **Picture round**: robots with nothing left to explore drive to places where pictures are missing. The mission ends after that |
+| The robots stop when the floor map is complete, but not every object was photographed enough | **Picture round**: robots with nothing left to explore drive to places where pictures are missing. The mission ends after that |
 | A camera 12 cm above the floor sees the upper shelves only from far away | **The camera sits on a short mast**: 35 cm high, tilted 15 degrees up. It is the one front camera of the robot: it steers and takes the pictures |
 | Steel of one plain colour gives a model nothing to hold on to | **Worn paint** in the factory: scratches, chips, rust, grease, labels. No shape changed |
 
-The reasons and the numbers are in [ADR 0005](../adr/0005-picture-cameras-and-picture-round.md), [ADR 0006](../adr/0006-one-front-camera-on-a-mast.md) and
-[ADR 0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md).
+The reasons and the numbers are in [ADR 0005](../adr/0005-picture-cameras-and-picture-round.md), [ADR 0006](../adr/0006-one-front-camera-on-a-mast.md),
+[ADR 0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md) and [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md).
 
-## When is an object finished?
+## When is a surface finished?
 
-The outline of everything on the map is cut into pieces of 25 cm. A piece is finished when **at least 3 pictures** show it, from directions **at least 25 degrees apart**,
-from at most 4 m away and not flatter than 65 degrees. A piece that no reachable place can finish, for example behind a rack, is not asked for.
+The outline of everything on the map is cut into pieces of 25 cm, the open floor into squares of 1 m. What each needs depends on `picture_sides`:
 
-## Which pictures are saved?
+| | A piece of wall, rack or machine | A square of open floor | For |
+|---|---|---|---|
+| **`one_side`** (standard) | 2 photos from anywhere | 1 photo from 1.6 to 3.5 m | a depth camera, or a network that looks at one photo: every pixel has a distance of its own |
+| `three_sides` | 3 photos, directions at least 25 degrees apart | not asked for | programs that compare photos with each other (photogrammetry) |
 
-Every 0.3 m or 15 degrees the robot looks at its camera picture. It saves it **only when it shows a piece of outline that is not finished yet**, from a direction that is
-new for this piece. Pictures of other robots count too. Without a map for 30 s it saves every picture, so nothing is lost when the connection fails.
+A photo counts from at most 4 m away and not flatter than 65 degrees. A piece that no reachable place can finish is not asked for.
 
-`picture_rule:=all` saves every picture, as before 2026-12-24. That gives about three times as many.
+**Narrow aisles.** Behind a rack that stands 0.8 to 1.2 m from a wall a robot can drive, but not turn. Such an aisle is offered as a drive-through: in at one end, straight along the wall, out
+at the other, with photos on the way. One drive is enough, and never two robots at the same time.
+
+1. **It may be unknown inside.** From outside the camera sees a few metres into it. The robot gets a goal as far in as the map shows, looks, and gets the next one, until it is out. When a goal does not work it goes on in hops of 2 m on the middle line.
+   (In `n7_fast2` the rule still wanted every metre known before the start. 0.6 m in the middle stayed unknown, so nobody was sent.)
+2. **First goal in the aisle, second at its end.** With the end alone the planner takes the wide aisle beside it.
+3. **Somebody stands in front of it:** that robot makes way, the drive starts again 15 s later, and it counts as half a try. After a drive that did not get in, the next robot lines up in
+   front of the aisle first.
+4. **Nobody looks into it again and again from outside:** one look from each end is enough, because a robot will drive through. While it does, nobody else is sent to its ends. What is still
+   unknown in the aisle when it has been driven or given up, stays unknown.
+5. **Only metres driven inside count.** The far end becomes a goal when the whole way is known. A robot that gets there round the outside has not been through, and the next one is sent.
+6. A dead end is never offered: the robot could not turn.
+7. **Seeing 1 m into it is enough** when nobody knows what comes after that.
+8. **The aisle is free again** when its robot fails, or gets no next goal for 45 s.
+
+**A square of floor** without a photo counts like two pieces of wall, so two of them are worth a short trip. Once 85 % is finished, one square alone is reason enough to save a photo in passing.
+
+**The end.** When the photo round is over, small rests of unknown floor (up to 1.2 m) that somebody has already looked at are given up. In `n7_fast2` the robots drove to them for another 226 s.
+Drives to last photo places are called off then, and the mission ends when no robot has had a goal for 15 s.
+
+## Which photos are saved?
+
+Every 0.3 m or 15 degrees the robot looks at its camera picture. It saves it **only when it helps at least 3 pieces or squares that are not finished yet**. Photos of other robots count too.
+Without a map for 30 s it saves every photo, so nothing is lost when the connection fails.
+
+Taking photos costs no time by itself: the robot does not stop for them. What costs time is driving to missing places. So a robot drives there only when the place brings at least half a piece per
+metre of way (`view_per_m`).
+
+**For training a network use `picture_rule:=all`**: it saves every photo, about seven times as many.
+
+Why these numbers: [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md).
 
 ## How it works
 
@@ -45,14 +76,14 @@ flowchart LR
 
 - The pictures have a bridge and a process of their own. If they fail, the robots go on.
 - Without `view_planner` the mission ends as before.
-- The round ends when nothing is left, when for 30 s nobody can reach what is left, when 21 goals of a team of seven bring less than 1 % more, or 900 s after the last
-  exploration goal.
+- The round ends when nothing is left, when for 15 s nobody can reach a place that is worth the way, when 45 s (`view_slow_s`) or 21 goals of a team of seven bring less than 1 % more, or 900 s
+  after the last exploration goal.
 - A robot that already stands at the right place but looks elsewhere cannot turn on the spot. It drives 1.6 to 3 m away and comes back straight.
 
 ## Use
 
 ```bash
-./langrobot explore --robots 7 --sensor rgbd --pictures --world factory --formation double_column --distance 1.0 --time 1500
+./langrobot explore --robots 7 --sensor d455 --pictures --world factory --formation wedge --distance 1.0
 ```
 
 In RViz the display "Pictures" shows green points on finished pieces and orange points where pictures are missing.
@@ -100,14 +131,24 @@ The run before them (`n7_pictures_front5`, a camera without errors) had 3 near-c
 by the owner): ended by itself after 906 s, 99.96 % of the floor mapped, 1329 pictures, 92 % of the reachable surfaces finished, no collision, **4 near-collisions**. Causes and numbers:
 [TEST_RESULTS.md](../TEST_RESULTS.md), section 5bw.
 
+**Factory again, with the rule for few photos, places from walls and the shorter end** (`n7_fast1`, wedge, GAZEBO-EXECUTED on 2026-12-24, one run, not yet checked in RViz by the owner): 516 s,
+454 photos, 595 m of way, no collision, 2 near-collisions. **8 of 9 checks: coverage 95.63 % instead of 98 %**, because the whole map is turned by 1.1 degrees; without the turn it is 99.6 %.
+Cause and numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5bx.
+
+**The same mission with the corrected direction of the map** (`n7_fast2`, GAZEBO-EXECUTED on 2026-12-24, one run, 9 of 9 checks, not yet checked in RViz by the owner): 98.79 % of the floor mapped,
+453 photos, 671 m, no collision, 1 near-collision. The map is straight (0.2 degrees). **Two things were not good:** 738 s instead of 516 s, because the robots kept driving to small rests, and
+4 m of wall behind the last rack are still without a photo: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5by.
+
+**With both corrected** (`n7_fast3`, GAZEBO-EXECUTED on 2026-12-25, one run, 9 of 9 checks, not yet checked in RViz by the owner): 565 s, 99.86 % of the floor mapped, 499 photos, 665 m, no collision,
+1 near-collision. A robot drove behind the last rack for the first time, and the wall there is complete. Still open: overlap 31 % instead of 25 %, most of it in the photo round, and 35 s for one useless last
+drive. Numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5bz.
+
 ## Limits
 
-- The end of the round comes late: in the warehouse the last 206 s brought only 3 % of the surfaces.
-- Open floor is not asked for. In the warehouse 7 m2 of it are missing in the 3D model.
-- The robots' positions drift by 0.15 m on average. That causes double walls in the map and most of the near-collisions.
-
+- The direction of the map comes from the start: each robot measures the walls once with its own gyro, the team takes the mean. A turn of the whole map of some tenths of a degree remains.
+- Within the map the robots' places are wrong by 0.04 to 0.08 m on average (0.15 to 0.2 m before the walls corrected them).
 - Gazebo pictures are cleaner than real ones: no blur, no noise, no changing light. A model trained only on them will not simply work on real pictures.
 - The camera mast has no body in the simulation. On a robot it must be light, stiff and measured exactly.
-- The camera of the factory runs is a typical one (`rgbd_mast`). The real robot gets an Intel RealSense D455: `--sensor d455`, numbers of its data sheet, run once in the warehouse
+- The camera of the factory runs is a typical one (`rgbd_mast`). The real robot gets an Intel RealSense D455: `--sensor d455`, numbers of its data sheet, run once in the warehouse and three times in the factory
   ([camera guide](../hardware/CAMERA.md)).
 - The exact depth exists only in the simulation.

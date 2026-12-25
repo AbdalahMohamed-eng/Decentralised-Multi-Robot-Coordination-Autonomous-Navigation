@@ -3,8 +3,8 @@
 How to put the depth camera on a robot, check it, take pictures and make the 3D hall.
 
 > **Never done with a real camera.** Tested in Gazebo: the start of a robot as below, one robot, with a stand-in for the camera driver (millimetres, lens data, another picture size,
-> errors in the depth): it drove and mapped ([5bs](../TEST_RESULTS.md)). That was with the assumed camera `rgbd_mast`. The numbers of the D455 (`d455_mast`) come from its data sheet
-> and have only been tested offline, **not yet in Gazebo**.
+> errors in the depth): it drove and mapped ([5bs](../TEST_RESULTS.md)). That was with the assumed camera `rgbd_mast`. The numbers of the D455 (`d455_mast`) come from its data sheet;
+> with them seven simulated robots mapped the warehouse once ([5bw](../TEST_RESULTS.md): no collision, 4 near-collisions).
 >
 > First read [LANGROBOT_REAL_ROBOT_READINESS.md](LANGROBOT_REAL_ROBOT_READINESS.md). **Without an emergency stop and without working ultrasonic sensors the robot must not drive.**
 

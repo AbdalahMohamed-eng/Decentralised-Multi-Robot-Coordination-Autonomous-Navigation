@@ -3,7 +3,9 @@
 One to seven robots take photos of a hall while they map it, and the photos become a 3D model of the hall. The branch builds on
 [`feature/depth-camera`](depth-camera.md) and also holds the camera of the real robot (Intel RealSense D455).
 
-![3D model of the factory from 3414 photos](../images/factory_3d_from_photos.jpg)
+![3D model of the factory from 499 photos](../images/factory_3d_fast3.jpg)
+
+*Run `n7_fast3`: seven robots, 565 s of simulated time, 499 photos, depth camera with the errors of a real one.*
 
 ## How it works
 
@@ -43,7 +45,12 @@ The same with the network:
 
 ## Results
 
-Photos: GAZEBO-EXECUTED on 2026-12-24, seven robots, two runs in the factory (one near-collision) and one in the warehouse (four), 9 of 9 checks each, no collisions. Not yet checked in RViz by the owner.
+**The newest version** (`n7_fast3`, GAZEBO-EXECUTED on 2026-12-25, one run, seven robots with the camera of the real robot, start as a wedge, factory): 565 s, 9 of 9 checks, 99.86 % of the
+floor mapped, 499 photos, no collision, one near-collision. Of the 3D model 99 % are right and 95 % of the hall is found. Not yet checked in RViz by the owner. Still open: 31 % of the floor was
+driven through by two or more robots, and the last 53 s after the photo round brought nothing. Numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5bz.
+
+The table holds the older runs with every photo saved: GAZEBO-EXECUTED on 2026-12-24, seven robots, two runs in the factory (one near-collision) and one in the warehouse (four), 9 of 9 checks
+each, no collisions. Not yet checked in RViz by the owner.
 The 3D models were calculated afterwards from these photos. "Right": the point is at most 10 cm from the true hall. "Found": this much of the hall has a point at most 10 cm away.
 
 | Photos | Distances from | Right | Found |
@@ -87,7 +94,7 @@ The branch contains all of [`feature/depth-camera`](depth-camera.md) (mapping wi
 |---|---|---|
 | Camera on a mast | one camera steers and takes the photos, 35 cm high, 15 degrees up | `config/sensors.yaml` (`rgbd_mast`, `d455_mast`) |
 | Reverse gear | a robot that cannot turn on the spot drives out of dead ends backwards | `legs.py`, `scripts/explorer.py` |
-| Direction and place | wheels and gyro; the walls in view correct the direction | `wallheading.py`, `scripts/wheel_gyro_odometry.py` |
+| Direction and place | wheels, gyro and the walls in view | `wallheading.py`, `wallplace.py`, `scripts/wheel_gyro_odometry.py` |
 | Errors of a real camera | the simulated depth gets the noise, holes and edges of a D455 | `camera_noise.py`, `scripts/depth_scan.py` |
 
 ### For the real robot
@@ -105,10 +112,12 @@ The branch contains all of [`feature/depth-camera`](depth-camera.md) (mapping wi
 |---|---|---|
 | `pictures` | false | take photos |
 | `picture_rule` | needed | `needed`: only photos that help; `all`: every photo, for training |
+| `picture_sides` | one_side | what a surface needs: see [Pictures](../features/pictures.md) |
 | `picture_step_m`, `picture_turn_deg` | 0.3, 15 | how often a robot looks at its camera picture |
 | `picture_depth` | auto | save the depth beside every photo; auto: only in the simulation |
 | `view_round`, `view_time_s` | true, 900 | drive to missing places after the exploration, at most so many seconds |
-| `wall_heading` | true | walls correct the direction |
+| `view_per_m`, `view_slow_s` | 0.5, 45 | a place must be worth its way; the mission ends when it becomes slow |
+| `wall_heading`, `wall_place` | true | walls correct the direction and the place |
 | `camera_noise` | false | errors of a real depth camera in the simulation |
 | `nav_reverse` | auto | allow driving backwards |
 
@@ -120,18 +129,17 @@ The branch contains all of [`feature/depth-camera`](depth-camera.md) (mapping wi
 
 ### Tests and decisions
 
-- Offline tests (no simulator): over 50 for the 3D part, about 100 for photos, cameras and driving. Start all with `./langrobot test`.
-- Every run with its numbers, also the failed ones: [TEST_RESULTS](../TEST_RESULTS.md), sections 5bl to 5bw.
+- Offline tests (no simulator): 54 for the 3D part, over 100 for photos, cameras and driving. Start all with `./langrobot test`.
+- Every run with its numbers, also the failed ones: [TEST_RESULTS](../TEST_RESULTS.md), sections 5bl to 5bx.
 - Why it is built this way: ADR [0005](../adr/0005-picture-cameras-and-picture-round.md) photos and picture round, [0006](../adr/0006-one-front-camera-on-a-mast.md) one camera on a mast,
   [0007](../adr/0007-reverse-gear-for-camera-robots.md) reverse gear, [0008](../adr/0008-depth-from-single-pictures-then-joining.md) depth from single photos,
-  [0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md) fewer photos.
+  [0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md) fewer photos, [0010](../adr/0010-positions-from-walls-and-shorter-missions.md) positions from walls, shorter missions,
+  [0011](../adr/0011-the-team-measures-the-wall-direction-together.md) the direction of the map.
 
 ## Limits
 
 - Everything is simulation. No real camera has been used yet.
 - The network was trained in one hall. In another one it loses shelves and other thin things.
 - The robots do not use the 3D model for driving.
-- The robots' positions drift by 0.3 to 0.4 m in a mission. The joining repairs most of it afterwards, not all.
-- The last part of a mission is slow, and the open floor is not asked for: in the warehouse 7 m2 of it are missing in the 3D model.
-- The warehouse run had no collision, but 4 near-collisions ([TEST_RESULTS](../TEST_RESULTS.md), 5bw).
+- Positions are wrong by some centimetres to a few decimetres; the joining repairs most of it afterwards, not all.
 Guides: [photos](../features/pictures.md), [2D to 3D](../features/2d-to-3d.md), [the models](../features/models.md), [the camera on a real robot](../hardware/CAMERA.md).
