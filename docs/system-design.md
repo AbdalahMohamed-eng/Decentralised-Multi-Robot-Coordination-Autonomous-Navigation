@@ -135,6 +135,7 @@ drive into something that layer 4 sees.
 | two robots face each other in an aisle | the higher number makes way | Gazebo |
 | planner finds no way around a parked robot | that robot moves | Gazebo |
 | late position transforms (computer too slow) | the run is marked invalid | Gazebo |
+| the description of the first robot gets lost (Gazebo then waits for ever: 4 of about 70 starts) | seen in the log at once, given up; robot1 is put in 15 s after the start instead of 5 | the case in Gazebo (`n7_fact_dc`), the answer on recorded logs |
 | simulator does not start | given up after 900 s wall, or 90 s after the simulated clock stops arriving; repeated at most twice | the repetition in Gazebo (2026-12-24), the 90 s not yet |
 | wrong input in the terminal | one sentence, exit code 2, nothing started | unit test |
 | formation does not fit | refused before the start | unit test |

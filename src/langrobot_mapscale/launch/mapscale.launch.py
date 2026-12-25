@@ -34,6 +34,8 @@ US_SENSORS = ['front', 'front_left', 'front_right', 'rear', 'rear_left', 'rear_r
               'rear_outer_right']
 # Environment of every measured run (same for every team size; REPORT.md, "Reduced stack"):
 SPAWNER_TRIES = 3
+FIRST_ROBOT_S = 15.0       # [s] wall, until robot1 is put into Gazebo: by then the first 25 programs have found each other. At 5 s the answer with its
+#                            description was lost in 4 of about 70 starts and Gazebo stood still (eval/rviz_check.sh, lost_answer). NOT PROVEN to be enough
 NAV_STAGGER_S = 15.0       # between Nav2 bring-ups of consecutive robots (was 4.0)
 BOND_TIMEOUT_S = 120.0     # Nav2 lifecycle manager bond timeout (was 30.0); Humble has no separate service timeout
 LIDAR_SAMPLES = 360        # unchanged; 180 was tried and left map gaps wider than the frontier code closes
@@ -637,7 +639,7 @@ def setup(context):
                             '-R', '0', '-P', '1.5708', '-Y', '1.5708'])]))
     # robots come up one after another: two controller managers loading at once in one Gazebo fail
     if with_gazebo:
-        actions.append(TimerAction(period=8.0 if gui else 5.0, actions=[spawns[0]]))
+        actions.append(TimerAction(period=FIRST_ROBOT_S, actions=[spawns[0]]))
     taken_cost = float(own_floor) if lc('taken_cost') == 'auto' else float(lc('taken_cost'))
     alloc_params = {'joint_tours': joint, 'quick_goals': quick, 'claim_radius': float(lc('claim_radius')), 'gain_weight': float(lc('gain_weight')),
                     'gain_discount': lc('gain_discount') == 'true',

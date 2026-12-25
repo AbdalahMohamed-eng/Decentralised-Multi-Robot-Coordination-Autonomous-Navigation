@@ -98,6 +98,9 @@ python3 -u "$PKG/eval/record.py" "$OUT" "$N" $([ "${BANDWIDTH:-0}" = 1 ] && echo
 [ -n "${FAIL:-}" ] && { echo "injected failure: $FAIL" >> "$OUT/meta.txt"; python3 "$PKG/eval/inject_failure.py" "$OUT" ${FAIL/@/ } & }
 SHOT_S=${SHOT_S:-120} next_shot=$SHOT_S
 field() { python3 -c 'import json,sys; v=json.load(open(sys.argv[1])).get(sys.argv[2]); sys.exit(v in (None, ""))' "$OUT/run.json" "$1" 2>/dev/null; }
+# gz_ros2_control asks for the description of a robot once and waits for ever. robot_state_publisher drops the answer when it has not found the asker's
+# connection within 0.1 s: 4 of about 70 starts until 2026-12-25, always robot1, and nothing else ever wrote this line
+lost_answer() { grep -q 'failed to send response to /robot[0-9]*/robot_state_publisher/get_parameters' "$1" 2>/dev/null; }
 start=$SECONDS audited=0 rc=0
 while ! field result; do
   el=$((SECONDS - start))
@@ -105,6 +108,8 @@ while ! field result; do
   # a healthy start takes at most 187 s wall (25 runs of 2026-12-22); n7_rel_r15 stood still for ever: gz_ros2_control lost the answer to
   # its request for robot1's description and blocked Gazebo. sequence.sh starts the run again on exit status 4. Longer than that, because a robot whose
   # SLAM does not start is helped first (slam_guard.py, up to 120 s wall) and after start_timeout_s (60 s simulated, about 430 s wall) the others start
+  if ! field t_start && lost_answer "$OUT/launch.log"; then
+    echo "team never started: the description of a robot got lost on its way, Gazebo waits for it for ever" | tee -a "$OUT/meta.txt"; rc=4; break; fi
   if ! field t_start && [ $el -gt "${START_WAIT_S:-900}" ]; then echo "team never started" | tee -a "$OUT/meta.txt"; rc=4; break; fi
   # truth.csv is written at every step of the simulated clock from the first second on: when it stands, the start is lost, no need to wait longer
   if ! field t_start && [ "$(wc -l 2>/dev/null < "$OUT/truth.csv" || echo 0)" -gt 1 ] && [ $(($(date +%s) - $(stat -c %Y "$OUT/truth.csv"))) -gt "${CLOCK_WAIT_S:-90}" ]; then

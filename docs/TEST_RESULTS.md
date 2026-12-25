@@ -1809,6 +1809,18 @@ Research and code audit: [report](research/team-exploration-2026-12-25/report.md
 - **Not tested:** SLAM errors, computing time and Nav2 together with the short stops. That needs Gazebo.
 - Tests: 860 + 379 + 63 + 56 = 1358 passed (joint_plan/tests.txt), ruff clean.
 
+## 5ci. The code of 5ch in the factory, double column (n7_fact_dc) — VOID, the simulation never started (2026-12-25)
+
+Command: `START_TRIES=0 ./langrobot explore --robots 7 --distance 1 --formation double_column --world factory --sensor d455 --pictures --time 900 --name n7_fact_dc` in clean_dev (commit 605e6e4, clean tree).
+Evidence: validation_logs/20261225/sector_division/n7_fact_dc (launch.log line 237, meta.txt). **No robot moved and no simulated time passed, so this says nothing about the code of 5ch.**
+
+- Gazebo's controller plugin (gz_ros2_control) asks once for the description of robot1 and then waits for ever. The answer was sent before the connection to the asker was complete, and dropped:
+  "failed to send response to /robot1/robot_state_publisher/get_parameters (timeout): client will not receive response". Gazebo stood still from then on (0.2 s of computing in 8 s, no clock).
+- The same line is in the logs of the three earlier starts that ended like this (n7_rel_r15, n7_rgbd_wedge_w3_nostart1, n7_pictures_front2_nostart1) and in none of the other 95 logs. The code of 5ch had not run yet.
+- The automatic second start was switched off for this run, because the owner allowed one run.
+- **Corrected:** the run script recognises that line at once (it had waited up to 900 s; tested on the 99 recorded logs). robot1 is put into the simulation 15 s after the start instead of 5, so that the
+  programs have found each other. Whether that is enough is **not proven**; that needs starts of Gazebo.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
