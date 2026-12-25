@@ -101,6 +101,13 @@ field() { python3 -c 'import json,sys; v=json.load(open(sys.argv[1])).get(sys.ar
 # gz_ros2_control asks for the description of a robot once and waits for ever. robot_state_publisher drops the answer when it has not found the asker's
 # connection within 0.1 s: 4 of about 70 starts until 2026-12-25, always robot1, and nothing else ever wrote this line
 lost_answer() { grep -q 'failed to send response to /robot[0-9]*/robot_state_publisher/get_parameters' "$1" 2>/dev/null; }
+# Fast DDS deleted the message box of a program that is running: it hears nothing any more (n7_fact_dc2 2026-12-25: the allocator). All 6 runs with
+# this line were lost, none of about 95 others has it (langrobot_mapscale/dds_numbers.py)
+lost_box() { grep -q 'Failed init_port fastrtps_port' "$1" 2>/dev/null; }
+# nobody got a job although the mission has been running for $2 s. In 44 runs the first job came after 20 s at the latest
+no_job() { python3 -c 'import json,sys
+d = json.load(open(sys.argv[1]))
+sys.exit(not (d["t_start"] is not None and d["t_end"] - d["t_start"] > float(sys.argv[2]) and not d["messages_published"]["assign"]))' "$1/run.json" "$2" 2>/dev/null; }
 start=$SECONDS audited=0 rc=0
 while ! field result; do
   el=$((SECONDS - start))
@@ -110,6 +117,10 @@ while ! field result; do
   # SLAM does not start is helped first (slam_guard.py, up to 120 s wall) and after start_timeout_s (60 s simulated, about 430 s wall) the others start
   if ! field t_start && lost_answer "$OUT/launch.log"; then
     echo "team never started: the description of a robot got lost on its way, Gazebo waits for it for ever" | tee -a "$OUT/meta.txt"; rc=4; break; fi
+  if ! field t_start && lost_box "$OUT/launch.log"; then
+    echo "team never started: a program lost its message box (Failed init_port in launch.log)" | tee -a "$OUT/meta.txt"; rc=4; break; fi
+  if no_job "$OUT" "${JOB_WAIT_S:-60}"; then
+    echo "team never started: no robot got a job in the first ${JOB_WAIT_S:-60} s of the mission" | tee -a "$OUT/meta.txt"; rc=4; break; fi
   if ! field t_start && [ $el -gt "${START_WAIT_S:-900}" ]; then echo "team never started" | tee -a "$OUT/meta.txt"; rc=4; break; fi
   # truth.csv is written at every step of the simulated clock from the first second on: when it stands, the start is lost, no need to wait longer
   if ! field t_start && [ "$(wc -l 2>/dev/null < "$OUT/truth.csv" || echo 0)" -gt 1 ] && [ $(($(date +%s) - $(stat -c %Y "$OUT/truth.csv"))) -gt "${CLOCK_WAIT_S:-90}" ]; then
