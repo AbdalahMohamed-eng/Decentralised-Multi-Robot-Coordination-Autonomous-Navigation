@@ -6,14 +6,14 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git. Paths below that start with `validation_logs/` are there.
 - **On GitHub:** `feature/2d-to-3d` has this code, the documents and the results up to `n7_ware2`. The commit numbers below are those of the local branch; GitHub has the same content in fewer commits.
 
-## Newest state (evening), before the older text below
+## Newest state (20:30), before the older text below
 
-- GitHub, `feature/2d-to-3d`: everything up to the results of `n7_ware_v1` (5ce). **Only local:** the correction of the gaps and the slow end (5cf).
-- Gazebo: `n7_ware_v1`, warehouse, V (5ce): COMPLETED, 416 s, 198 photos, overlap 20.6 %, 9 of 9 checks, no jam. Owner's RViz check open.
-- Offline (5cf): robots look into gaps they had given up. On the recorded maps the missing floor falls from 2.0 to 0.6 and from 1.9 to 0.4 m2. The simulated missions do not show it.
-  The wait at the end is 10 s shorter; the whole mission 7 s with sd 14 s, so not proven.
-- Open: this code has not run in Gazebo; the factory has not run since `n7_fast3`; earlier offline photo numbers were made with a wrong heading in fastsim.
-- Next, with the owner's OK only: one Gazebo run in the warehouse with the V start, to compare with `n7_ware_v1`. No push without an OK.
+- GitHub, `feature/2d-to-3d`: everything up to the results of `n7_ware_v1` (5ce). **Only local:** the correction of the gaps and the slow end (5cf) and the run `n7_ware_v2` (5cg).
+- Gazebo: `n7_ware_v2`, warehouse, V, with the correction (5cg): COMPLETED, 402 s, 198 photos, **8 of 9 checks, 1 near-collision (0.039 m)**. robot4 never got a map and did nothing, so the
+  comparison with `n7_ware_v1` is not valid. Owner's RViz check open for this run, `n7_ware2` and `n7_ware_v1`.
+- Open: (1) no start check that every robot has a map, and goals go to a robot that cannot plan; (2) the gap looks come too late, one cause found (`dispatch_gaps` asks only the robot that
+  waited longest); (3) near-collision of robot1 while reversing; (4) the list of narrow aisles is not recorded; (5) factory not run since `n7_fast3`.
+- Next: correct 1, 2 and 4 offline, tested on the recording of `n7_ware_v2`. The permitted run is used: another Gazebo run and every push need the owner's OK.
 
 ## Done last
 

@@ -1732,6 +1732,42 @@ as the target (80 % of it was inside the pallets).
 
 Tests: 802 (mapping) + 379 (formation) + 63 (3D) + 56 (command) passed, ruff clean. The new tests fail on 3f59e7c, some only because it lacks the functions they call.
 
+## 5cg. The corrections of 5cf in the warehouse, V formation (n7_ware_v2) — GAZEBO-EXECUTED, headless, COMPLETED by itself, **8 of 9 checks, 1 near-collision; robot4 had no map, so NOT a valid comparison** (owner's RViz check open) (2026-12-25)
+
+Command: `./langrobot explore --robots 7 --distance 1 --formation v --world warehouse --sensor d455 --pictures --time 900 --name n7_ware_v2` in clean_dev (commit 6626b93, clean tree, installed code the same). One run.
+The manifests of n7_ware_v1 and n7_ware_v2 differ only in commit, time and computer load.
+Evidence: validation_logs/20261225/sector_division/n7_ware_v2; scripts and output: validation_logs/20261225/n7_ware_v2_check.
+
+**robot4 was out from the first second.** Its slam_toolbox started, but never took in a scan (no "Registering sensor", no message in its log until the stop), so `map -> robot4/odom` never existed.
+Nav2 refused all 22 goals it got ("no Nav2 path"), it took no photo, and its map could not be saved: that is the failed check. Its scans were published: the merger skipped 2035 of them for want of
+a position. n7_fast3, n7_ware2 and n7_ware_v1 did not have this. Why slam_toolbox got nothing is **not known**; the code of 5cf does not touch it. Two faults of ours let it pass:
+nothing checks at the start that every robot has a map, and the allocator went on giving goals to a robot that cannot plan.
+
+| | n7_ware_v1 (3f59e7c, 7 robots) | n7_ware_v2 (6626b93, 6 robots at work) |
+|---|---|---|
+| Mission time | 416 s | 402 s |
+| 95 % of the floor known after | 173 s | 198 s |
+| Last exploring goal to the end | 83 s | 73 s |
+| Way of the team | 448 m | 435 m |
+| Pictures | 198 | 198 |
+| Floor mapped / not mapped | 99.47 % / 2.20 m2 | 99.60 % / 1.65 m2 |
+| Floor squares driven by two or more robots | 20.6 % | 18.6 % |
+| Collisions, near-collisions, least gap | 0, 0, 0.103 m | 0, **1, 0.039 m** |
+| Camera position error, mean | 0.054 m | 0.096 m |
+| 3D, depth camera with errors, 10 cm: right / found (*) | 96.8 / 93.3 % | 87.2 / 89.2 % |
+| 3D, colour photos and 2D map: right / found (*) | 79.5 / 65.9 % | 73.7 / 61.5 % |
+
+(*) Same converter and same hall: as in 5ce, with the photos of n7_ware_v2 added to the hall.
+
+- **The gap looks did not do their job.** Two were sent, both too late (392 and 394 s, the photo round ended at 395 s). One was blocked by robot2. The other succeeded at (12.2, -1.2), which is a low
+  box, not floor. The 0.55 m2 less unmapped floor therefore does **not** come from the fix.
+- **One cause is found** (offline replay, hog.py): `dispatch_gaps` asks one robot per second, always the one that has waited longest. When that one is too far away or a teammate is nearer, nobody
+  else is asked. From 345 s on 7 to 8 given-up gaps could be reached; the rule asked 3 of 7 robots. With a queue (who was asked goes to the back) the replay gives 4 looks instead of 2, the
+  first at 347 instead of 356 s. It does not explain why Gazebo had none before 392 s: the list of narrow aisles, near which no look is allowed, was not recorded.
+- **Near-collision:** robot1, 270 s, reversing at 0.25 m/s on an exploring drive; its front right corner passed a thing at (17.5, 1.0) with 0.039 m (limit 0.10), for about 2 s. Not a gap look.
+- **3D is worse** although the number of photos is the same: the cameras' believed positions are 0.096 instead of 0.054 m off. With that shift taken out the model without camera errors is right
+  to 5 cm for 99 %. Why the positions are worse was not looked into. No robot is left in the models.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
