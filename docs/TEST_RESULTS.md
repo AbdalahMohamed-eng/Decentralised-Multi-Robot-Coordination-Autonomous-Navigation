@@ -1685,6 +1685,53 @@ photos show, n7_ware_v1 has 97.7 / 96.4 % (depth camera) and 80.7 / 81.1 % (colo
 - **Open: slow end.** Last exploring goal at 345 s, last photo at 394 s, end at 428 s. The planner found no way to one last place, and nobody could reach the rest: 17 s until the round was over, 10 s until the stop.
 - No robot is left in the 3D models. The object with wheels at (2.8, 1.0) belongs to the simulated hall.
 
+## 5cf. Gaps between the pallets and the slow end of 5ce — PLANNED (offline: recorded maps and eval/fastsim.py), NOT RUN IN GAZEBO (2026-12-25)
+
+Evidence: validation_logs/20261225/gaps_and_end (README.md there lists the files).
+
+**What was missing.** About 1.6 m2 of real floor in each run (`n7_ware2` 1.89 m2, `n7_ware_v1` 2.20 m2 in 5cc and 5ce; the other 0.3 and 0.6 m2 are low boxes at (12.1, -1.2), (20.3, 4.1) and
+(7.2, -4.7) that the true map does not have). Most of it is the cross aisle between the pallets, 0.87 m wide. Two causes:
+the robots looked past the gap (a goal had to see its edge, not the floor in it), and slam_toolbox takes a picture into the map only after 0.5 m or 0.5 rad of motion, so the view at the goal was lost.
+Two places were in view for 2 to 4 s and still stayed unknown: not explained.
+
+**Changes.** (1) When a robot has nothing left to explore it gives each given-up gap one look, from a place within 3.5 m that sees most of the floor in it, and then creeps on 0.7 m
+(`dispatch_gaps`, `alloc.look_into`, `alloc.pocket`). (2) The photo round ends after 30 s with less than 1 % progress (45 s before), and as soon as every robot was asked and none can reach a place.
+(3) `fastsim.py`: a robot now arrives with the heading of its goal (see below).
+
+**Gaps, on the maps recorded in Gazebo.** `continue_map.py` goes on from the last exploring goal; missing real floor [m2]. The camera is computed on the true hall, heading error sd 12 deg:
+
+| | before the looks | old places | old places + creep | **new places + creep** | way of the looks |
+|---|---|---|---|---|---|
+| `n7_ware2` (291 s), range 4 / 6 m | 2.00 | 1.37 / 1.34 | 0.89 / 0.83 | **0.62 / 0.60** | 16 m |
+| `n7_ware_v1` (345 s), range 4 / 6 m | 1.86 | 1.67 / 1.16 | 1.53 / 1.04 | **0.37 / 0.33** | 29 m |
+
+Old and new: 10 repeats, but 6 for the new places of `n7_ware_v1`; with creep 5. Only the heading error differs between repeats: two maps, not ten. The replay lets every drive succeed and every
+seen cell into the map, so the gain in Gazebo will be smaller.
+
+**Whole missions, offline.** Seven starts (warehouse: diamond 3, V 1, double column 1; factory: wedge 2), old code 3f59e7c against the new one, both with the corrected fastsim:
+
+| Mean of 7 | old | new | difference (sd) |
+|---|---|---|---|
+| Mission time | 399 s | 392 s | -7 s (14), 5 of 7 faster |
+| Wait after the last goal | 18.8 s | 8.3 s | -10.5 s (6.4) |
+| Way of the team | 413 m | 422 m | +9 m (14) |
+| Overlap | 20.3 % | 21.5 % | +1.2 points (2.0) |
+| Photos | 216 | 217 | +1 (4) |
+| Not mapped | 9.66 m2 | 9.61 m2 | no change |
+| Collisions | 0 | 0 | |
+
+- **The missions do not show the gain at the gaps.** 18 looks were sent, 5 were refused and 1 blocked. Added up over the looks, 7.7 m2 were missing there before and 5.8 m2 at the end, but the total did not
+  change. In the mission looked at in detail (V) 7.8 of 8.6 m2 are thin edges that fastsim marks as part of things, not gaps.
+- **The shorter end is real, the shorter mission is not proven:** 7 s with sd 14 s. The replay of the two Gazebo runs gives 46 and 30 s, with 0.9 and 0.7 % less of the surfaces finished; 10 logs: 1.0 % less.
+
+**fastsim was wrong until today.** Its robots arrived 69 deg off the goal heading in the median (small hall); in Gazebo it is 7 to 14 deg, 1 of 269 goals more than 40. Now 10, at most 11. Earlier
+offline numbers for photos and coverage (up to 5cd) were made with that error. They are not repeated here.
+
+**Tried and dropped:** the better places already while exploring (no more coverage, one factory start 118 to 175 s longer); finer map steps in fastsim, 0.25 m (no gain); all unknown floor within 1.2 m
+as the target (80 % of it was inside the pallets).
+
+Tests: 802 (mapping) + 379 (formation) + 63 (3D) + 56 (command) passed, ruff clean. The new tests fail on 3f59e7c, some only because it lacks the functions they call.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
