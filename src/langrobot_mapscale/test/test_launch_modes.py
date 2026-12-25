@@ -393,6 +393,33 @@ def test_a_team_of_seven_stays_below_the_limit_of_the_message_library(sensor):
     assert len(lasting) <= 88, len(lasting)
 
 
+def boxes(monkeypatch, **args):
+    """[(executable, participant number)] of all programs of a launch."""
+    seen, real = [], Node.__init__
+
+    def note(self, **kw):
+        real(self, **kw)
+        with open(kw['additional_env']['FASTRTPS_DEFAULT_PROFILES_FILE']) as fh:
+            seen.append((kw['executable'], int(re.search('<participantID>([0-9]+)<', fh.read())[1])))
+    with monkeypatch.context() as m:
+        m.setattr(Node, '__init__', note)
+        build(**args)
+    return seen
+
+
+def test_no_program_of_a_launch_inherits_the_message_box_of_another(monkeypatch):
+    """n7_fact_dc2 2026-12-25: the allocator took the box of the controller spawner that had just ended, heard nothing, and no robot got a job."""
+    monkeypatch.setenv('FASTRTPS_DEFAULT_PROFILES_FILE', os.path.join(HERE, '..', 'config', 'dds_one_computer.xml'))
+    seen = boxes(monkeypatch, mode='sim', n=7, sensor='d455_mast', strategy='sector_division', layout='formation:double_column:1@4,5,0', world='depot',
+                 pictures='true')
+    numbers = [n for _, n in seen]
+    assert len(set(numbers)) == len(numbers) and {'spawner', 'create', 'allocator.py', 'async_slam_toolbox_node'} <= {e for e, _ in seen}
+    assert max(numbers) <= 119 - 5                       # some are left for programs that are started again
+    monkeypatch.delenv('FASTRTPS_DEFAULT_PROFILES_FILE')         # a real robot has no message profile
+    seen = boxes(monkeypatch, mode='robot', robot='robot2', **TEAM)
+    assert len({n for _, n in seen}) == len(seen) > 5
+
+
 def test_the_simulated_d455_has_its_lenses_beside_each_other():
     m = importlib.util.module_from_spec(SPEC)
     SPEC.loader.exec_module(m)

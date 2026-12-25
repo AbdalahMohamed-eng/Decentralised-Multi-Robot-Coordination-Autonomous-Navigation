@@ -25,7 +25,7 @@ install(PROGRAMS scripts/explorer.py scripts/merger.py scripts/coordinator.py sc
   scripts/ultrasonic_serial.py langrobot_mapscale/usonic.py scripts/imu_bias.py scripts/wheel_gyro_odometry.py langrobot_mapscale/deadreckon.py
   langrobot_mapscale/wallheading.py langrobot_mapscale/wallplace.py langrobot_mapscale/gyrobias.py langrobot_mapscale/slip.py langrobot_mapscale/arrival.py langrobot_mapscale/legs.py langrobot_mapscale/curves.py scripts/depth_scan.py scripts/static_frames.py langrobot_mapscale/depthscan.py langrobot_mapscale/calibration.py langrobot_mapscale/camera_noise.py langrobot_mapscale/health.py
   scripts/picture_recorder.py langrobot_mapscale/pictures.py scripts/view_planner.py langrobot_mapscale/views.py
-  scripts/slam_guard.py langrobot_mapscale/slam_watch.py langrobot_mapscale/tours.py
+  scripts/slam_guard.py langrobot_mapscale/slam_watch.py langrobot_mapscale/tours.py langrobot_mapscale/dds_numbers.py
   DESTINATION lib/${PROJECT_NAME})
 
 ament_package()

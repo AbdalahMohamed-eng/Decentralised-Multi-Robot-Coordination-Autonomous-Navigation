@@ -26,7 +26,7 @@ from launch.actions import (DeclareLaunchArgument, ExecuteProcess, IncludeLaunch
 from launch.event_handlers import OnProcessExit
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
-from launch_ros.actions import Node
+from launch_ros.actions import Node as RosNode
 from launch_ros.descriptions import ParameterFile
 from nav2_common.launch import RewrittenYaml
 
@@ -81,6 +81,19 @@ RPP = {'plugin': 'nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitCo
        'use_regulated_linear_velocity_scaling': True, 'use_cost_regulated_linear_velocity_scaling': False,
        'regulated_linear_scaling_min_radius': 0.9, 'regulated_linear_scaling_min_speed': 0.1,
        'use_rotate_to_heading': False, 'allow_reversing': False}
+
+
+class Node(RosNode):
+    """A program with a message box of its own: one that inherits the box of a program that has ended can stay deaf (langrobot_mapscale/dds_numbers.py)."""
+    numbers = None             # dds_numbers.Numbers of this launch
+
+    def __init__(self, *, additional_env=None, **kw):
+        if Node.numbers:
+            own, numbers = Node.numbers.env(), Node.numbers
+            additional_env = {**(additional_env or {}), **own}
+            if kw.get('respawn') and 'on_exit' not in kw:
+                kw['on_exit'] = lambda _event, _context: numbers.renew(*own.values()) and None        # before it is started again
+        super().__init__(additional_env=additional_env, **kw)
 
 
 def nav_params(base, ns, allow_unknown=False, map_topic='/map', nav_speed=RPP['desired_linear_vel'], team_map=False,
@@ -373,6 +386,7 @@ def setup(context):
     if hardware and use_sim:
         raise RuntimeError('hardware:=true needs use_sim_time:=false')
     sys.path.insert(0, os.path.join(get_package_prefix('langrobot_mapscale'), 'lib', 'langrobot_mapscale'))
+    import dds_numbers
     import interrobot
     import layouts
     import logic
@@ -399,6 +413,7 @@ def setup(context):
     desc = get_package_share_directory('ackermann_description')
     out_dir = os.path.expanduser(lc('out_dir'))
     tmp = tempfile.mkdtemp(prefix='langrobot_mapscale_')
+    Node.numbers = dds_numbers.Numbers(os.environ.get(dds_numbers.ENV), os.path.join(tmp, 'dds'))
     world, wname = resolve_world(lc('world') or 'factory', share, bringup)
     wcfg = layouts.load(os.path.join(share, 'config', 'worlds.yaml'))
     # a world without an entry can be explored too: only the overhead video camera and the RViz view need the entry
