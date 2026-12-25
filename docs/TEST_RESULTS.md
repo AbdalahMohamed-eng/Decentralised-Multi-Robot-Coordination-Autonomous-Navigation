@@ -1768,6 +1768,47 @@ nothing checks at the start that every robot has a map, and the allocator went o
 - **3D is worse** although the number of photos is the same: the cameras' believed positions are 0.096 instead of 0.054 m off. With that shift taken out the model without camera errors is right
   to 5 cm for 99 %. Why the positions are worse was not looked into. No robot is left in the models.
 
+## 5ch. One plan for the whole team, short stops, and the defects of the code audit — PLANNED (offline: recorded runs, eval/fastsim.py, real ROS without Gazebo) (2026-12-25)
+
+Evidence: validation_logs/20261225/ joint_plan (missions, cmp.py), reverse_guard, gyro_study, photo_study, loss_study, allocator_realtime, start_check. Decision: [ADR 0013](adr/0013-one-plan-for-the-team-and-short-stops.md).
+Research and code audit: [report](research/team-exploration-2026-12-25/report.md).
+
+**Corrected, each with a test that fails with the old code**
+
+| Defect | Where it was seen | Now |
+|---|---|---|
+| A robot whose SLAM takes in no scan calls itself ready and gets goals | Gazebo, n7_ware_v2 robot4 (3 of 66 runs of seven robots) | its SLAM is started again before the mission; without a map it is not ready and gets no goals |
+| Driving backward watched one point behind the middle | Gazebo, n7_ware_v2: 0.039 m from a post that had been on the map for 30 s | the whole outline is checked. Replay of 213 backward drives: ends that one 0.15 m before the post and 9 others, 5 of them needlessly |
+| Only the robot that had waited longest was asked for a look into a gap | Gazebo, n7_ware_v2: 3 of 7 robots | every free robot in turn |
+| A goal taken back before Nav2 accepted it was driven to its end | code | cancelled as soon as Nav2 answers |
+| When the SLAM or the odometry stopped, the old position was sent as a new one | code | last correction and odometry; without odometry nothing |
+| The start-up drive waited for ever without a scan; the team waited for ever for a robot that was not ready | code | 40 s; 60 s |
+| An explorer that hangs while its position goes on kept its goal for 180 s | code | lost after 24 s |
+| The photo round ended while a robot still drove to a frontier | Gazebo, n7_fast2 and n7_ware_v2 | it waits for it |
+| A second robot was sent for surfaces that a teammate was on its way to | recorded runs | left out |
+| A given-up frontier stayed closed when it grew | recorded: 7.5 m long, 14 m2 behind it | offered again after 1 m of growth |
+| The division program ended when the leader drove back past the start | offline mission | corrected |
+
+**Missions**, seven robots with the camera, the same four starts (factory double column and warehouse V, two seeds each), mean:
+
+| | Before: the fixes of the first three rows only | All, without joint plan | All (N5) |
+|---|---|---|---|
+| Mission | 419 s | 366 s | 324 s |
+| Way of all robots | 441 m | 450 m | 384 m |
+| Floor squares driven by two or more robots | 23.3 % | 20.1 % | 14.8 % |
+| Photos | 223 | 233 | 225 |
+| Outline with at least one photo | 86.7 % | 85.7 % | 89.6 % |
+
+0 contacts in all missions. Two more factory starts with the final code: 375 s and 18.8 % (double column, third seed), 402 s and 20.4 % (wedge).
+
+- **The number of photos is the same.** It follows from the surfaces. The recorded runs need 13 to 14 % fewer photos at most for the same finished surfaces. Saving only photos with five or more new pieces
+  would save 30 % and lose 3 to 5 points of the outline: not done.
+- **Correction of 5bz:** the 31.4 % overlap of n7_fast3 was counted from every recorded position. At one position every 0.5 s, as for all later runs, it is **29.9 %**.
+- **Real ROS without Gazebo:** all programs of the station and of one robot start and stop (start_check). The first version of the new allocator would not have started: it declared one setting twice, which the
+  offline simulator did not notice. A test covers all programs now. The allocator needs 0.4 s per decision on average, 0.9 s at most (allocator_realtime).
+- **Not tested:** SLAM errors, computing time and Nav2 together with the short stops. That needs Gazebo.
+- Tests: 860 + 379 + 63 + 56 = 1358 passed (joint_plan/tests.txt), ruff clean.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.

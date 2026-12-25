@@ -34,13 +34,15 @@ If the station fails the robots stop, as before. The four safety layers are unch
 ## What the tests show
 Seven robots with the camera, four starts each (factory, double column, and warehouse, V; two seeds), means:
 
-| | Fixes only, long stops | + joint tours, long stops | + short stops and audit fixes, without tours | All (chosen) |
+| | Fixes only, long stops | Joint tours, long stops | Fixes, short stops and audit fixes, no tours | All (chosen) |
 |---|---|---|---|---|
 | Mission | 419 s | 420 s | 366 s | **332 s** |
 | Way of all robots | 441 m | 420 m | 450 m | **387 m** |
 | Floor driven by two or more robots | 23.3 % | 20.5 % | 20.1 % | **15.0 %** |
 | Photos | 223 | 224 | 233 | 225 |
 | Outline with a photo | 86.7 % | 90.0 % | 85.7 % | 89.6 % |
+
+The table is without point 4, which came last: with it 324 s, 384 m, 14.8 %, 225 photos and the same outline. In six missions it saved 27 s once and 6 s once, and the others took 0 to 3 s longer.
 
 No contact in any mission. The short stops bring the time, the tours the way and the overlap. The number of photos does not change: it depends on the surfaces, not on the order.
 
