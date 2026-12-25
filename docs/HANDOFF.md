@@ -4,7 +4,8 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 
 - **Code:** local branch `claude/complete-project` (worktree `~/ackermann_ws/clean_dev`).
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git.
-- **On GitHub:** `feature/2d-to-3d` ends with the results of `n7_ware_v1` (5ce). Everything from `4fab3cf` on (5cf to 5ck) is **only local**.
+- **On GitHub:** `feature/2d-to-3d` has all of this, up to the results of `n7_fact_dc3` (5ck), pushed on 2026-12-26. `main` is unchanged. Commit numbers in the documents are those of the local branch;
+  on GitHub the same commits have other numbers, because `CLAUDE.md` is not there.
 
 ## Done last
 
@@ -51,5 +52,4 @@ None of these counts as verified before that: `n7_fast3`, `n7_ware2`, `n7_ware_v
 ## Exact next step
 
 1. The owner looks at `n7_fact_dc3`: `validation_logs/20261226/sector_division/n7_fact_dc3/map.png` and `hall_3d/sensor_camera_errors_20261226_014634/hall.ply`, and the run in RViz.
-2. With the owner's yes: push the local commits to `feature/2d-to-3d`.
-3. With another yes: the same run with the wedge, to separate the code from the formation. **No Gazebo run starts without telling the owner first.**
+2. With the owner's yes: the same run with the wedge, to separate the code from the formation. **No Gazebo run starts without telling the owner first.**
