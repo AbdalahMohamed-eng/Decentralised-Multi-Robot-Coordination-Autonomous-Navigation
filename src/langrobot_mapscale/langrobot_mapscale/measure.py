@@ -247,11 +247,14 @@ class TrainCreep:
 
     def __init__(self, max_m: float = DEFAULT_MAX_RUN_M, timeout_s: float = DEFAULT_RUN_TIMEOUT_S,
                  hold_s: float = DEFAULT_REVERSE_HOLD_S, margin_m: float = None, speed: float = logic.CREEP_SPEED,
-                 direction: int = -1, keep_clear_m: float = None):
+                 direction: int = -1, keep_clear_m: float = None, turn_room_m: float = 0.0):
         if min(max_m, timeout_s, hold_s, speed) <= 0 or direction not in (1, -1):
             raise ValueError('creep parameters out of range')
         if keep_clear_m is not None and keep_clear_m < 0:
             raise ValueError('keep_clear_m must be >= 0')
+        if turn_room_m < 0:
+            raise ValueError('turn_room_m must be >= 0')
+        self.turn_room_m = turn_room_m
         self.direction = direction
         self.max_m, self.timeout_s, self.hold_s, self.speed = max_m, timeout_s, hold_s, speed
         self.margin_m = logic.creep_margin(speed) if margin_m is None else margin_m
@@ -260,14 +263,17 @@ class TrainCreep:
         # 0.7 m, so it was boxed in for the rest of the run (17 goals 'no Nav2 path').
         if keep_clear_m is not None and direction < 0:
             self.margin_m = max(self.margin_m, keep_clear_m)
-        self.t0 = self.blocked_since = self.why = None
+        self.t0 = self.blocked_since = self.why = self.wall_since = None
         self.no_room = None                    # (t, free) since when the free distance has not changed
 
-    def step(self, t: float, moved_m: float, free_behind_m: float, stop_left_m: float = None):
+    def step(self, t: float, moved_m: float, free_behind_m: float, stop_left_m: float = None, fixed_m: float = math.inf):
         """Linear velocity to command now (sign = direction, 0.0 = hold), or None when the creep has ended.
         free_behind_m: free travel in the creep's direction (the name is from the reverse case). stop_left_m:
         distance still to go to the robot's creep stop (its region, sector_division.DivisionPlan.creep_stops);
-        <= 0 ends the creep 'region_reached'; None = no stop."""
+        <= 0 ends the creep 'region_reached'; None = no stop.
+        fixed_m: free travel up to the next thing that is no teammate. It will not drive away, so turn_room_m is kept in front of it. n7_fast3
+        2026-12-25: robot3 stopped 0.43 m before a rack, tried for 35 s to turn there and passed its corner with 0.05 m; 12 of 17 starts in the
+        factory ended like that."""
         if self.why is not None:
             return None
         if stop_left_m is not None and stop_left_m <= 0.0:
@@ -281,13 +287,17 @@ class TrainCreep:
         if moved_m >= self.max_m:
             self.why = 'max_run'
             return None
-        if free_behind_m - self.margin_m > REVERSE_MOVED_M:
+        self.wall_since = None if fixed_m > self.turn_room_m else t if self.wall_since is None else self.wall_since
+        if free_behind_m - self.margin_m > REVERSE_MOVED_M and self.wall_since is None:
             self.blocked_since = None
             return self.direction * self.speed
         if self.blocked_since is None:
             self.blocked_since = t
         if moved_m >= REVERSE_MOVED_M and t - self.blocked_since >= self.hold_s:
             self.why = 'space_ends'
+            return None
+        if self.wall_since is not None and t - self.wall_since >= self.hold_s:       # it started there: no teammate will drive out of the way
+            self.why = 'space_ends' if moved_m >= REVERSE_MOVED_M else 'no_room'
             return None
         if moved_m < REVERSE_MOVED_M:
             if self.no_room is None or abs(free_behind_m - self.no_room[1]) > 0.1:

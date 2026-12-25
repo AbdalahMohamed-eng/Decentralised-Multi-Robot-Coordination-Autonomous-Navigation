@@ -50,6 +50,9 @@ LATE = 0.85                             # share of ready facets from which one s
 AISLE_MIN_GAIN = 8                      # ... and an aisle: it is the longer way
 NEW_SIDE = math.radians(8.0)            # a place helps a facet that is photographed often enough only from a direction this far beside the others
 SAVE_SIDE = math.radians(5.0)           # the same for a picture that is taken anyway: smaller, so that what a robot was sent for is always saved
+HOLD_S = 2.0                            # [s] a picture waits at most so long for a better one (BestView); 0.9 m at 0.45 m/s
+STILL_SEEN = 0.8                        # ... and as long as so much of what it adds is still in sight. With 0.9: 387 pictures of n7_fast3 instead of 371
+STANDS_M, STANDS_RAD, REST_S = 0.02, math.radians(1.0), 0.6      # a robot that stands sees nothing better
 BORDER = 12                             # [cells] of unknown kept round the known part of the map
 
 
@@ -60,9 +63,10 @@ class Rule:
     spread: float             # [rad] between the outermost directions
     floor: bool
     save: int = 1
+    trip: 'int | None' = None  # pictures that a robot is sent for; those above are taken only when one passes anyway. None: all
 
 
-RULES = {'one_side': Rule(2, 0.0, True, 3),
+RULES = {'one_side': Rule(2, 0.0, True, 3, trip=1),
          'three_sides': Rule(3, math.radians(25.0), False)}        # PROVISIONAL: 0.9 m between two cameras that are 2 m away
 STANDARD = 'one_side'
 
@@ -153,9 +157,10 @@ class ViewMap:
         r, c = np.nonzero((share >= FLOOR_FREE) & self.free[n // 2:h * n:n, n // 2:w * n:n])
         return np.stack([self.origin[0] + (c * n + n // 2 + 0.5) * self.res, self.origin[1] + (r * n + n // 2 + 0.5) * self.res], 1)
 
-    def ready(self, count, lo, hi):
-        """Which facets need nothing more."""
-        return (count >= self.need) & (self.floor | (np.where(count > 0, hi - lo, 0.0) >= self.rule.spread))
+    def ready(self, count, lo, hi, trips=False):
+        """Which facets need nothing more; trips: which are not worth sending a robot any more (Rule.trip)."""
+        need = np.minimum(self.need, self.rule.trip) if trips and self.rule.trip else self.need
+        return (count >= need) & (self.floor | (np.where(count > 0, hi - lo, 0.0) >= self.rule.spread))
 
     def visible(self, places):
         """Which facets are seen from which places (k x 2), whatever the camera's direction: (place, facet, slant, bearing), the slant signed
@@ -344,13 +349,18 @@ class Wanted:
 
     def wants(self, shot) -> bool:
         """shot: x, y, direction and field of view."""
-        if self.vm is None:
-            return True
+        return self.vm is None or self.value(self.adds(shot)) >= self.vm.rule.save
+
+    def value(self, facets) -> int:
+        return int(self.worth[facets].sum())
+
+    def adds(self, shot):
+        """The facets (their numbers) that this picture would help."""
         f, slant = self._shows(shot)
         count, lo, hi = (v[f] for v in self.state)
         beside = (slant < lo - SAVE_SIDE) | (slant > hi + SAVE_SIDE)
         narrow = ~self.vm.floor[f] & (np.where(count > 0, hi - lo, 0.0) < self.vm.rule.spread)
-        return int((((count < self.vm.need[f]) | (narrow & beside)) * self.worth[f]).sum()) >= self.vm.rule.save
+        return f[(count < self.vm.need[f]) | (narrow & beside)]
 
     def saved(self, shot):
         """This picture was kept, by whatever robot."""
@@ -368,13 +378,56 @@ class Wanted:
         return f[ok], slant[ok]
 
 
+class BestView:
+    """Not the first picture of a camera that shows something new is saved, but the last one before some of it goes out of sight: driving on, the camera
+    sees the same and more. Replay of the drives of three Gazebo runs (2026-12-25): 501, 453 and 466 pictures became 371, 336 and 355, and 97.3, 92.1 and
+    95.9 instead of 97.8, 92.6 and 95.3 % of the outline are on at least one."""
+
+    def __init__(self, wanted: Wanted, selection, hold_s: float = HOLD_S):
+        """selection: pictures.Selection of this camera (the smallest way and turn between two saved pictures)."""
+        self.wanted, self.sel, self.hold_s = wanted, selection, hold_s
+        self.waits, self.place, self.rests = None, None, 0.0
+        self.left_out = 0                                           # pictures that were looked at and not saved
+
+    def offer(self, t: float, place, shot, what=None):
+        """A new picture: robot's place (x, y, heading), shot (x, y, direction, field of view), what: anything that belongs to it. Returns the (place, shot,
+        what) that is to be saved now, or None. The caller then calls saved()."""
+        if self.place is None or math.dist(place[:2], self.place[:2]) > STANDS_M or abs(math.remainder(place[2] - self.place[2], 2 * math.pi)) > STANDS_RAD:
+            self.place, self.rests = place, t
+        look, best = self.sel.kept.new(*place) and self.sel.looked.wants(*place), None
+        self.left_out += look
+        if self.waits is not None:
+            since, old = self.waits
+            had = self.wanted.adds(old[1])
+            if self.wanted.value(had) < self.wanted.vm.rule.save:       # a teammate photographed it, or the map changed
+                self.waits = None
+            elif t - since >= self.hold_s or t - self.rests >= REST_S:
+                best = old
+            elif look:
+                now = self.wanted.adds(shot)
+                if np.isin(had, now).mean() < STILL_SEEN:
+                    best = old
+                elif self.wanted.value(now) >= self.wanted.value(had):
+                    self.waits = (since, (place, shot, what))
+        elif look and self.wanted.wants(shot):
+            self.waits = (t, (place, shot, what))
+        if best is not None:
+            self.waits = None
+        return best
+
+    def saved(self, best):
+        self.left_out -= 1
+        self.sel.saved(*best[0])
+        self.wanted.saved(best[1])
+
+
 def plan(vm: ViewMap, shots, cameras, robots, most: int = 12):
     """What is missing and the best places to go. Returns (offers, state): offers [{x, y, yaw, gain, at}], the best first, at least AWAY_M
     apart, each counted without what the ones before it will add; state {facets, possible, ready, left}.
     state['aisles']: every narrow aisle [{x, y, yaw, gain, at, from [x, y], via [x, y], open}], in at 'from', over 'via', out at (x, y); open: a part of
     the way or its end is not known yet, (x, y) is via, as far as it is known. Those worth it are offers too. Both directions are listed."""
     count, lo, hi = vm.seen(shots)
-    have = vm.ready(count, lo, hi)
+    have = vm.ready(count, lo, hi, trips=True)
     spots = vm.places(robots)
     i, f, slant, bearing = vm.visible(spots)
     n, step, leave = len(vm.xy), 2 * math.pi / HEADINGS, vm.can_leave(spots)
@@ -402,8 +455,10 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12):
         np.minimum.at(lo2, g[inside], a[inside])
         np.maximum.at(hi2, g[inside], a[inside])
         aisles.append((q, np.unique(g[inside])))
-    can = have | vm.ready(count + c2, np.minimum(lo, lo2), np.maximum(hi, hi2))
-    state = {'facets': n, 'possible': int(can.sum()), 'ready': int((have & can).sum()), 'left': int((can & ~have).sum()), 'aisles': []}
+    can = have | vm.ready(count + c2, np.minimum(lo, lo2), np.maximum(hi, hi2), trips=True)
+    state = {'facets': n, 'possible': int(can.sum()), 'ready': int((have & can).sum()), 'left': int((can & ~have).sum()),
+             'full': int((vm.ready(count, lo, hi) & can).sum()),
+             'aisles': []}
     # a look helps a facet that lacks pictures, or that would then be seen from a new side
     new_side = (count[f] == 0) | (slant < lo[f] - NEW_SIDE) | (slant > hi[f] + NEW_SIDE)
     use = can[f] & ~have[f] & (new_side | (count[f] < vm.need[f]))

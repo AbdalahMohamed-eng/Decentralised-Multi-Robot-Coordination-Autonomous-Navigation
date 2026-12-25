@@ -105,7 +105,11 @@ WORLD=warehouse LAYOUT=spread eval/run_scaling.sh <run_name> 2     # recorded, m
 | depth_topic, color_topic, color_depth_topic | (empty) | `mode:=robot`: topic names of the camera driver; empty = `/robotK/depth`, `/robotK/color_front/image`, `/robotK/color_front/depth_image` |
 | picture_depth | auto | save the depth beside every colour picture (needed to train the 2D-to-3D network). auto: in the simulation only |
 | picture_rule | needed | `needed`: a picture is saved only when it shows a surface that is not photographed enough yet (`picture_sides`, views.Wanted; needs the merged map); `all`: every 0.3 m or 15 deg, as before 2026-12-24 |
-| picture_sides | one_side | what a surface needs (views.RULES). `one_side`: 2 pictures from anywhere, and 1 of every square metre of open floor; for a depth camera or a network that looks at one picture. `three_sides`: 3 pictures at least 25 deg apart, no floor; for methods that compare pictures (ADR 0010) |
+| picture_sides | one_side | what a surface needs (views.RULES). `one_side`: 2 pictures from anywhere (a robot is sent only for the first, ADR 0012), and 1 of every square metre of open floor; for a depth camera or a network that looks at one picture. `three_sides`: 3 pictures at least 25 deg apart, no floor; for methods that compare pictures (ADR 0010) |
+| div_turn_room_m | 1.2 | strategy sector_division: [m] a robot that starts forward stops with this much free in front of a wall or rack, so that it can turn away from it (turning radius 0.8 m; a robot with a larger one needs more). Behind a teammate it stops later: the teammate drives on |
+| picture_hold_s | 2.0 | picture_rule `needed`: [s] a picture waits at most so long for a better one of the same things (views.BestView); 0 = saved at once, as before 2026-12-25 |
+| taken_cost | auto | a metre over floor that only teammates drove over counts so much more on the way to a frontier. auto: 1 with a camera and strategy sector_division, else 0 |
+| view_taken_cost | 1.0 | picture round: a metre over floor that only teammates drove over counts so much more; 0 = every way is alike |
 | view_per_m | 0.5 | picture round: pieces of surface (0.25 m) or squares of floor per metre of way that a place must bring |
 | view_slow_s | 45.0 | [s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends |
 | view_near_m | 0.0 | [m] try 4: a robot that still explores first photographs what waits this near. Off, because it cost time in the warehouse (offline, 2026-12-24) |

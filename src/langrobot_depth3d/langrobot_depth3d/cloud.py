@@ -16,6 +16,7 @@ from scipy.spatial import cKDTree
 from langrobot_depth3d import places
 
 TOGETHER = 1_000_000            # points, about 70 MB
+FLAT = 0.25                      # so far the middle row may be off the straight line, as a share of the difference between its two neighbours
 OFFSET = 1 << 20                 # cube numbers may be negative; 21 bits per axis
 PLY_TYPE = [('p', '<f4', 3), ('c', 'u1', 3)]
 PLY_HEAD = ('ply\nformat binary_little_endian 1.0\nelement vertex {}\nproperty float x\nproperty float y\nproperty float z\n'
@@ -33,6 +34,8 @@ class Settings:
     agree: float = 0.10          # a picture agrees with a cube when its distance is right within this share
     min_agree: int = 0           # pictures that must agree; 0: no check
     max_through: float = 1.0     # pictures that look through the cube, per picture that agrees
+    lone: bool = False           # a cube that one picture sees and none looks through is kept too, although min_agree wants more
+    fill_m: float = 0.0          # longest gap between two picture rows on a flat surface that is filled (between_rows); 0: none
     align_rounds: int = 0        # 0: every picture is taken as it is
     align_within: float = 0.25   # only pixels that are already right within this share decide about the factor
     align_points: int = 200      # and only when there are so many
@@ -53,6 +56,33 @@ def clean(depth, s: Settings) -> np.ndarray:
     return np.where(np.isfinite(d) & (d >= s.near_m) & (d <= s.far_m), d, 0.0)
 
 
+def between_rows(depth, cam: dict, pose, s: Settings):
+    """Points between two sampled picture rows that lie on the same flat surface, and the pixel (row, column) that gives each its colour. The camera looks
+    along the floor: 4.5 m away two rows are 0.17 m apart there, and with step_px 2 the cloud had 0.3 m wide gaps. The row in the middle was measured too
+    and decides: on a flat surface 1/z is linear in the picture, at an edge it is not."""
+    d, h, step = clean(depth, s), cam['h'], s.step_px
+    none = np.empty((0, 3)), np.empty(0, int), np.empty(0, int)
+    if s.fill_m <= 0 or step < 2 or h <= step:
+        return none
+    r, c = (v.ravel() for v in np.meshgrid(np.arange(0, h - step, step), np.arange(0, cam['w'], step), indexing='ij'))
+    z = np.stack([d[r, c], d[r + step // 2, c], d[r + step, c]])
+    ok = (z > 0).all(0)
+    r, c, z = r[ok], c[ok], z[:, ok]
+    share = (step // 2) / step
+    flat = np.abs(1 / z[1] - ((1 - share) / z[0] + share / z[2])) <= FLAT * np.abs(1 / z[0] - 1 / z[2])
+    x = (c + 0.5 - cam['cx']) / cam['fl_x']
+    a, b = (np.stack([x * q, (row + 0.5 - cam['cy']) / cam['fl_y'] * q, q], 1) for q, row in ((z[0], r), (z[2], r + step)))
+    gap = np.linalg.norm(a - b, axis=1)
+    ok = flat & (gap > s.cube_m) & (gap <= s.fill_m)
+    a, b, r, c, parts = a[ok], b[ok], r[ok], c[ok], np.ceil(gap[ok] / (s.cube_m / 2)).astype(int)
+    if not len(a):
+        return none
+    i = np.repeat(np.arange(len(a)), parts - 1)
+    t = (np.arange(len(i)) - np.repeat(np.cumsum(parts - 1) - (parts - 1), parts - 1) + 1) / parts[i]
+    p = a[i] + (b[i] - a[i]) * t[:, None]
+    return p @ pose[:3, :3].T + pose[:3, 3], r[i] + np.rint(t * step).astype(int), c[i]
+
+
 class Fusion:
     """Cubes with the sum of their points; pictures are added one by one, so the memory grows with the hall and not with the number of pictures."""
 
@@ -64,7 +94,8 @@ class Fusion:
 
     def add(self, depth, rgb, cam: dict, pose) -> None:
         """depth [m] and rgb (h x w x 3) of one picture, camera at pose (4 x 4, world from camera, z forward)."""
-        p, r, c = back_project(clean(depth, self.s), cam, pose, self.s.step_px)
+        own, between = back_project(clean(depth, self.s), cam, pose, self.s.step_px), between_rows(depth, cam, pose, self.s)
+        p, r, c = (np.concatenate(v) for v in zip(own, between, strict=True))
         if not len(p):
             return
         self.new.append((self._key(p), np.column_stack([p, np.asarray(rgb)[r, c], np.ones(len(p))])))
@@ -133,7 +164,7 @@ def settle(views: Sequence[View], factors, cam: dict, s: Settings, p: places.Set
     if p.rounds <= 0:
         return list(views), scale
     parts = places.pieces([v.pose[:3, 3] for v in views], [v.robot for v in views], p)
-    one = replace(s, min_points=1)
+    one = replace(s, min_points=1, fill_m=0.0)
     clouds = []
     for q in parts:
         f = Fusion(one)
@@ -161,11 +192,12 @@ def votes(points, views: Sequence[View], factors, cam: dict, s: Settings):
 
 
 def check(points, colours, views: Sequence[View], factors, cam: dict, s: Settings):
-    """The points that at least min_agree pictures confirm and that are not looked through by more than max_through pictures for each of them."""
+    """The points that at least min_agree pictures confirm and that are not looked through by more than max_through pictures for each of them. With s.lone
+    also those that one picture sees and none contradicts: robots are not sent for a second picture (views.Rule.trip)."""
     if s.min_agree <= 0:
         return points, colours
     agree, through = votes(points, views, factors, cam, s)
-    keep = (agree >= s.min_agree) & (through <= s.max_through * agree)
+    keep = (agree >= s.min_agree) & (through <= s.max_through * agree) | s.lone & (agree == 1) & (through == 0)
     return points[keep], colours[keep]
 
 

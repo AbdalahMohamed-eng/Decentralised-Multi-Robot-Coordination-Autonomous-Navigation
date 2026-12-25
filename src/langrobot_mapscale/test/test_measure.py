@@ -241,6 +241,37 @@ def test_forward_train_creep_follows_the_robot_in_front():
         measure.TrainCreep(direction=0)
 
 
+def test_forward_creep_keeps_room_to_turn_before_a_rack_but_not_before_a_teammate():
+    """n7_fast3 2026-12-25: robot3 followed straight on until 0.43 m before a rack, needed 35 s and four emergency stops to turn there, and passed its corner
+    with 0.05 m."""
+    c = measure.TrainCreep(hold_s=3.0, direction=+1, turn_room_m=logic.TURN_ROOM_M)
+    assert c.step(0.0, 0.0, 0.8, None, 9.0) == pytest.approx(logic.CREEP_SPEED), 'a teammate 0.8 m ahead: it follows'
+    assert c.step(40.0, 7.0, 1.3, None, 1.3) == pytest.approx(logic.CREEP_SPEED)
+    assert c.step(41.0, 7.1, 1.2, None, 1.2) == 0.0
+    assert c.step(44.0, 7.1, 1.2, None, 1.2) is None and c.why == 'space_ends'
+    with pytest.raises(ValueError):
+        measure.TrainCreep(turn_room_m=-0.1)
+
+
+def test_a_robot_that_starts_before_a_wall_does_not_wait_for_it_to_drive_away():
+    """Offline 2026-12-25, row in the warehouse: robot7 stood 0.9 m before a wall and waited 25 s, as it would behind a teammate."""
+    c = measure.TrainCreep(hold_s=3.0, direction=+1, turn_room_m=logic.TURN_ROOM_M)
+    assert c.step(0.0, 0.0, 0.9, None, 0.9) == 0.0 and c.step(2.0, 0.0, 0.9, None, 0.9) == 0.0
+    assert c.step(3.0, 0.0, 0.9, None, 0.9) is None and c.why == 'no_room'
+    c = measure.TrainCreep(hold_s=3.0, direction=+1, turn_room_m=logic.TURN_ROOM_M)
+    for t in range(20):                                       # a teammate stands there; the filter misses it in single scans
+        assert c.step(float(t), 0.0, 0.4, None, 0.4 if t % 3 == 0 else 5.0) == 0.0
+    assert c.step(20.0, 0.0, 1.0, None, 5.0) == pytest.approx(logic.CREEP_SPEED), 'it has driven on'
+
+
+@pytest.mark.parametrize('free, fits', [(logic.TURN_ROOM_M, True), (logic.creep_margin(), False)])
+def test_the_room_that_is_kept_is_enough_for_a_car(free, fits):
+    """A quarter circle with the smallest radius, from a place that far before a wall: the robot's body keeps the planner's distance only with the new rule."""
+    a, wall, radius, front, half_width, planner = np.linspace(0, math.pi / 2, 91), free + logic.FRONT_OVERHANG, 0.80, logic.FRONT_OVERHANG, 0.10, 0.10
+    corner = radius * np.sin(a) + front * np.cos(a) + half_width * np.sin(a)                      # how far the outer front corner comes towards the wall
+    assert (wall - corner.max() >= planner) == fits
+
+
 # ------------------------------------------------------------ night run 2026-12-21: robot7 boxed in at the rear wall
 def test_reverse_creep_keeps_clear_of_the_wall_behind():
     """robot7 reversed to 0.43 m from the rear wall with robot6 0.5 m in front; its nudge needs 0.7 m. With

@@ -399,6 +399,10 @@ US_LATENCY, US_BRAKE, US_STOP_MARGIN = 0.15, 0.8, 0.08   # ultrasonic.yaml laten
 CREEP_EXTRA_MARGIN = 0.3      # [m] owner-approved proposal: margin = ultrasonic stopping distance + 0.3 m
 CREEP_MIN_M = 0.5             # [m] owner: skip the drive if less than this is free
 
+TURN_ROOM_M = 1.2              # [m] free in front of the bumper that a car needs to turn away from a wall: 0.80 turning radius + 0.35 that a goal keeps
+#                                free (alloc: turn_radius, corridor_clearance) - 0.17 from the middle to the bumper = 0.98; 0.22 more for the map, one
+#                                cell of 0.05 m, the position and the braking
+
 
 def creep_margin(speed=CREEP_SPEED):
     """Ultrasonic supervisor stopping distance at speed (latency travel + braking + kept gap) plus the extra margin."""

@@ -12,6 +12,7 @@ import json
 import math
 import os
 
+import numpy as np
 import rclpy
 from action_msgs.msg import GoalStatus
 from geometry_msgs.msg import PoseStamped
@@ -30,7 +31,7 @@ from langrobot_formation.frontiers import OccGrid, effective_free, path_is_safe
 from arrival import NEAR_M, Arrival, run_out
 from interrobot import teammate_ahead
 from legs import Behind, length, split
-from logic import LIDAR_IN_BASE, creep_length, direction_seen, escape_direction, free_along, free_in_map, freer_side
+from logic import LIDAR_IN_BASE, TURN_ROOM_M, creep_length, direction_seen, escape_direction, free_along, free_in_map, freer_side
 from measure import TrainCreep
 from slip import PoseTrack, SlipWatch
 
@@ -127,7 +128,8 @@ class Explorer(Node):
                                   float(d('boot_reverse_timeout_s', 60.0).value),
                                   float(d('boot_reverse_hold_s', 3.0).value),
                                   direction=self.boot_direction,
-                                  keep_clear_m=keep if keep > 0 else None) \
+                                  keep_clear_m=keep if keep > 0 else None,
+                                  turn_room_m=float(d('boot_turn_room_m', TURN_ROOM_M).value)) \
             if self.boot_direction < 0 or follow else None
         self.creep_stop = None          # (frame dict, stop u) from /team/division creep_stop_u (boot_follow only)
         if follow:
@@ -277,6 +279,14 @@ class Explorer(Node):
         u = (pose[0] - fr['x0']) * math.cos(h) + (pose[1] - fr['y0']) * math.sin(h)
         return stop - u
 
+    def free_without_mates(self):
+        """[m] straight ahead to the next thing that is no teammate; inf when there is none or no scan without teammates yet."""
+        if not self.scans_alone:
+            return math.inf
+        s = self.scans_alone[-1][1]
+        # where a teammate was cut out the scan says nothing: not free, but no wall either (free_along would call it 0)
+        return free_along(np.nan_to_num(np.asarray(s.ranges, float), nan=math.inf), s.angle_min, s.angle_increment, lidar=self.sensor, range_min=s.range_min)
+
     def step_reverse(self, now):
         """Train start (boot_direction -1 or boot_follow): measure.TrainCreep on the live raw scan; cmd_vel goes
         through the normal safety chain. Ends in SETTLE like the forward start-up drive."""
@@ -289,7 +299,8 @@ class Explorer(Node):
         moved = math.hypot(pose[0] - self.boot_from[0], pose[1] - self.boot_from[1])
         free = free_along(s.ranges, s.angle_min, s.angle_increment, self.reverse.direction, lidar=self.sensor,
                           range_min=s.range_min)
-        v = self.reverse.step(now, moved, free, self.stop_left(pose) if self.reverse.direction > 0 else None)
+        v = self.reverse.step(now, moved, free, self.stop_left(pose), self.free_without_mates()) if self.reverse.direction > 0 else \
+            self.reverse.step(now, moved, free)
         if v is None:
             self.cmd_pub.publish(Twist())
             name = 'REVERSE' if self.reverse.direction < 0 else 'FOLLOW'

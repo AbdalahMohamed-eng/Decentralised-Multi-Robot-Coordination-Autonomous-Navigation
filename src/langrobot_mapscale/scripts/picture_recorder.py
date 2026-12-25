@@ -75,11 +75,12 @@ class PictureRecorder(Node):
         step, turn = float(d('step_m', 0.3).value), math.radians(float(d('turn_deg', 15.0).value))
         self.min_free, self.with_depth = float(d('min_free_gb', 3.0).value) * 1e9, bool(d('save_depth', True).value)
         self.out = os.path.join(os.path.expanduser(str(d('out_dir', '').value) or '.'), 'pictures')
-        self.keys = {v: pictures.Selection(step, turn) for v in self.views}
+        self.keys, hold = {v: pictures.Selection(step, turn) for v in self.views}, float(d('hold_s', views.HOLD_S).value)
         rule = str(d('save_rule', 'all').value)
         if rule not in ('needed', 'all'):
             raise ValueError(f'save_rule {rule!r}: needed or all')
         self.wanted, self.map_msg, self.map_heard, self.map_read = views.Wanted() if rule == 'needed' else None, None, None, None
+        self.best = {v: views.BestView(self.wanted, self.keys[v], hold) for v in self.views} if self.wanted and hold > 0 else {}
         self.map_silent, self.sides = False, views.RULES[str(d('sides', views.STANDARD).value)]
         if self.wanted:
             self.create_subscription(OccupancyGrid, str(d('map_topic', '/map_planning').value), self.on_map, LATCHED)
@@ -202,12 +203,27 @@ class PictureRecorder(Node):
                 pose = pictures.camera_of_robot(((p.x, p.y, p.z), (o.x, o.y, o.z, o.w)), self.mounts[v[1]])
                 yaw = pictures.heading(pose[1])
                 shot = (pose[0][0], pose[0][1], yaw, self.fov)
-                if not self.full and self.keys[v].wants(p.x, p.y, yaw, self.needed(v, shot)) and self.save(v, stamp, color, depth, pose):
-                    self.keys[v].saved(p.x, p.y, yaw)
-                    if self.wanted:
-                        self.wanted.saved(shot)
-                    self.told.publish(String(data=json.dumps({'robot': v[0], 'camera': v[1], 'x': round(pose[0][0], 3), 'y': round(pose[0][1], 3),
-                                                              'yaw': round(yaw, 4), 'fov': self.fov})))
+                if self.full:
+                    continue
+                place, needed = (p.x, p.y, yaw), self.needed(v, shot)
+                waited = needed is not None and v in self.best
+                if waited:
+                    best = self.best[v].offer(stamp[0] + 1e-9 * stamp[1], place, shot, (stamp, color, depth, pose))
+                    if best is None:
+                        self.count[v]['not_needed'] = self.best[v].left_out
+                        continue
+                    place, shot, (stamp, color, depth, pose) = best
+                elif not self.keys[v].wants(*place, needed):
+                    continue
+                if self.save(v, stamp, color, depth, pose):
+                    if waited:
+                        self.best[v].saved(best)
+                    else:
+                        self.keys[v].saved(*place)
+                        if self.wanted:
+                            self.wanted.saved(shot)
+                    self.told.publish(String(data=json.dumps({'robot': v[0], 'camera': v[1], 'x': round(shot[0], 3), 'y': round(shot[1], 3),
+                                                              'yaw': round(shot[2], 4), 'fov': self.fov})))
 
     def save(self, view, stamp, color, depth, pose):
         """True when the picture is on the disk."""

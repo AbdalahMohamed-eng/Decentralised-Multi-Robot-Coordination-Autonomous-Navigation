@@ -344,8 +344,19 @@ def test_pictures_on_a_physical_robot_with_and_without_depth(monkeypatch):
     assert p['save_rule'] == 'needed' and p['map_topic'] == params_of(monkeypatch, 'view_planner.py', mode='station', sensor='rgbd_mast',
                                                                       pictures='true')[0]['map_topic']
     assert params_of(monkeypatch, 'picture_recorder.py', picture_rule='all', **kw)[0]['save_rule'] == 'all'
+    assert p['hold_s'] == 2.0 and params_of(monkeypatch, 'picture_recorder.py', picture_hold_s='0', **kw)[0]['hold_s'] == 0.0
     p, = params_of(monkeypatch, 'picture_recorder.py', picture_depth='true', **kw)
     assert p['save_depth'] is True
+
+
+def test_camera_teams_keep_to_their_own_floor_and_the_lidar_campaigns_stay_as_they_were(monkeypatch):
+    def cost(**kw):
+        with monkeypatch.context() as m:
+            p, = nodes_of(m, 'allocator.py', mode='station', **kw)
+        return {k: v for q in p['parameters'] if isinstance(q, dict) for k, v in q.items() if 'taken' in k}
+    assert cost(sensor='d455_mast') == {'taken_cost': 1.0, 'view_taken_cost': 1.0}
+    assert cost(sensor='lidar')['taken_cost'] == 0.0 and cost(sensor='d455_mast', strategy='coop')['taken_cost'] == 0.0
+    assert cost(sensor='lidar', taken_cost='0.5')['taken_cost'] == 0.5
 
 
 def test_camera_noise_is_for_the_simulated_camera_only(monkeypatch):
@@ -399,3 +410,23 @@ def test_a_camera_beside_camera_link_without_a_frame_is_refused(monkeypatch):
     monkeypatch.setattr(layouts, 'sensor_profile', lambda *a: {k: v for k, v in real(*a).items() if k != 'scan_frame'})
     with pytest.raises(RuntimeError, match='scan_frame'):
         build(mode='sim', **dict(TEAM, sensor='d455_mast'))
+
+
+@pytest.mark.parametrize('given, wanted', [({}, None), ({'div_turn_room_m': 1.6}, 1.6)])
+def test_the_room_to_turn_reaches_every_robot(given, wanted):
+    """A robot with a larger turning circle needs more room in front of a wall (logic.TURN_ROOM_M is for 0.8 m)."""
+    limits = importlib.util.spec_from_file_location('logic', os.path.join(HERE, '..', 'langrobot_mapscale', 'logic.py'))
+    logic = importlib.util.module_from_spec(limits)
+    limits.loader.exec_module(logic)
+    m = importlib.util.module_from_spec(SPEC)
+    SPEC.loader.exec_module(m)
+    ctx, started, real = LaunchContext(), [], m.Node
+    m.Node = lambda **kw: started.append(kw) or real(**kw)
+    for a in m.generate_launch_description().entities:
+        if isinstance(a, DeclareLaunchArgument):
+            ctx.launch_configurations[a.name] = ''.join(s.perform(ctx) for s in a.default_value or [])
+    ctx.launch_configurations.update({k: str(v) for k, v in {**TEAM, **given}.items()}, mode='robot', robot='robot2')
+    nodes(m.setup(ctx))
+    explorer = next(kw for kw in started if kw.get('executable') == 'explorer.py')
+    got = {k: v for p in explorer['parameters'] if isinstance(p, dict) for k, v in p.items()}
+    assert got['boot_turn_room_m'] == (wanted or logic.TURN_ROOM_M)

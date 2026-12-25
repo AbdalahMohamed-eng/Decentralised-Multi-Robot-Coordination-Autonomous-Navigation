@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'langrobot_mapscale'))
+import pictures  # noqa: E402
 import views  # noqa: E402
 
 RES, FOV = 0.05, math.radians(61.4)
@@ -100,7 +101,7 @@ def test_unreachable_rooms_are_not_asked_for():
 
 def test_empty_map_and_no_robot():
     vm = views.ViewMap(np.full((40, 40), -1, np.int8), RES, (0.0, 0.0), views.RULES['three_sides'])
-    assert views.plan(vm, [], SIDES, [(1.0, 1.0)]) == ([], {'facets': 0, 'possible': 0, 'ready': 0, 'left': 0, 'aisles': []})
+    assert views.plan(vm, [], SIDES, [(1.0, 1.0)]) == ([], {'facets': 0, 'possible': 0, 'ready': 0, 'left': 0, 'full': 0, 'aisles': []})
     assert views.plan(hall(), [], SIDES, [])[0] == []
 
 
@@ -201,6 +202,68 @@ def test_a_picture_that_adds_almost_nothing_is_not_kept():
     w.saved(look)
     w.saved(look)
     assert not w.wants(look) and not w.wants((6.05, 3.0, 0.0, FRONT[0].fov)) and w.wants((6.0, 3.0, math.pi, FRONT[0].fov))
+
+
+def test_a_robot_is_not_sent_for_a_second_picture():
+    """n7_fast3 2026-12-25: 56 of 100 pictures of the picture round showed only what had one already. Such drives were most of the floor driven twice."""
+    vm, w = hall(boxes=[(5.0, 3.0, 7.0, 5.0)], rule='one_side'), views.Wanted()
+    w.use_map(vm)
+    for _ in range(80):
+        offers, state = views.plan(vm, w.shots, FRONT, [(2.0, 2.0)])
+        if not offers:
+            break
+        w.saved((offers[0]['x'], offers[0]['y'], offers[0]['yaw'], FRONT[0].fov))
+    count = vm.seen(w.shots)[0]
+    assert not offers and state['ready'] >= 0.85 * state['possible'] > state['full'], 'all seen, not all of it twice'
+    x, y, yaw, fov = w.shots[0]
+    once = (count == 1) & ~vm.floor
+    assert once.sum() > 10 and np.isin(np.flatnonzero(once), np.concatenate([w.adds(s) for s in w.shots])).all(), 'a robot that passes there still takes one'
+    assert views.plan(hall(rule='three_sides'), [(6.0, 2.0, -math.pi / 2, FOV)] * 2, SIDES, [(2.0, 2.0)])[0], 'three_sides sends robots as before'
+
+
+def drive_past(hold_s, way=8.0, stop_s=0.0):
+    """A robot drives along the middle of a hall with the wall ahead of it, five pictures a second. Its saved pictures."""
+    vm, w = hall(w=16.0, rule='one_side'), views.Wanted()
+    w.use_map(vm)
+    sel = pictures.Selection(0.3, math.radians(15))
+    best, saved = views.BestView(w, sel, hold_s), []
+    for i in range(int(round((way / 0.45 + stop_s) / 0.2)) + 1):
+        place = (min(2.0 + 0.09 * i, 2.0 + way), 4.0, 0.0)
+        shot = (*place, FRONT[0].fov)
+        if hold_s <= 0:
+            got = (place, shot, i) if sel.wants(*place, lambda s=shot: w.wants(s)) else None
+        else:
+            got = best.offer(0.2 * i, place, shot, i)
+        if got:
+            best.saved(got)
+            saved.append((0.2 * i, got))
+    return vm, w, saved
+
+
+def test_waiting_for_the_best_view_needs_fewer_pictures_for_the_same_walls():
+    (vm, a, now), (_, b, waited) = drive_past(0.0, stop_s=3.0), drive_past(views.HOLD_S, stop_s=3.0)
+    seen = [(vm.seen(w.shots)[0] > 0).sum() for w in (a, b)]
+    assert len(waited) <= 0.8 * len(now) and seen[1] >= 0.97 * seen[0], (len(now), len(waited), seen)
+    assert all(t - 0.2 * i <= views.HOLD_S + 0.41 for t, (_, _, i) in waited), 'no picture waits longer than hold_s'
+
+
+def test_a_robot_that_stands_at_its_place_need_not_wait():
+    vm, w = hall(rule='one_side'), views.Wanted()
+    w.use_map(vm)
+    best, place = views.BestView(w, pictures.Selection(0.3, math.radians(15)), 60.0), (6.0, 4.0, 0.0)
+    got = [best.offer(0.2 * i, place, (*place, FRONT[0].fov), i) for i in range(6)]
+    assert [g is not None for g in got].index(True) == 3 and got[3][2] == 0, 'after REST_S, although it would wait a minute for a better one'
+
+
+def test_a_picture_that_waits_is_dropped_when_a_teammate_took_it():
+    vm, w = hall(rule='one_side'), views.Wanted()
+    w.use_map(vm)
+    best, place = views.BestView(w, pictures.Selection(0.3, math.radians(15))), (6.0, 4.0, 0.0)
+    shot = (*place, FRONT[0].fov)
+    assert best.offer(0.0, place, shot) is None and best.waits
+    w.saved(shot)
+    w.saved(shot)
+    assert best.offer(9.0, place, shot) is None and best.waits is None
 
 
 def narrow_aisle(gap=0.9, unknown=None):

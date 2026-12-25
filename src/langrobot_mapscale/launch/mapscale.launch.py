@@ -498,7 +498,7 @@ def setup(context):
                                              fov=float(prof['color']['fov']), step_m=float(lc('picture_step_m')),
                                              image=[int(v) for v in prof['color']['image']], camera_info=lens,
                                              turn_deg=float(lc('picture_turn_deg')), save_depth=picture_depth,
-                                             save_rule=lc('picture_rule'), sides=lc('picture_sides'), map_topic=map_topic)],
+                                             save_rule=lc('picture_rule'), hold_s=float(lc('picture_hold_s')), sides=lc('picture_sides'), map_topic=map_topic)],
                             remappings=camera_remaps(f'/{lc("robot")}/color_{list(prof["color"]["cameras"])[0]}/', color=drivers.get('color_topic'),
                                                      color_depth=drivers.get('color_depth_topic'))))
     view_round = pictures and lc('view_round') == 'true'
@@ -612,7 +612,8 @@ def setup(context):
                                                  boot_reverse_max_m=float(lc('measure_max_run_m')),
                                                  boot_reverse_timeout_s=float(lc('measure_timeout_s')),
                                                  boot_reverse_hold_s=float(lc('div_reverse_hold_s')),
-                                                 boot_reverse_keep_clear_m=float(lc('div_rear_keep_clear_m')))])]
+                                                 boot_reverse_keep_clear_m=float(lc('div_rear_keep_clear_m')),
+                                                 boot_turn_room_m=float(lc('div_turn_room_m')))])]
               if explore else []),
         ])
 
@@ -629,6 +630,8 @@ def setup(context):
     # robots come up one after another: two controller managers loading at once in one Gazebo fail
     if with_gazebo:
         actions.append(TimerAction(period=8.0 if gui else 5.0, actions=[spawns[0]]))
+    own_floor = lc('strategy') == 'sector_division' and prof['kind'] == 'depth'
+    taken_cost = float(own_floor) if lc('taken_cost') == 'auto' else float(lc('taken_cost'))
     alloc_params = {'claim_radius': float(lc('claim_radius')), 'gain_weight': float(lc('gain_weight')),
                     'gain_discount': lc('gain_discount') == 'true',
                     'release_stale_claims': lc('release_stale_claims') == 'true', 'stale_ticks': int(lc('stale_ticks')),
@@ -637,6 +640,7 @@ def setup(context):
                     'sensor_range': sensor_range, 'sensor_fov': float(prof['fov']),
                     'strategy': lc('strategy'), 'sector_done': lc('sector_done'), 'view_round': view_round, 'view_time_s': float(lc('view_time_s')),
                     'view_near_m': float(lc('view_near_m')), 'view_slow_s': float(lc('view_slow_s')), 'view_per_m': float(lc('view_per_m')),
+                    'view_taken_cost': float(lc('view_taken_cost')), 'taken_cost': taken_cost,
                     'sector_done_ticks': int(lc('sector_done_ticks')),
                     'div_done_unknown_frac': float(lc('div_done_unknown_frac')),
                     'div_stall_ticks': int(lc('div_stall_ticks')), 'div_make_way_m': float(lc('div_make_way_m')),
@@ -843,10 +847,17 @@ def generate_launch_description():
                               description='what a surface needs: one_side = 2 pictures from anywhere and one of every square of open floor, for a depth '
                                           'camera or a network that looks at one picture; three_sides = 3 pictures 25 deg apart, for methods that compare '
                                           'pictures (views.RULES)'),
+        DeclareLaunchArgument('taken_cost', default_value='auto',
+                              description='a metre over floor that only teammates drove over counts so much more on the way to a frontier; auto = 1 with '
+                                          'strategy sector_division and a camera, else 0: the campaigns with LiDAR stay as they were'),
+        DeclareLaunchArgument('view_taken_cost', default_value='1.0',
+                              description='picture round: a metre over floor that only teammates drove over counts so much more; 0 = every way is alike'),
         DeclareLaunchArgument('view_per_m', default_value='0.5',
                               description='picture round: facets (0.25 m of surface or a square of floor) per metre of way that a place must bring'),
         DeclareLaunchArgument('view_slow_s', default_value='45.0',
                               description='[s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends'),
+        DeclareLaunchArgument('picture_hold_s', default_value='2.0',
+                              description='[s] picture_rule needed: a picture waits at most so long for a better one (views.BestView); 0 = saved at once'),
         DeclareLaunchArgument('picture_step_m', default_value='0.3', description='[m] a picture after this much driving ...'),
         DeclareLaunchArgument('picture_turn_deg', default_value='15.0', description='[deg] ... or turning, whichever comes first'),
         DeclareLaunchArgument('nav_reverse', default_value='auto',
@@ -944,6 +955,10 @@ def generate_launch_description():
                                           'least this much free behind them (wall or teammate), so nobody is boxed '
                                           'in (night run 2026-12-21: robot7 0.43 m from the wall, nudge needs '
                                           '0.7 m); PROVISIONAL'),
+        DeclareLaunchArgument('div_turn_room_m', default_value='1.2',
+                              description='strategy sector_division: [m] the robots that start forward stop with this '
+                                          'much free in front of a wall or rack, so that a car can turn away from it '
+                                          '(0.8 m turning radius, see logic.TURN_ROOM_M); behind a teammate they stop later'),
         DeclareLaunchArgument('div_depart_timeout_s', default_value='150.0',
                               description='strategy sector_division: [sim s] safety net: robots 2-5 follow the '
                                           'leader until it divides, at the latest until then (= measure_timeout_s); '

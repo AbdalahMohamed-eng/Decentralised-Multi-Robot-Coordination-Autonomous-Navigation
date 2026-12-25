@@ -24,6 +24,8 @@ LEASE_S = 180.0        # [sim s] a claim not released by then is released by the
 GAIN_RADIUS = 5.0      # [m] unknown space within this distance of a frontier counts as its information gain
 RUN_UP_NEAR_M = 2.5    # [m] picture round: a place this near may be out of reach only because a car cannot turn on the spot
 RUN_UP_M = (1.6, 3.0)  # [m] from there the place is straight ahead: more than min_goal_distance (1.5 m), and outside both turning circles
+SQUARE_M = 0.5         # [m] squares in which the driven floor is remembered
+RUN_UP_AHEAD = math.radians(45.0)  # a place at 1.6 to 2.5 m is straight ahead when neither its direction nor its heading is off by more
 RUN_UP_TURN_M = 2.0    # [m per rad] a spot that arrives in the wanted direction may be this much farther away
 MIN_GAIN_M2 = 2.0      # [m^2] below this the frontier borders an area that is already observed: not offered
 GAIN_WEIGHT = 0.1      # [m of path cost per m^2 of information gain]
@@ -340,7 +342,7 @@ def can_reach_a_goal(fm, pose, mates, xp):
 
 def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None, _scalar_los=False,
          prefer=None, outside=None, prefer_view=None, only=None,
-         face=False, min_hop=0.0, closer=(), curve_radius=0.0, reverse=False):
+         face=False, min_hop=0.0, closer=(), curve_radius=0.0, reverse=False, taken=None, taken_cost=0.0):
     """Cost of every frontier of fm for one robot at pose (x, y, yaw): {index: (cost, goal)}.
 
     Same geometry as Stage 1 select_goal (known-free reachability with corridor clearance, goal within
@@ -366,6 +368,7 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
     CLOSER_VIEW_M is searched first (the gap between two crates was looked at two or three times from 5 m, 15 s each).
     reverse: the robot has a reverse gear: a goal without room for a turning loop is allowed and costs NO_LOOP_M more. hall_test 2026-12-23: a robot in
     an aisle of 1.8 m got no goal at all and the mission ended as complete.
+    taken, taken_cost: as in view_goal; they change which frontier a robot prefers, not the spot from which it looks at it.
     only: frontier indices to rank (None = all). The others are left out of the result; the ranked ones do not change."""
     out = {}
     gains = fm.gain_m2 if gains is None else gains
@@ -438,7 +441,8 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
             if got is not None and pref is not None and outside is not None:
                 outside.add(i)
         if got is not None:
-            out[i] = (got[0] - gain_weight * gains[i], got[1])
+            over = way_over(geo, g.to_cell(*got[1][:2]), taken, g.res) if taken is not None and taken_cost > 0 else 0.0
+            out[i] = (got[0] + taken_cost * over - gain_weight * gains[i], got[1])
     return out
 
 
@@ -574,11 +578,65 @@ class AislePass:
         return 'inside'
 
 
-def view_goal(fm, pose, mates, xp, offers, at_m, head_start_m, blacklist=(), per_m=0.0):
+def way_to_place(pose, place):
+    """[m] in a straight line from pose to a place, both (x, y, heading). A car that is already near it but does not have it ahead must drive away first
+    (run_up_goal) and come back."""
+    d = math.dist(pose[:2], place[:2])
+    if d > RUN_UP_NEAR_M:
+        return d
+    off = max(abs(math.remainder(a - pose[2], 2 * math.pi)) for a in (place[2], math.atan2(place[1] - pose[1], place[0] - pose[0])))
+    return d if d >= RUN_UP_M[0] and off <= RUN_UP_AHEAD else d + sum(RUN_UP_M)
+
+
+def way_of_nearest_mate(place, robot, poses, goals, skip=()):
+    """[m] way_to_place of the teammate that can be first at the place: from where it stands, or over the goal that it is driving to.
+    place: (x, y, heading), poses: {robot: (x, y, heading)}, goals: the same of the driving ones; skip: teammates that do not count. inf without one."""
+    ways = [way_to_place(p, place) if goals.get(n) is None else math.dist(p[:2], goals[n][:2]) + way_to_place(goals[n], place)
+            for n, p in poses.items() if n != robot and n not in skip]
+    return min(ways, default=math.inf)
+
+
+class DrivenFloor:
+    """Which robot drove over which square of floor (SQUARE_M, as the overlap is measured: eval/mission_metrics.py)."""
+
+    def __init__(self):
+        self.by = {}
+
+    def add(self, robot, x, y):
+        self.by.setdefault((int(x // SQUARE_M), int(y // SQUARE_M)), set()).add(robot)
+
+    def of_mates(self, robot, g):
+        """Grid (rows x cols of g): True where only teammates drove so far. Over such floor a drive of this robot is a second drive."""
+        out = np.zeros(g.state.shape, bool)
+        for (i, j), who in self.by.items():
+            if robot not in who:
+                (r0, c0), (r1, c1) = g.to_cell(i * SQUARE_M + 1e-6, j * SQUARE_M + 1e-6), g.to_cell((i + 1) * SQUARE_M + 1e-6, (j + 1) * SQUARE_M + 1e-6)
+                out[max(0, r0):max(0, r1), max(0, c0):max(0, c1)] = True
+        return out
+
+
+def way_over(geo, cell, there, res) -> float:
+    """[m] of the shortest way to cell that lead over the cells of the grid there. geo: distance from the robot to every cell."""
+    (r, c), over = cell, 0.0
+    while geo[r, c] > 0:
+        r0, c0 = max(0, r - 1), max(0, c - 1)
+        box = geo[r0:r + 2, c0:c + 2]
+        k = int(box.argmin())
+        n = r0 + k // box.shape[1], c0 + k % box.shape[1]
+        if n == (r, c):
+            break
+        over += (geo[r, c] - geo[n]) * bool(there[r, c])
+        r, c = n
+    return float(over)
+
+
+def view_goal(fm, pose, mates, xp, offers, at_m, head_start_m, blacklist=(), per_m=0.0, limits=None, left=None, taken=None, taken_cost=0.0):
     """Picture round (views.py): the offer [{'x', 'y', 'yaw', 'gain'}, ...] with the most gain per metre of way that this robot can reach, as
     (index, (x, y, yaw), way [m]), or None. A place that brings less than per_m facets per metre of way is not worth it. That a car can leave the place
     again has been checked by views.py. An offer with 'from' is a narrow aisle that is passed from there to (x, y): only for a robot that is nearer to
-    'from'. From the other side it would have to turn in the aisle. Its goals come from AislePass."""
+    'from'. From the other side it would have to turn in the aisle. Its goals come from AislePass.
+    limits: longest way [m] per offer; a place farther away than that is left to a teammate, and its index goes into the list left.
+    taken: grid of the floor that only teammates drove over (DrivenFloor.of_mates); a metre of it counts as 1 + taken_cost metres."""
     cells = _goal_cells(fm, pose, mates, xp, blacklist)
     if cells is None or not offers:
         return None
@@ -595,10 +653,16 @@ def view_goal(fm, pose, mates, xp, offers, at_m, head_start_m, blacklist=(), per
             k = int(d.argmin())
             if d[k] > at_m:
                 continue
-            way, goal = float(geo[cand[k, 0], cand[k, 1]]), (float(cx[k]), float(cy[k]), float(o['yaw']))
+            (r, c), goal = cand[k], (float(cx[k]), float(cy[k]), float(o['yaw']))
+            way = float(geo[r, c])
         if o['gain'] < per_m * way:
             continue
-        worth = o['gain'] / (way + head_start_m)
+        cost = way if taken is None or taken_cost <= 0 else way + taken_cost * way_over(geo, (int(r), int(c)), taken, g.res)
+        if limits is not None and cost > limits[i]:
+            if left is not None:
+                left.append(i)
+            continue
+        worth = o['gain'] / (cost + head_start_m)
         if best is None or worth > best[0]:
             best = (worth, i, goal, way)
     return None if best is None else best[1:]

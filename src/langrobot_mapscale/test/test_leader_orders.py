@@ -21,6 +21,7 @@ import alloc  # noqa: E402
 import sector_division as sd  # noqa: E402
 from langrobot_formation.frontiers import OccGrid  # noqa: E402
 from test_division_runtime import centre_xy, finished_plan, state_of  # noqa: E402
+from test_reliability import room as empty_hall  # noqa: E402
 
 
 # ------------------------------------------------------------ maps
@@ -738,17 +739,108 @@ def test_robot_is_called_off_when_its_frontier_is_gone(allocator_mod):
     assert set(claims) == {'robot1', 'robot2'} and len(sent) == 1 and me.counts['released'] == {'GONE': 1}
 
 
-@pytest.mark.parametrize('left, over, kept', [([], 'too slow', {'robot3', 'robot4'}), ([], None, {'robot1', 'robot2', 'robot3', 'robot4'}),
-                                              ([20.0], 'too slow', {'robot1', 'robot2', 'robot3', 'robot4'})])
-def test_the_last_drives_are_called_off_when_the_round_is_over(allocator_mod, left, over, kept):
-    """Offline 2026-12-25: robots finished useless drives for up to 66 s after the round. Not while there is floor to explore, never inside a narrow aisle."""
+ALL4 = {'robot1', 'robot2', 'robot3', 'robot4'}
+
+
+@pytest.mark.parametrize('left, over, idle, explores, kept', [
+    ([], 'too slow', {}, False, {'robot3', 'robot4'}), ([], None, {}, False, ALL4), ([20.0], 'too slow', {}, False, ALL4),
+    ([20.0], 'too slow', {'robot5': 0, 'robot6': 9}, False, ALL4),                  # robot5 has only just become free: it may be able to go there
+    ([20.0], 'too slow', {'robot5': 9, 'robot6': 9}, False, {'robot3', 'robot4'}),
+    ([20.0], 'too slow', {'robot5': 9, 'robot6': 9}, True, ALL4 | {'robot7'})])
+def test_the_last_drives_are_called_off_when_the_round_is_over(allocator_mod, left, over, idle, explores, kept):
+    """Offline 2026-12-25: robots finished useless drives for up to 66 s after the round. Not while there is floor to explore, never inside a narrow aisle.
+    n7_fast3: 35 s were driven all the same. Through the beams the camera had seen a bit of the inside of a rack; no robot could go there, but it counted
+    as floor to explore."""
     sent, claims = [], {f'robot{k}': SimpleNamespace(ident=k, centroid=(3.0 * k, 3.0), granted=0.0) for k in (1, 2, 3, 4)}
     me = SimpleNamespace(strategy='sector_division', visit_ids={}, make_way_ids={2: 'robot1'}, measure_ids={}, nudge_ids={4: 'robot4'},
                          view_ids={1: None, 3: None}, convoy_ids={}, gone={}, view_over=over, passing={'robot3': None}, work_gains=lambda fm: left,
                          registry=SimpleNamespace(claims=claims, release=claims.pop), now=lambda: 30.0, counts={'released': {}}, note=lambda **k: None,
-                         assign_pub=SimpleNamespace(publish=sent.append))
-    allocator_mod.Allocator.call_off(me, SimpleNamespace(frontiers=[], gain_m2=[]))
-    assert set(claims) == kept and len(sent) == 4 - len(kept)
+                         assign_pub=SimpleNamespace(publish=sent.append), view_wait=dict(idle), names=[f'robot{k}' for k in range(1, 8)],
+                         health=SimpleNamespace(unavailable={'robot7': 'lost'} if not explores else {}))
+    me.nobody_explores = lambda: allocator_mod.Allocator.nobody_explores(me)
+    if explores:
+        claims['robot7'] = SimpleNamespace(ident=7, centroid=(9.0, 9.0), granted=0.0)
+    before = len(claims)
+    goals = [SimpleNamespace(centroid=(9.0, 9.0))] if explores else []
+    allocator_mod.Allocator.call_off(me, SimpleNamespace(frontiers=goals, gain_m2=[20.0] * len(goals)))
+    assert set(claims) == kept and len(sent) == before - len(kept)
+
+
+def test_a_photo_place_goes_to_the_robot_with_the_shortest_way(allocator_mod):
+    """n7_fast3 2026-12-25, 395 s: robot7 was sent 26 m to a corner although robot3 stood free 3 m from it, because robot7 had waited longer."""
+    fm, xp, now = empty_hall(), alloc.explore_params(), [100.0]
+    corner = {'x': 17.0, 'y': 5.0, 'yaw': 0.0, 'gain': 15.0, 'at': [19.0, 5.0]}
+    me = SimpleNamespace(poses={'robot7': (2.0, 5.0, 0.0), 'robot3': (14.0, 5.0, 0.0)}, registry=SimpleNamespace(claims={}), passing={}, view_left={},
+                         health=SimpleNamespace(unavailable={}))
+    limits = lambda robot: allocator_mod.Allocator.view_limits(me, robot, [('corner', corner)], now[0])                # noqa: E731
+
+    def takes(robot):
+        left = []
+        got = alloc.view_goal(fm, me.poses[robot], [], xp, [corner], 0.3, 4.0, per_m=0.5, limits=limits(robot), left=left)
+        assert (got is None) == (left == [0])
+        return got is not None
+    assert not takes('robot7') and takes('robot3')
+    me.poses['robot3'] = (16.0, 5.0, math.pi)                                                   # near, but it looks away: offline it needed two drives
+    assert alloc.way_to_place(me.poses['robot3'], (17.0, 5.0, 0.0)) == pytest.approx(1.0 + sum(alloc.RUN_UP_M))
+    me.poses['robot7'] = (9.5, 5.0, 0.0)
+    assert takes('robot7')
+    me.poses.update(robot7=(2.0, 5.0, 0.0), robot3=(14.0, 5.0, 0.0))
+    me.registry.claims['robot3'] = SimpleNamespace(goal=(16.0, 8.0, 0.0))                       # it still drives, but it is there sooner all the same
+    assert not takes('robot7')
+    me.registry.claims['robot3'] = SimpleNamespace(goal=(2.0, 8.0, 0.0))                        # it drives away from there
+    assert takes('robot7')
+    me.registry.claims.clear()
+    me.passing['robot3'] = object()                                                             # in a narrow aisle: nobody knows how long
+    assert takes('robot7')
+    me.passing.clear()
+    me.health.unavailable['robot3'] = 'lost'                                                    # broken down
+    assert takes('robot7')
+    me.health.unavailable.clear()
+    me.view_left[('robot7', 'corner')] = now[0]                                                 # robot3 does not come: not for ever
+    now[0] += allocator_mod.VIEW_LEAVE_S - 1
+    assert not takes('robot7')
+    now[0] += 1
+    assert takes('robot7') and allocator_mod.VIEW_LEAVE_S < allocator_mod.VIEW_STUCK_S
+    now[0] += allocator_mod.VIEW_LEFT_S
+    assert not takes('robot7'), 'minutes later a teammate near by comes first again'
+
+
+def test_a_robot_stays_on_its_own_floor_for_photos():
+    """The drives of the picture round were 42 to 64 % of the floor driven by two robots (four Gazebo runs, 2026-12-24 and 25)."""
+    fm, xp, floor = empty_hall(), alloc.explore_params(), alloc.DrivenFloor()
+    pose, places = (9.0, 5.2, 0.0), [{'x': x, 'y': 5.2, 'yaw': 0.0, 'gain': 10.0, 'at': [x, 5.2]} for x in (14.0, 14.5)]
+    assert alloc.view_goal(fm, pose, [], xp, places, 0.3, 4.0)[0] == 0
+    for x in np.arange(9.0, 14.5, 0.1):
+        floor.add('robot2', x, 5.2)
+    taken = floor.of_mates('robot1', fm.grid)
+    geo = alloc._goal_cells(fm, pose, [], xp)[4]
+    r, c = fm.grid.to_cell(14.0, 5.2)
+    assert alloc.way_over(geo, (r, c), taken, fm.grid.res) == pytest.approx(5.0, abs=0.6) and geo[r, c] == pytest.approx(5.0, abs=0.2)
+    beside = {'x': 9.0, 'y': 8.6, 'yaw': math.pi / 2, 'gain': 7.0, 'at': [9.0, 9.5]}                      # fewer pieces, but nobody drove there
+    got = [alloc.view_goal(fm, pose, [], xp, [places[0], beside], 0.3, 4.0, taken=taken, taken_cost=cost) for cost in (0.0, 1.0)]
+    assert [g[0] for g in got] == [0, 1] and got[0][2] == pytest.approx(5.0, abs=0.2), 'the way that is told is the real one'
+    assert not floor.of_mates('robot2', fm.grid).any(), 'its own floor is not a second drive'
+    for x in np.arange(9.0, 14.5, 0.1):
+        floor.add('robot1', x, 5.2)
+    assert not floor.of_mates('robot1', fm.grid).any(), 'driven by both already'
+
+
+def test_a_robot_explores_where_no_teammate_has_driven():
+    """Two unknown ends of the same size, the nearer one over floor that robot2 drove over."""
+    res, xp, floor = 0.1, alloc.explore_params(), alloc.DrivenFloor()
+    data = np.zeros((100, 300), np.int8)
+    data[[0, -1], :] = 100
+    data[1:-1, :20] = data[1:-1, -20:] = -1
+    fm = alloc.extract(OccGrid.from_msg_data(data.ravel().tolist(), 300, 100, res, 0.0, 0.0), xp)
+    pose = (14.0, 5.2, math.pi / 2)                                                                       # 1 m nearer to the left end
+    for x in np.arange(2.0, 14.0, 0.1):
+        for y in np.arange(0.5, 9.5, 0.4):
+            floor.add('robot2', x, y)
+    taken = floor.of_mates('robot1', fm.grid)
+    free, dear = (alloc.rank(fm, pose, [], xp, taken=taken, taken_cost=cost) for cost in (0.0, 1.0))
+    ends = {i: fm.frontiers[i].centroid[0] for i in free}
+    assert set(free) == set(dear) and len(free) == 2 and all(free[i][1] == dear[i][1] for i in free), 'the same spots, only the choice changes'
+    assert ends[min(free, key=lambda i: free[i][0])] < 5.0 and ends[min(dear, key=lambda i: dear[i][0])] > 25.0
 
 
 def test_checklist_reports_near_collisions():

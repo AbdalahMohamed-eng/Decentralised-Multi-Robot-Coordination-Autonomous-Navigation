@@ -10,7 +10,7 @@ The colour pictures of a run become a 3D model of the hall. Guide: [docs/feature
 | `convert.py` | the program behind `./langrobot to-3d` | only with `--source model` |
 | `recording.py` | reads the pictures and positions of a run | no |
 | `network.py` | one picture in, distances out | yes |
-| `cloud.py` | joins the pictures: corrects them against each other, drops points that others contradict | no |
+| `cloud.py` | joins the pictures: corrects them against each other, fills the floor between two pixel rows (`fill_m`), drops points that others contradict; one that a single picture sees is kept when no other looks through it (`lone`, only with few pictures) | no |
 | `places.py` | corrects the robots' positions: what several robots saw is laid on top of each other | no |
 | `draw.py` | a picture of the 3D hall from above | no |
 | `dataset.py` | pictures with a known depth, for training and judging | no |

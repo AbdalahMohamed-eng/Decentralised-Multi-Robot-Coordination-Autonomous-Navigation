@@ -89,6 +89,15 @@ VIEW_AT_M = 0.30               # [m] the goal may be this far from the offered p
 VIEW_HEAD_START_M = 4.0        # [m] a place is worth gain / (way + this): near places first, but not for a few facets
 VIEW_PER_M = 0.5               # facets per metre of way that a place must bring. Offline in the factory (2026-12-24) the last 100 s of the round were ways of
 #                                15 to 27 m for 4 to 8 facets (1 to 2 m of wall) each
+VIEW_NEARER_M = 3.0            # [m] a place is left to a teammate whose way there is this much shorter, also when it is still on its way to a goal
+VIEW_DETOUR = 1.25             # way / straight line, for the teammate's way: 90 % of the 97 photo trips of n7_fast1 to n7_fast3 were below
+TAKEN_COST = 0.0               # a metre over floor that only teammates drove over counts so much more on the way to a frontier. The launch file sets 1 for
+#                                camera teams with strategy sector_division. Offline 2026-12-25, 4 missions with 0 and with 1: 27.2 and 21.4 % of the floor
+#                                driven by two robots, 471 and 423 m of way, 432 and 430 s
+VIEW_TAKEN_COST = 1.0          # the same on the way to a photo place. With 3 no less overlap in 4 missions, and one of them 137 s longer. In the four Gazebo
+#                                runs of 2026-12-24 and 25 42 to 64 % of the floor driven by two robots was driven the second time in the picture round
+VIEW_LEAVE_S = 10.0            # [s] ... for so long; after that the robot may take it itself. Shorter than VIEW_STUCK_S, or the round would end over it
+VIEW_LEFT_S = 40.0             # [s] ... and after that a nearer teammate gets its chance again: another one may be near by then
 VIEW_STALL_GOALS = 3           # x team size: that many finished goals without 1 % more ready facets end the round
 VIEW_SLOW_S = 45.0             # [s] nothing left to explore and less than 1 % more ready facets in that time: the round ends. Replay of the three complete
 #                                runs of 2026-12-24 with 90 s: 267, 117 and 120 s earlier, 91.3 instead of 93.7, 92.7 of 92.8 and 91.1 of 91.9 % finished
@@ -190,12 +199,15 @@ class Allocator(Node):
         self.failed_at = {}             # robot -> (x, y) where its last goal failed (forgive)
         self.nudge_ids, self.idle_ticks, self.nudges_left = {}, {}, {}
         # picture round (view_planner.py): claim id -> place key; place key -> goals given for it; ticks without other work
-        self.view_ids, self.view_tries, self.view_wait = {}, {}, {}
+        self.driven = alloc.DrivenFloor()
+        self.view_ids, self.view_tries, self.view_wait, self.view_left = {}, {}, {}, {}
         self.passing, self.passed = {}, []               # robot -> alloc.AislePass until it is out again; (offer, tries, not before) of the aisles
         self.views, self.view_over, self.view_mark, self.view_since, self.view_last = None, None, (0, 0), None, -1e9
         self.quiet = None                                # since when no robot has a goal
         self.view_round, self.view_time = bool(d('view_round', False).value), float(d('view_time_s', 900.0).value)
         self.view_per_m = float(d('view_per_m', VIEW_PER_M).value)
+        self.taken_cost = float(d('taken_cost', TAKEN_COST).value)
+        self.view_taken_cost = float(d('view_taken_cost', VIEW_TAKEN_COST).value)
         self.view_slow, self.view_gained = float(d('view_slow_s', VIEW_SLOW_S).value), 0.0
         self.run_ups = {}                                # place key -> how often a robot drove away to come back to it
         self.view_near, self.view_stuck = float(d('view_near_m', VIEW_NEAR_M).value), None
@@ -337,6 +349,7 @@ class Allocator(Node):
     def on_pose(self, msg):
         d = json.loads(msg.data)
         self.poses[d['robot']] = (d['x'], d['y'], d['yaw'])
+        self.driven.add(d['robot'], d['x'], d['y'])
         if d['robot'] in self.passing:
             self.passing[d['robot']].at(self.poses[d['robot']])
         self.health.on_heard(d['robot'], self.now())
@@ -610,6 +623,7 @@ class Allocator(Node):
                                 self.gain_weight, gains, prefer=prefer, outside=outside[robot],
                                 prefer_view=self.div_inside_view_m if prefer is not None else None, only=only,
                                 face=self.face, curve_radius=self.curve_radius, reverse=self.reverse,
+                                taken=self.driven.of_mates(robot, fm.grid) if self.taken_cost > 0 else None, taken_cost=self.taken_cost,
                                 min_hop=self.div_min_hop_m if self.strategy == 'sector_division' else 0.0,
                                 closer={i for i, k in enumerate(fm.keys) if tuple(k) in self.looked_at}
                                 if self.strategy == 'sector_division' else ())
@@ -1091,6 +1105,16 @@ class Allocator(Node):
         return not (any(alloc.same_aisle(p.offer, offer) for p in self.passing.values())
                     or any(now < t for o, _, t in self.passed if alloc.same_aisle(o, offer)))
 
+    def view_limits(self, robot, offers, now):
+        """[m] per offered place [(key, offer)]: the longest way with which this robot still gets it. A teammate that can be there on a way VIEW_NEARER_M
+        shorter goes instead, for VIEW_LEAVE_S. n7_fast3 2026-12-25: robot7 was sent 26 m to a corner, robot3 stood 3 m from it and had been
+        free for 4 s; 9 of 26 photo trips were like that. A teammate in a narrow aisle does not count: nobody knows when it will be out."""
+        self.view_left = {k: t for k, t in self.view_left.items() if now - t < VIEW_LEFT_S}
+        goals, skip = {r: c.goal for r, c in self.registry.claims.items()}, {*self.passing, *self.health.unavailable}
+        return [math.inf if now - self.view_left.get((robot, k), now) >= VIEW_LEAVE_S else
+                VIEW_DETOUR * alloc.way_of_nearest_mate((*o.get('from', (o['x'], o['y'])), o['yaw']), robot, self.poses, goals, skip) + VIEW_NEARER_M
+                for k, o in offers]
+
     def end_pass(self, robot, how):
         """out: done. gave up: never got in, or the robot is lost; around: it took a way outside; blocked: a teammate was in the way; looked: it was in as
         far as it could see, or could not get out at the far end; held: teammates kept the floor in front of it."""
@@ -1155,9 +1179,12 @@ class Allocator(Node):
                 if not free:
                     continue
             ranked += 1
-            mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
+            mates, left = [(p[0], p[1]) for n, p in self.poses.items() if n != robot], []
             best = alloc.view_goal(fm, self.poses[robot], mates, self.xp, [o for _, o in free], VIEW_AT_M, VIEW_HEAD_START_M,
-                                   self.blacklist.active(robot, now), self.view_per_m) if free else None
+                                   self.blacklist.active(robot, now), self.view_per_m, self.view_limits(robot, free, now), left,
+                                   self.driven.of_mates(robot, fm.grid) if self.view_taken_cost > 0 else None, self.view_taken_cost) if free else None
+            for i in left:
+                self.view_left.setdefault((robot, free[i][0]), now)
             if near and (best is None or best[2] > near):
                 continue                                 # it explores on
             run_up = False
@@ -1257,7 +1284,7 @@ class Allocator(Node):
             return
         special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids, self.view_ids)
         now, there = self.now(), [f.centroid for f, g in zip(fm.frontiers, fm.gain_m2, strict=False) if g >= alloc.MIN_GAIN_M2]
-        over = self.view_over is not None and not any(g >= alloc.MIN_GAIN_M2 for g in self.work_gains(fm))
+        over = self.view_over is not None and (not any(g >= alloc.MIN_GAIN_M2 for g in self.work_gains(fm)) or self.nobody_explores())
         for robot, c in list(self.registry.claims.items()):
             if over and robot not in self.passing and (c.ident in self.view_ids or c.ident in self.make_way_ids):
                 self.view_ids.pop(c.ident, None)
@@ -1273,6 +1300,14 @@ class Allocator(Node):
                 self.counts['released']['GONE'] = self.counts['released'].get('GONE', 0) + 1
                 self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': c.ident})))
                 self.note(event='called_off', robot=robot, id=c.ident, centroid=c.centroid, held_s=round(now - c.granted, 1))
+
+    def nobody_explores(self) -> bool:
+        """There is unknown floor, but none that a robot can go to: nobody is on the way to any, and the free robots have found nothing for
+        VIEW_IDLE_TICKS ticks. n7_fast3 2026-12-25: 0.6 m of the inside of a rack, seen between its beams, kept the last drive alive for 35 s."""
+        special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids, self.view_ids)
+        free = [r for r in self.names if r not in self.registry.claims and r not in self.health.unavailable and r not in self.passing]
+        return bool(free) and all(self.view_wait.get(r, 0) >= VIEW_IDLE_TICKS for r in free) and all(
+            any(c.ident in s for s in special) for c in self.registry.claims.values())
 
     def work_gains(self, fm):
         """Gain per frontier, 0 for one that is given up (two goals reached for it and it is still there): no robot is sent to it

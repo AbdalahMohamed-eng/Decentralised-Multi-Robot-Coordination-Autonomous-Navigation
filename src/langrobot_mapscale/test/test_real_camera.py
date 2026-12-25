@@ -215,6 +215,7 @@ def test_only_pictures_that_are_needed_are_saved(node, tmp_path, sides, enough):
     v, at, clock = ('robot1', 'front'), [0.0], [100.0]
     n.now, n.told = lambda: clock[0], Heard()
     n.keys[v] = type(n.keys[v])(0.001, 9.0)
+    n.best[v].sel = n.keys[v]
 
     class Moving(Tf):
         def lookup_transform(self, *a):
@@ -245,7 +246,7 @@ def test_only_pictures_that_are_needed_are_saved(node, tmp_path, sides, enough):
     assert len(n.wanted.shots) == enough
     at[0] = 1.6                                                              # a new side; for one_side it adds only 0.5 m of wall, too little
     more = int(sides == 'three_sides')
-    assert drive(1, 21) == enough + more
+    assert drive(2, 21) == enough + more                                     # the second one: a picture waits a moment for a better one (views.BestView)
     n.on_other(String(data=json.dumps(dict(told[0], robot='robot2'))))
     assert len(n.wanted.shots) == enough + more + 1
     clock[0] += 31.0                                                         # the map has been silent for too long

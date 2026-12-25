@@ -85,6 +85,18 @@ def test_what_is_hidden_behind_the_box_does_not_count_as_looked_through():
     assert agree.tolist() == [0, 1, 0] and through.tolist() == [0, 0, 1]
 
 
+def test_what_only_one_picture_sees_is_kept_unless_another_looks_through_it():
+    """Robots are not sent for a second picture of a wall any more (2026-12-25): with min_agree 2 alone such a wall would be missing in the model."""
+    p, colour = np.array([[2.0, 0.0, 0.35], [1.0, 0.0, 0.35]]), np.zeros((2, 3), np.uint8)               # front of the box; air in front of it
+    one = [cloud.View(lambda: view(camera(0.0, 0.0)), lambda: GREY, camera(0.0, 0.0))]
+    s = dataclasses.replace(S, min_agree=2, max_through=0.5)
+    assert len(cloud.check(p, colour, one, [1.0], CAM, s)[0]) == 0
+    assert cloud.check(p, colour, one, [1.0], CAM, dataclasses.replace(s, lone=True))[0].tolist() == [p[0].tolist()]
+    ghost = cloud.View(lambda: np.full((CAM['h'], CAM['w']), 1.0), lambda: GREY, camera(0.0, 0.0))        # one wrong picture sees something at 1 m
+    kept = cloud.check(p, colour, [*one, ghost], [1.0, 1.0], CAM, dataclasses.replace(s, lone=True))[0]
+    assert p[1].tolist() not in kept.tolist(), 'the other picture looks through it'
+
+
 @pytest.mark.parametrize('bad', [np.nan, np.inf, 0.0, 0.1, 9.0])
 def test_pixels_without_a_usable_distance_are_left_out(bad):
     d = np.full((CAM['h'], CAM['w']), bad)
@@ -135,3 +147,54 @@ def test_the_result_does_not_depend_on_how_many_points_wait(monkeypatch):
     monkeypatch.setattr(cloud, 'TOGETHER', 1)
     single = fused([view(m) for m in PLACES])
     assert np.allclose(whole[0], single[0]) and (whole[1] == single[1]).all()
+
+
+def floor(step_at=None, step_m=0.0, noise=0.0):
+    """What a camera 0.35 m above it, 15 degrees up, sees of the floor; from step_at [m] on the floor is step_m higher."""
+    pose = pictures.planar_matrix(0.0, 0.0, 0.0, pictures.mount(0.0, 0.0, 0.35, 0.0, -np.radians(15.0)))
+    c, r = np.meshgrid(np.arange(CAM_BIG['w']) + 0.5, np.arange(CAM_BIG['h']) + 0.5)
+    ray = np.stack([(c - CAM_BIG['cx']) / CAM_BIG['fl_x'], (r - CAM_BIG['cy']) / CAM_BIG['fl_y'], np.ones_like(c)], -1) @ pose[:3, :3].T
+    down = np.where(ray[..., 2] < -1e-3, -ray[..., 2], np.nan)
+    d = 0.35 / down
+    if step_at is not None:
+        high = (0.35 - step_m) / down
+        front = step_at / ray[..., 0]
+        d = np.where(high * ray[..., 0] >= step_at, high, np.where(d * ray[..., 0] >= step_at, front, d))
+    d = np.where(d < 20.0, d, 0.0)
+    return np.nan_to_num(d) * (1 + noise * np.random.default_rng(1).standard_normal(d.shape)), pose
+
+
+CAM_BIG = {'w': 640, 'h': 400, 'fl_x': 337.2, 'fl_y': 337.2, 'cx': 320.0, 'cy': 200.0}
+FEW = cloud.Settings(step_px=2, min_points=1, fill_m=0.5)
+
+
+def holes(p, x0=3.0, x1=4.4):
+    """Share of the 5 cm squares of the floor straight ahead without a point."""
+    k = p[(p[:, 0] > x0) & (p[:, 0] < x1) & (np.abs(p[:, 1]) < 1.0) & (np.abs(p[:, 2]) < 0.05)]
+    full = {(int(a), int(b)) for a, b in np.floor(k[:, :2] / 0.05)}
+    return 1 - len(full) / (round((x1 - x0) / 0.05) * 40)
+
+
+def test_no_gaps_between_the_rows_of_a_picture_that_looks_along_the_floor():
+    """n7_fast3 2026-12-25: 51 cells of floor, seen from 3.5 to 5 m only, had 6 points instead of 25."""
+    d, pose = floor()
+    f = {m: cloud.Fusion(dataclasses.replace(FEW, fill_m=m)) for m in (0.0, 0.5)}
+    for q in f.values():
+        q.add(d, np.zeros((400, 640, 3), np.uint8), CAM_BIG, pose)
+    assert holes(f[0.0].cloud()[0]) > 0.6 and holes(f[0.5].cloud()[0]) < 0.05
+    assert np.abs(f[0.5].cloud()[0][:, 2]).max() < 1e-6
+
+
+def test_nothing_is_filled_in_across_an_edge():
+    """A box 0.2 m high from 2.5 m on: points lie on the floor, on its front or on its top, never in the air."""
+    d, pose = floor(step_at=2.5, step_m=0.2)
+    p, r, c = cloud.between_rows(d, CAM_BIG, pose, FEW)
+    assert len(p) > 1000 and (r < 400).all() and (c < 640).all()
+    off = np.where(p[:, 0] < 2.5, np.abs(p[:, 2]), np.abs(p[:, 2] - 0.2))
+    assert (np.minimum(off, np.abs(p[:, 0] - 2.5)) < 0.02).all()
+
+
+def test_a_measured_middle_row_must_confirm_the_surface():
+    d, pose = floor()
+    d[1::2] *= 1.3
+    assert len(cloud.between_rows(d, CAM_BIG, pose, FEW)[0]) == 0

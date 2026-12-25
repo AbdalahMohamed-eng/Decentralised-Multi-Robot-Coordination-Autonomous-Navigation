@@ -209,6 +209,7 @@ class Sim:
             k, _, v = kv.partition('=')
             extra[k] = json.loads(v) if re.fullmatch(r'-?[\d.]+|true|false', v) else v
         extra.setdefault('nav_reverse', self.fov < 6.0)
+        extra.setdefault('taken_cost', float(self.fov < 6.0 and a.strategy == 'sector_division'))
         extra.setdefault('curve_radius_m', 0.7 if self.fov < 6.0 else 0.0)              # as the launch file
         self.driven = {k: set() for k in self.names}
         self.shots, self.planner = {}, None                             # --pictures: when each camera takes one, as picture_recorder.py
@@ -222,6 +223,7 @@ class Sim:
             self.picture_fov, self.sides = color['fov'], a.picture_sides
             self.shots = {(k, y): pictures.Selection(0.3, math.radians(15)) for k in self.names for y in yaws}
             self.wanted, self.wanted_t = views.Wanted() if a.picture_rule == 'needed' else None, -1e9
+            self.best = {k: views.BestView(self.wanted, s, a.picture_hold) for k, s in self.shots.items()} if self.wanted and a.picture_hold > 0 else {}
             extra.setdefault('view_round', True)
             self.planner = bus.make(load_script('view_planner').ViewPlanner, 'station', out_dir=out, map_topic='/map_planning', camera_yaws=yaws,
                                     camera_fovs=[color['fov']] * len(yaws), sides=a.picture_sides)
@@ -524,12 +526,21 @@ class Sim:
                 for (name, turn), key in self.shots.items():
                     x, y, yaw = self.robots[name].pose
                     shot = (x + self.err[name][0], y + self.err[name][1], yaw + turn, self.picture_fov)
-                    if name not in self.bus.dead and key.wants(x, y, yaw, self.needed(shot)):
-                        key.saved(x, y, yaw)
-                        if self.wanted:
-                            self.wanted.saved(shot)
-                        self.bus.publish('/team/pictures', String(data=json.dumps(
-                            dict(zip(('x', 'y', 'yaw', 'fov'), shot, strict=True), robot=name, camera='c'))), name)
+                    if name in self.bus.dead:
+                        continue
+                    needed, place = self.needed(shot), (x, y, yaw)
+                    if needed is not None and (name, turn) in self.best:
+                        best = self.best[name, turn].offer(self.bus.t, place, shot)
+                        if best is None:
+                            continue
+                        place, shot, _ = best
+                    elif not key.wants(*place, needed):
+                        continue
+                    key.saved(*place)
+                    if self.wanted:
+                        self.wanted.saved(shot)
+                    self.bus.publish('/team/pictures', String(data=json.dumps(
+                        dict(zip(('x', 'y', 'yaw', 'fov'), shot, strict=True), robot=name, camera='c'))), name)
             if k % 10 == 0:
                 self.merge()
             self.fail_now()
@@ -564,12 +575,21 @@ class Sim:
                'regions_done': f'{len(done)}/{n_reg}', 'granted': a.counts['granted'], 'released': a.counts['released'],
                'visits': a.counts.get('visit_results'), 'make_way': a.counts.get('make_way_results'),
                'no_work_s': a.counts['no_work_cycles'], 'path_m': {k: round(r.path_m, 1) for k, r in self.robots.items()},
-               **({} if self.planner is None else {'views': a.counts.get('views'), 'view_goals': a.counts.get('view_results'),
+               **({} if self.planner is None else {'views': {**(a.counts.get('views') or {}), **self.photographed()},
+                                                       'view_goals': a.counts.get('view_results'),
                                                        'view_goals_near': a.counts.get('view_grants_near'), 'run_ups': a.counts.get('run_up_results')}),
                'floor_driven_by_two_pct': self.driven_twice(),
                'contacts': len({(c[1], c[2], int(c[0] // 5)) for c in self.contacts}), 'contact_list': self.contacts[:3],
                'wall_s': round(wall, 1)}
         return out
+
+    def photographed(self) -> dict:
+        """Share [%] of the outline that has at least one, and at least two pictures, on the map of the end."""
+        import views
+        m, o = self.planner.map_msg, self.planner.map_msg.info.origin.position
+        vm = views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y), views.RULES[self.sides])
+        n = vm.seen(self.planner.shots)[0][~vm.floor]
+        return {f'outline_{k}_pct': round(100.0 * float((n >= k).mean()), 1) for k in (1, 2)}
 
     def driven_twice(self) -> float:
         """Of the 0.5 m squares that any robot drove through: how many did two or more robots drive through?"""
@@ -619,6 +639,7 @@ def parser():
                                                                                           'no path into it; or the path follower gives up inside')
     p.add_argument('--pictures', action='store_true', help='picture cameras and the picture round, as pictures:=true')
     p.add_argument('--picture-rule', choices=('needed', 'all'), default='needed', help='as the launch argument picture_rule')
+    p.add_argument('--picture-hold', type=float, default=2.0, help='[s] as the launch argument picture_hold_s')
     p.add_argument('--picture-sides', choices=['one_side', 'three_sides'], default='one_side', help='as the launch argument picture_sides')
     p.add_argument('--picture-yaws', default='', help='[deg] other directions of the picture cameras, e.g. 0 or 45,-45')
     p.add_argument('--param', action='append', default=[], help='allocator / leader parameter name=value')
