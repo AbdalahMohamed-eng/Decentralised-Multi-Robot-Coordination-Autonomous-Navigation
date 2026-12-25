@@ -25,6 +25,7 @@ class WheelGyro:
         self.x, self.y = -rear_axle, 0.0                            # of the rear axle; base_footprint starts at (0, 0, 0)
         self.speed, self.wheel, self.way, self.turned = 0.0, None, 0.0, 0.0      # way [m] and angle [rad] without sign
         self.heads = deque()                                        # (t, yaw)
+        self.places = deque()                                       # (t, x, y) of the rear axle
 
     def on_gyro(self, t: float, raw: float) -> None:
         """Gyro sample raw [rad/s] at time t [s]."""
@@ -47,6 +48,27 @@ class WheelGyro:
         self.heads = deque((t, yaw + angle) for t, yaw in self.heads)
         if self.wheel is not None:
             self.wheel = (*self.wheel[:3], self.wheel[3] + angle)
+
+    def shift(self, dx: float, dy: float) -> None:
+        """Corrects the place by (dx, dy) [m] from now on."""
+        self.x, self.y = self.x + dx, self.y + dy
+        self.places = deque((t, x + dx, y + dy) for t, x, y in self.places)
+
+    def place(self, t: float) -> 'tuple | None':
+        """(x, y) of base_footprint at time t, between two wheel messages or up to 0.2 s after the last one; None when nothing is known of that time."""
+        if not self.places or not self.places[0][0] <= t <= self.places[-1][0] + 0.2:
+            return None
+        yaw = self.heading(t)
+        t1, x, y = self.places[-1]
+        if t >= t1:
+            x, y = x + self.speed * (t - t1) * math.cos(yaw), y + self.speed * (t - t1) * math.sin(yaw)
+        else:
+            for (t0, x0, y0), (t1, x1, y1) in zip(list(self.places)[-2::-1], list(self.places)[:0:-1], strict=True):
+                if t0 <= t:
+                    k = (t - t0) / (t1 - t0)
+                    x, y = x0 + k * (x1 - x0), y0 + k * (y1 - y0)
+                    break
+        return x + self.axle * math.cos(yaw), y + self.axle * math.sin(yaw)
 
     def heading(self, t: float) -> float:
         """Heading at time t: between two gyro samples, or a little ahead of the last one."""
@@ -75,4 +97,8 @@ class WheelGyro:
                 self.y += step * math.sin(mid)
                 self.way += abs(step)
         self.wheel, self.speed = (t, x, y, yaw), speed
+        if not self.places or t > self.places[-1][0]:
+            self.places.append((t, self.x, self.y))
+            while t - self.places[0][0] > KEEP_S:
+                self.places.popleft()
         return self.x + self.axle * math.cos(yaw), self.y + self.axle * math.sin(yaw), yaw

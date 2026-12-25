@@ -75,6 +75,8 @@ def test_the_camera_of_the_real_robot():
     c = RunConfig(sensor='d455', camera_errors=True)
     assert commands.explore('/r', c, 'l', 'n').env['SENSOR'] == 'd455_mast' == RunConfig(sensor='d455', pictures=True).profile
     assert c.real_time_factor == RunConfig(sensor='rgbd').real_time_factor and any('D455' in w for w in c.warnings())
+    ran = RunConfig(robots=7, sensor='d455', pictures=True, world='warehouse')              # n7_pictures_ware1, 2026-12-24
+    assert not any('D455' in w for w in ran.warnings())
     assert RunConfig(sensor='rgbd').profile == 'rgbd' and RunConfig().profile == 'lidar'
 
 

@@ -169,14 +169,15 @@ def controller_yaml(ns, base, out_dir, use_sim=True, odom_tf=True, imu_sensor='i
     return path
 
 
-def wheel_gyro(ns, prof, use_sim, wall_heading, start_yaw):
+def wheel_gyro(ns, prof, use_sim, wall_heading, wall_place, start):
     """Wheel way at the rear axle + gyro -> odom TF (scripts/wheel_gyro_odometry.py, ADR 0004), odometry:=wheel_gyro."""
     wheels, out = (f'/{ns}/odom', f'/{ns}/odom_filtered') if use_sim else (f'/{ns}/ackermann_controller/odometry', f'/{ns}/odom')
     return [Node(package='langrobot_mapscale', executable='wheel_gyro_odometry.py', name='wheel_gyro_odometry', namespace=ns, output='screen',
                  respawn=False,             # after a restart the position would jump back to the start: better no odometry, the robot stops
                  parameters=[{'use_sim_time': use_sim, 'odom_frame': f'{ns}/odom', 'base_frame': f'{ns}/base_footprint',
-                              'robot_name': ns, 'start_yaw': float(start_yaw),
+                              'robot_name': ns, 'start_x': float(start[0]), 'start_y': float(start[1]), 'start_yaw': float(start[2]),
                               'wall_heading': wall_heading and prof['kind'] == 'depth',         # with the LiDAR the scan matcher does it
+                              'wall_place': wall_place and prof['kind'] == 'depth',
                               'sensor_in_base': [float(v) for v in prof['pose_in_base']], 'range': [float(v) for v in prof['range']]}],
                  remappings=[('imu', f'/{ns}/imu_broadcaster/imu'), ('wheels', wheels), ('odom_filtered', out), ('scan', f'/{ns}/scan_filtered')])]
 
@@ -497,13 +498,13 @@ def setup(context):
                                              fov=float(prof['color']['fov']), step_m=float(lc('picture_step_m')),
                                              image=[int(v) for v in prof['color']['image']], camera_info=lens,
                                              turn_deg=float(lc('picture_turn_deg')), save_depth=picture_depth,
-                                             save_rule=lc('picture_rule'), map_topic=map_topic)],
+                                             save_rule=lc('picture_rule'), sides=lc('picture_sides'), map_topic=map_topic)],
                             remappings=camera_remaps(f'/{lc("robot")}/color_{list(prof["color"]["cameras"])[0]}/', color=drivers.get('color_topic'),
                                                      color_depth=drivers.get('color_depth_topic'))))
     view_round = pictures and lc('view_round') == 'true'
     if view_round and mode in ('sim', 'station'):
         actions.append(Node(package='langrobot_mapscale', executable='view_planner.py', name='view_planner', output='screen',
-                            parameters=[dict(sim_time, out_dir=out_dir, map_topic=map_topic,
+                            parameters=[dict(sim_time, out_dir=out_dir, map_topic=map_topic, sides=lc('picture_sides'),
                                              camera_yaws=[math.radians(m['yaw']) for m in prof['color']['cameras'].values()],
                                              camera_fovs=[float(prof['color']['fov'])] * len(prof['color']['cameras']))]))
 
@@ -555,7 +556,7 @@ def setup(context):
             if lc('odometry') == 'ekf':
                 actions += odometry_filter(ns, ack, tmp, use_sim)
             else:
-                actions += wheel_gyro(ns, prof, use_sim, lc('wall_heading') == 'true', yaw)
+                actions += wheel_gyro(ns, prof, use_sim, lc('wall_heading') == 'true', lc('wall_place') == 'true', (x, y, yaw))
         if mode != 'gazebo':
             fixed.append(('map', f'{ns}/map', x, y, 0.0, yaw))
             if 'scan_frame' in prof:
@@ -635,7 +636,7 @@ def setup(context):
                     'blacklist_expiry_s': float(lc('blacklist_expiry_s')),
                     'sensor_range': sensor_range, 'sensor_fov': float(prof['fov']),
                     'strategy': lc('strategy'), 'sector_done': lc('sector_done'), 'view_round': view_round, 'view_time_s': float(lc('view_time_s')),
-                    'view_near_m': float(lc('view_near_m')),
+                    'view_near_m': float(lc('view_near_m')), 'view_slow_s': float(lc('view_slow_s')), 'view_per_m': float(lc('view_per_m')),
                     'sector_done_ticks': int(lc('sector_done_ticks')),
                     'div_done_unknown_frac': float(lc('div_done_unknown_frac')),
                     'div_stall_ticks': int(lc('div_stall_ticks')), 'div_make_way_m': float(lc('div_make_way_m')),
@@ -838,6 +839,14 @@ def generate_launch_description():
         DeclareLaunchArgument('picture_rule', default_value='needed', choices=['needed', 'all'],
                               description='pictures:=true: needed = save a picture only when it shows a surface that is not photographed from enough sides '
                                           'yet; all = every picture after picture_step_m or picture_turn_deg, as in the runs before 2026-12-25'),
+        DeclareLaunchArgument('picture_sides', default_value='one_side', choices=['one_side', 'three_sides'],
+                              description='what a surface needs: one_side = 2 pictures from anywhere and one of every square of open floor, for a depth '
+                                          'camera or a network that looks at one picture; three_sides = 3 pictures 25 deg apart, for methods that compare '
+                                          'pictures (views.RULES)'),
+        DeclareLaunchArgument('view_per_m', default_value='0.5',
+                              description='picture round: facets (0.25 m of surface or a square of floor) per metre of way that a place must bring'),
+        DeclareLaunchArgument('view_slow_s', default_value='45.0',
+                              description='[s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends'),
         DeclareLaunchArgument('picture_step_m', default_value='0.3', description='[m] a picture after this much driving ...'),
         DeclareLaunchArgument('picture_turn_deg', default_value='15.0', description='[deg] ... or turning, whichever comes first'),
         DeclareLaunchArgument('nav_reverse', default_value='auto',
@@ -864,6 +873,8 @@ def generate_launch_description():
         DeclareLaunchArgument('odometry', default_value='wheel_gyro', choices=['wheel_gyro', 'ekf'],
                               description='robots without scan matching and physical robots: wheel_gyro (ADR 0004) or ekf = robot_localization '
                                           'as until 2026-12-22 (position lags 0.3 s, up to 0.26 m wrong with the heading)'),
+        DeclareLaunchArgument('wall_place', default_value='true', choices=['true', 'false'],
+                              description='robots with a depth camera: the distance to walls seen before, by any robot, corrects the place (wallplace.py)'),
         DeclareLaunchArgument('wall_heading', default_value='true', choices=['true', 'false'],
                               description='depth camera with odometry:=wheel_gyro: correct the heading with the walls in view, which stand at '
                                           'right angles in a hall (wallheading.py, ADR 0004); false where they do not'),

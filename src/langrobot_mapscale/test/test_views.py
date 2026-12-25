@@ -13,7 +13,7 @@ RES, FOV = 0.05, math.radians(61.4)
 SIDES = [views.Camera(math.radians(45), FOV), views.Camera(math.radians(-45), FOV)]
 
 
-def hall(w=12.0, h=8.0, boxes=()):
+def hall(w=12.0, h=8.0, boxes=(), rule='three_sides'):
     """A closed hall with boxes (x0, y0, x1, y1); its inside is free, the outside and the inside of the boxes unknown."""
     g = np.full((int(h / RES) + 8, int(w / RES) + 8), -1, np.int8)
     g[3:-3, 3:-3] = 100
@@ -22,7 +22,7 @@ def hall(w=12.0, h=8.0, boxes=()):
         a = [int(round(v / RES)) + 4 for v in (y0, y1, x0, x1)]
         g[a[0]:a[1], a[2]:a[3]] = 100
         g[a[0] + 1:a[1] - 1, a[2] + 1:a[3] - 1] = -1
-    return views.ViewMap(g, RES, (-4 * RES, -4 * RES))
+    return views.ViewMap(g, RES, (-4 * RES, -4 * RES), views.RULES[rule])
 
 
 def test_facets_look_outward():
@@ -37,9 +37,9 @@ def test_three_pictures_from_one_place_are_not_enough():
     vm = hall()
     wall = np.abs(vm.xy - (6.0, 0.0)).max(1) < 0.15
     one = [(6.0, 2.0, -math.pi / 2, FOV)] * 5
-    assert not views.ready(*vm.seen(one))[wall].any()
+    assert not vm.ready(*vm.seen(one))[wall].any()
     sides = [(x, 2.0, math.atan2(-2.0, 6.0 - x), FOV) for x in (5.2, 6.0, 6.8)]
-    assert views.ready(*vm.seen(sides))[wall].all()
+    assert vm.ready(*vm.seen(sides))[wall].all()
 
 
 def test_nothing_is_seen_through_an_object_or_from_behind_or_too_far():
@@ -55,8 +55,8 @@ def test_driving_past_with_side_cameras_is_enough_and_with_a_front_camera_is_not
     vm = hall()
     way = [(x, 1.5) for x in np.arange(2.0, 10.0, 0.3)]
     wall = (vm.xy[:, 1] < 0.1) & (np.abs(vm.xy[:, 0] - 6.0) < 1.5)
-    front = views.ready(*vm.seen([(x, y, 0.0, FOV) for x, y in way]))[wall]
-    right = views.ready(*vm.seen([(x, y, math.radians(-45), FOV) for x, y in way]))[wall]
+    front = vm.ready(*vm.seen([(x, y, 0.0, FOV) for x, y in way]))[wall]
+    right = vm.ready(*vm.seen([(x, y, math.radians(-45), FOV) for x, y in way]))[wall]
     assert right.all() and not front.any()
 
 
@@ -99,8 +99,8 @@ def test_unreachable_rooms_are_not_asked_for():
 
 
 def test_empty_map_and_no_robot():
-    vm = views.ViewMap(np.full((40, 40), -1, np.int8), RES, (0.0, 0.0))
-    assert views.plan(vm, [], SIDES, [(1.0, 1.0)]) == ([], {'facets': 0, 'possible': 0, 'ready': 0, 'left': 0})
+    vm = views.ViewMap(np.full((40, 40), -1, np.int8), RES, (0.0, 0.0), views.RULES['three_sides'])
+    assert views.plan(vm, [], SIDES, [(1.0, 1.0)]) == ([], {'facets': 0, 'possible': 0, 'ready': 0, 'left': 0, 'aisles': []})
     assert views.plan(hall(), [], SIDES, [])[0] == []
 
 
@@ -149,7 +149,173 @@ def test_the_unknown_round_the_hall_changes_nothing():
     g[3:-3, 3:-3], g[4:-4, 4:-4] = 100, 0
     big = np.full((900, 900), -1, np.int8)
     big[200:368, 300:548] = g
-    a, b = views.ViewMap(g, RES, (0.0, 0.0)), views.ViewMap(big, RES, (-300 * RES, -200 * RES))
+    rule = views.RULES['three_sides']
+    a, b = views.ViewMap(g, RES, (0.0, 0.0), rule), views.ViewMap(big, RES, (-300 * RES, -200 * RES), rule)
     assert b.free.size < 1.3 * a.free.size and np.allclose(a.xy, b.xy) and small.xy.size
     p, q = (views.plan(v, [], SIDES, [(2.0, 2.0)]) for v in (a, b))
     assert p[1] == q[1] and sorted(o['gain'] for o in p[0]) == sorted(o['gain'] for o in q[0])
+
+
+FRONT = [views.Camera(0.0, math.radians(87.0))]
+
+
+def test_one_side_two_pictures_of_a_wall_from_anywhere_are_enough():
+    vm = hall(rule='one_side')
+    wall = np.abs(vm.xy - (6.0, 0.0)).max(1) < 0.15
+    look = (6.0, 2.0, -math.pi / 2, FOV)
+    assert wall.any() and not vm.ready(*vm.seen([look]))[wall].any() and vm.ready(*vm.seen([look] * 2))[wall].all()
+
+
+def test_one_side_asks_for_the_open_floor_too():
+    """n7_pictures_ware1 (2026-12-24): 7 m2 of floor near the gates were missing in the 3D model, nobody had looked at them from near by."""
+    vm = hall(rule='one_side')
+    assert 70 <= vm.floor.sum() <= 96 and not hall().floor.any(), 'about one square per m2 of 96 m2; the old rule has none'
+    count, _, _ = vm.seen([(3.0, 4.0, 0.0, FOV)])
+    d = np.hypot(*(vm.xy - (3.0, 4.0)).T)
+    seen = vm.floor & (count > 0)
+    assert seen.any() and d[seen].min() >= views.FLOOR_NEAR_M and d[seen].max() <= views.FLOOR_FAR_M and vm.ready(count, count * 0.0, count * 0.0)[seen].all()
+
+
+def test_the_offered_places_finish_the_hall_with_either_rule():
+    """Going to the best place again and again ends with little left of what is possible. one_side needs fewer places although it asks for the floor too
+    (26 and 37 when this was written)."""
+    used = {}
+    for rule in views.RULES:
+        vm, w = hall(boxes=[(5.0, 3.0, 7.0, 5.0)], rule=rule), views.Wanted()
+        w.use_map(vm)
+        for _ in range(80):
+            offers, state = views.plan(vm, w.shots, FRONT, [(2.0, 2.0)])
+            if not offers:
+                break
+            w.saved((offers[0]['x'], offers[0]['y'], offers[0]['yaw'], FRONT[0].fov))
+        assert not offers and state['ready'] >= 0.85 * state['possible']
+        used[rule] = len(w.shots)
+    assert used['one_side'] <= 0.8 * used['three_sides'], used
+
+
+def test_a_picture_that_adds_almost_nothing_is_not_kept():
+    vm, w = hall(rule='one_side'), views.Wanted()
+    w.use_map(vm)
+    look = (6.0, 3.0, 0.0, FRONT[0].fov)
+    assert w.wants(look)
+    w.saved(look)
+    w.saved(look)
+    assert not w.wants(look) and not w.wants((6.05, 3.0, 0.0, FRONT[0].fov)) and w.wants((6.0, 3.0, math.pi, FRONT[0].fov))
+
+
+def narrow_aisle(gap=0.9, unknown=None):
+    """A rack of 6 m along the lower wall of the hall, a gap of 0.9 m behind it; the hall round it is open. unknown (x0, x1): nobody has seen this part."""
+    vm = hall(16.0, 8.0, boxes=[(5.0, gap, 11.0, gap + 1.0)], rule='one_side')
+    if unknown is None:
+        return vm
+    g = np.where(vm.occ, 100, np.where(vm.free, 0, -1))
+    c = [int((v - vm.origin[0]) / RES) for v in unknown]
+    g[:int((gap - vm.origin[1]) / RES), c[0]:c[1]] = -1
+    return views.ViewMap(g, RES, vm.origin, views.RULES['one_side'])
+
+
+def cell(vm, p):
+    return int((p[1] - vm.origin[1]) / vm.res), int((p[0] - vm.origin[0]) / vm.res)
+
+
+def test_a_narrow_aisle_is_passed_and_never_a_place_to_stop():
+    """n7_fast1: no robot drove behind the last rack (1.0 m), 4 m of the wall were missing in the 3D model. n7_pictures_front5: one that had entered it
+    at an angle could not get out."""
+    vm = narrow_aisle()
+    lanes = vm.aisles()
+    assert len(lanes) == 2 and sorted(round(abs(math.degrees(q.yaw))) for q in lanes) == [0, 180]
+    for q in lanes:
+        assert np.abs(q.way[:, 1] - 0.45).max() < 0.1 and np.hypot(*np.diff(q.way, axis=0).T).max() <= views.AISLE_STEP_M + 0.01
+        x0, x1 = sorted((q.entry[0], q.leave[0]))
+        assert x0 < 5.0 and x1 > 11.0 and 7.0 < q.via[0] < 9.0, 'both ends lie outside, the first goal in the middle'
+        assert q.unknown_m == 0.0 and (q.leave[0] > q.entry[0]) == (abs(q.yaw) < 1)
+        assert vm.clear[cell(vm, q.entry)] >= views.NARROW_M[1] <= vm.clear[cell(vm, q.leave)]
+    x, y = vm.places([(2.0, 4.0)]).T
+    assert not ((x > 5.0) & (x < 11.0) & (y < 0.9)).any()
+
+
+@pytest.mark.parametrize('unknown, open_end', [((7.5, 8.5), False), ((8.0, 15.9), True)])
+def test_an_aisle_whose_middle_nobody_has_seen_is_entered_as_far_as_it_is_known(unknown, open_end):
+    vm = narrow_aisle(unknown=unknown)
+    q = next(q for q in vm.aisles() if abs(q.yaw) < 0.2)
+    assert q.entry[0] < 5.0 and 6.0 < q.via[0] < unknown[0] and vm.clear[cell(vm, q.via)] >= views.NARROW_M[0] - 0.01, 'the first goal lies on known floor'
+    assert (q.leave is None) == open_end and (open_end or q.leave[0] > 11.0 and 0.8 < q.unknown_m < 2.0)
+    offers = [o for o in views.plan(vm, [], [views.Camera(0.0, math.radians(86))], [(2.0, 4.0)])[1]['aisles'] if abs(o['yaw']) < 0.2]
+    assert offers[0]['open'] and [offers[0]['x'], offers[0]['y']] == offers[0]['via'], 'not to the far end before the way there is known'
+
+
+def test_an_aisle_of_which_only_the_mouths_are_known_is_found():
+    """Offline 2026-12-25, places 0.1 m wrong: 0.9 and 1.9 m of the aisle behind the last rack were known from its two ends, with 6.8 m between them. That was
+    too short for the rule, the rests at both ends were given up, and 6 m2 of floor and the wall stayed unknown."""
+    vm = narrow_aisle(unknown=(6.7, 9.6))
+    found = {round(abs(math.degrees(q.yaw)), -1): q for q in vm.aisles()}
+    assert set(found) == {0.0, 180.0}
+    for q in found.values():
+        assert q.leave is None or q.unknown_m > 2.0
+        assert vm.clear[cell(vm, q.entry)] >= views.NARROW_M[1] and vm.clear[cell(vm, q.via)] >= views.NARROW_M[0] - 0.01
+    door = hall(12.0, 8.0, boxes=[(6.0, 0.0, 6.3, 3.5), (6.0, 4.5, 6.3, 8.0)], rule='one_side')
+    assert door.aisles() == [], 'a door is no aisle'
+
+
+def test_the_aisle_of_the_run_that_missed_it():
+    """The recorded map of n7_fast2 (Gazebo 2026-12-24). 0.6 m in the middle stayed unknown to the end; the rule that wanted all of it known sent nobody."""
+    with np.load(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'aisle_n7_fast2.npz')) as z:
+        res, x, y = (float(v) for v in z['info'])
+        early, late = (views.ViewMap(z[k], res, (x, y), views.RULES['one_side']) for k in ('t350', 't685'))
+    east = [q for q in early.aisles() if q.way[0][1] < 1.0]
+    assert len(east) == 1 and east[0].entry[0] > 22.0 and 18.0 < east[0].via[0] < 21.0 and abs(east[0].yaw) > 3.0 and east[0].leave is None
+    west = [q for q in late.aisles() if q.way[0][1] < 1.0 and abs(q.yaw) < 0.2]
+    assert len(west) == 1 and west[0].entry[0] < 13.0 and 13.5 < west[0].via[0] < 18.0
+    offers, state = views.plan(early, [], [views.Camera(0.0, math.radians(86))], [(23.5, 2.0)])
+    assert any('from' in o and o['open'] for o in offers) and len(state['aisles']) == 1
+
+
+@pytest.mark.parametrize('gap', [0.6, 1.6])
+def test_too_narrow_or_wide_enough_is_no_aisle(gap):
+    assert narrow_aisle(gap).aisles() == []
+
+
+def test_a_dead_end_is_no_aisle():
+    assert hall(16.0, 8.0, boxes=[(5.0, 0.9, 11.0, 1.9), (10.8, 0.0, 11.0, 1.0)], rule='one_side').aisles() == []
+
+
+def test_the_plan_asks_for_the_wall_behind_the_rack_until_it_is_photographed():
+    vm, cam = narrow_aisle(), [views.Camera(0.0, math.radians(86))]
+    offers, state = views.plan(vm, [], cam, [(2.0, 4.0)])
+    lanes = [o for o in offers if 'from' in o]
+    assert len(lanes) == 2 and all(o['gain'] > 30 and not o['open'] for o in lanes)
+    behind = (vm.xy[:, 1] < 0.1) & (vm.xy[:, 0] > 6.5) & (vm.xy[:, 0] < 9.5)
+    q = vm.aisles()[0]
+    shots = [(x, y, q.yaw, math.radians(86)) for x, y in q.way]
+    assert vm.seen(shots)[0][behind].min() >= 1 and vm.ready(*vm.seen(shots))[behind].mean() > 0.6, 'one drive through: all seen, two thirds twice'
+    again, later = views.plan(vm, shots, cam, [(2.0, 4.0)])
+    assert later['ready'] > state['ready'] and later['possible'] == state['possible']
+    assert sum(o['gain'] for o in again if 'from' in o) < 0.4 * sum(o['gain'] for o in lanes) and len(later['aisles']) == 2
+
+
+def without(vm, squares):
+    """Photos from everywhere, except those that show these squares of the floor."""
+    places = [(x, y, a) for x in np.arange(0.7, 11.5, 0.7) for y in np.arange(0.7, 7.5, 0.7) for a in np.radians(range(0, 360, 45))]
+    shows = np.zeros(len(places), bool)
+    i, f, _, bearing = vm.visible([p[:2] for p in places])
+    for k, b in zip(i[np.isin(f, squares)], bearing[np.isin(f, squares)], strict=True):
+        shows[k] |= abs(float(views.wrap(b - places[k][2]))) <= math.radians(43)
+    return [(*p, math.radians(86)) for p, s in zip(places, shows, strict=True) if not s]
+
+
+@pytest.mark.parametrize('radius, trip', [(0.8, False), (1.3, True)])
+def test_a_spot_of_floor_without_a_photo_gets_one(radius, trip):
+    """n7_fast2: five squares behind the start formation had no photo: each counted like 25 cm of wall, too little for a trip or a photo in passing."""
+    vm, cam = hall(rule='one_side'), [views.Camera(0.0, math.radians(86))]
+    squares = np.flatnonzero(vm.floor & (np.hypot(*(vm.xy - (6.0, 4.0)).T) < radius))
+    squares = squares if trip else squares[:1]
+    shots = without(vm, squares)
+    left = np.flatnonzero(~vm.ready(*vm.seen(shots)))
+    assert set(squares) <= set(left) and vm.floor[left].all() and (len(left) >= 2 if trip else len(left) == 1), len(left)
+    offers, _ = views.plan(vm, shots, cam, [(2.0, 2.0)])
+    assert bool(offers) == trip, 'two squares are worth the way, one is not'
+    wanted = views.Wanted()
+    wanted.shots = list(shots)
+    wanted.use_map(vm)
+    x, y = vm.xy[squares[0]]
+    assert wanted.wants((x - 2.5, y, 0.0, math.radians(86))), 'who passes by takes the photo'

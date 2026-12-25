@@ -205,12 +205,13 @@ def test_the_stand_in_of_a_camera_driver_gives_the_picture_back():
     assert (back[:10] == 0).all() and (back[:, :6] == 0).all() and back[50, 60] == 20000 and back[51, 61] == 0
 
 
-def test_only_pictures_that_are_needed_are_saved(node, tmp_path):
-    """A wall 2 m ahead. Three pictures of it from one place are enough there; without a map every picture counts."""
+@pytest.mark.parametrize('sides, enough', [('three_sides', 3), ('one_side', 2)])
+def test_only_pictures_that_are_needed_are_saved(node, tmp_path, sides, enough):
+    """A wall 2 m ahead. Three pictures of it from one place (rule one_side: two) are enough there; without a map every picture counts."""
     from nav_msgs.msg import OccupancyGrid
     from std_msgs.msg import String
     n = node('picture_recorder', 'PictureRecorder', "robots:=['robot1']", "cameras:=['front']", 'mounts:=[0.0, 0.0, 0.35, 0.0, 15.0]', 'fov:=1.5184',
-             f'out_dir:={tmp_path}', 'save_rule:=needed')
+             f'out_dir:={tmp_path}', 'save_rule:=needed', f'sides:={sides}')
     v, at, clock = ('robot1', 'front'), [0.0], [100.0]
     n.now, n.told = lambda: clock[0], Heard()
     n.keys[v] = type(n.keys[v])(0.001, 9.0)
@@ -237,17 +238,18 @@ def test_only_pictures_that_are_needed_are_saved(node, tmp_path):
     m.info.origin.position.x, m.info.origin.position.y = -2.0, -2.5
     m.data = g.ravel().tolist()
     n.on_map(m)
-    assert drive(6, 11) == 3 and n.count[v]['not_needed'] == 5               # one more made it three
+    assert drive(6, 11) == enough and n.count[v]['not_needed'] == 8 - enough  # rule three_sides: one more made it three
     told = [json.loads(q.data) for q in n.told.all]
-    assert len(told) == 3 and told[0]['robot'] == 'robot1'
+    assert len(told) == enough and told[0]['robot'] == 'robot1'
     n.on_other(String(data=json.dumps(told[0])))                             # our own come back on the same topic: counted once
-    assert len(n.wanted.shots) == 3
-    at[0] = 1.6                                                              # a new side
-    assert drive(1, 21) == 4
+    assert len(n.wanted.shots) == enough
+    at[0] = 1.6                                                              # a new side; for one_side it adds only 0.5 m of wall, too little
+    more = int(sides == 'three_sides')
+    assert drive(1, 21) == enough + more
     n.on_other(String(data=json.dumps(dict(told[0], robot='robot2'))))
-    assert len(n.wanted.shots) == 5
+    assert len(n.wanted.shots) == enough + more + 1
     clock[0] += 31.0                                                         # the map has been silent for too long
-    assert drive(3, 31) == 7
+    assert drive(3, 31) == enough + more + 3
 
 
 def test_an_unknown_rule_is_refused(node, tmp_path):

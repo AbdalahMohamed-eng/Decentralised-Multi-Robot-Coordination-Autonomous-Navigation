@@ -279,6 +279,17 @@ def draw_views(path, vm, ok):
     cv2.imwrite(path, img[::-1])
 
 
+def rule_of(run) -> views.Rule:
+    """What the robots of this run were asked for (views.json). Without floor: the check below looks at things that stand on it."""
+    path = os.path.join(run, 'views.json')
+    said = {}
+    if os.path.exists(path):
+        with open(path) as fh:
+            said = json.load(fh).get('rule', {})
+    old = views.RULES['three_sides']
+    return views.Rule(int(said.get('pictures', old.pictures)), math.radians(said.get('spread_deg', math.degrees(old.spread))), False)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('run')
@@ -291,7 +302,8 @@ def main(argv=None):
         return 1
     z = np.load(os.path.join(run, 'maps.npz'), allow_pickle=True)
     res, ox, oy = (float(v) for v in z['merged_info'])
-    vm = views.ViewMap(z['merged'], res, (ox, oy))
+    rule = rule_of(run)
+    vm = views.ViewMap(z['merged'], res, (ox, oy), rule)
     rows, cols = np.nonzero(z['merged'] >= 0)
     box = (ox + cols.min() * res - 0.3, oy + rows.min() * res - 0.3, ox + cols.max() * res + 0.3, oy + rows.max() * res + 0.3)
     floors, cloud, tree = (Floor(box), Floor(box)), Cloud(), cKDTree(vm.xy)
@@ -364,7 +376,7 @@ def main(argv=None):
     split = split_by_area(frames)
     with open(os.path.join(root, 'split.json'), 'w') as fh:
         json.dump(split, fh, indent=1)
-    ok = views.ready(count, lo, hi)
+    ok = vm.ready(count, lo, hi)
     draw_views(os.path.join(root, 'views.png'), vm, ok)
     err = np.array([math.dist(f.est[:2, 3], f.true[:2, 3]) for f in frames])
     left, turned = aligned_error(np.array([f.est[:2, 3] for f in frames]), np.array([f.true[:2, 3] for f in frames]))
@@ -377,7 +389,7 @@ def main(argv=None):
     known = int(((z['merged'] >= 0) & (z['merged'] < 50)).sum()) * res * res
     rng, low_z = np.random.default_rng(0), np.concatenate(floor_z)
     height = {f'{BANDS[b]:.1f}-{BANDS[b + 1]:.1f} m': {f'at_least_{k}_pictures_pct': round(100 * float((bands[in_rack, b] >= k).mean()), 1)
-                                                      for k in (1, views.MIN_PICTURES)} for b in range(len(BANDS) - 1) if in_rack.any()}
+                                                      for k in (1, 3)} for b in range(len(BANDS) - 1) if in_rack.any()}
     report = {'pictures': len(frames), 'split': {k: len(v) if isinstance(v, list) else v for k, v in split.items()},
               'left_out': left_out + unread, 'pictures_with_a_robot_in_them': masked,
               'camera_position_error_m': {'mean': round(float(err.mean()), 3), 'max': round(float(err.max()), 3)},
@@ -392,7 +404,7 @@ def main(argv=None):
               'racks_seen_by_height': height if in_rack.any() else None,
               'object_tiles_with_a_corner_pct': round(100 * corners / max(1, tiles), 1),
               'floor_picture_m2': round(float(free.sum()) * CELL_M ** 2, 1), 'known_free_floor_m2': round(known, 1),
-              'rule': f'{views.MIN_PICTURES} pictures, {math.degrees(views.MIN_SPREAD):.0f} deg apart, at most '
+              'rule': f'{rule.pictures} pictures, {math.degrees(rule.spread):.0f} deg apart, at most '
                       f'{math.degrees(views.MAX_SLANT):.0f} deg slant and {views.FAR_M} m'}
     with open(os.path.join(root, 'report.json'), 'w') as fh:
         json.dump(report, fh, indent=1)

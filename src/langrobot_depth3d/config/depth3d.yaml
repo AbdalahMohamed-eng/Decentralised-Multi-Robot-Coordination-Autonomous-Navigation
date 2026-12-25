@@ -16,6 +16,10 @@ cloud:                        # tuned 2026-12-24 on 404 pictures of n7_pictures_
   agree: 0.10
   min_agree: 3                # together with max_through: points at most 10 cm wrong 67 -> 73 %, found 75 -> 74 %
   max_through: 0.5
+cloud_few:                    # measured depth and few pictures: every picture gives more points, and two that agree are enough
+  below_pictures: 1000        # with more, the points of 3414 pictures would not fit into the memory
+  step_px: 2                  # n7_pictures_real2, 504 pictures chosen by views.RULES['one_side'], compared with the whole hall (2026-12-24): right / found
+  min_agree: 2                # 100 / 86 % with 4 px and 3 pictures, 100 / 87 % with 4 and 2, 99.7 / 95 % with 2 and 2
 places:                       # the robots' positions drift: lay on top of each other what several robots saw. Chosen on the same 404 pictures
   rounds: 8                   # 0: take the positions as the robots believed them
   piece_m: 2.5                # inside such a piece of a robot's way its positions fit together

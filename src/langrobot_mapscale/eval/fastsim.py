@@ -14,7 +14,7 @@ Simplified, and therefore not tested here:
     45 deg spends the time of the arc (0.8 m radius) instead of driving it, so 'no path' refusals caused by the turning
     circle do not occur (use --refuse P to inject them);
   - the ultrasonic supervisor: the robot stops when a true obstacle is closer than 0.15 m ahead.
-worlds: a name in config/worlds.yaml, or hall:<W>x<H>[:clutter=N][:rooms=K][:racks=x|y][:seed=S] (generated)."""
+worlds: a name in config/worlds.yaml, or hall:<W>x<H>[:clutter=N][:rooms=K][:racks=x|y][:aisle=GAP][:seed=S] (generated)."""
 import argparse
 import heapq
 import importlib.util
@@ -39,6 +39,7 @@ DT = 0.1                      # [s] simulation step = the command period of the 
 RES = 0.05
 MAP_DELAY_S = 3.0             # [s] scan -> /map: map_update_interval 2 s + merger 1 s
 BODY = 0.17                   # [m] robot seen by a teammate's sensor, and the contact distance to a wall / 2
+NARROW_M = 0.55               # [m] --aisles: a place with less room than this to the next thing is in a narrow aisle (views.NARROW_M)
 CONTACT_ROBOTS = 0.25         # [m] centre distance counted as contact (width 0.20 m plus 0.05)
 CONTACT_WALL = 0.10           # [m] half width: the centre this close to a true obstacle is a contact
 RAYS = {'lidar': 360, 'rgbd': 174, 'rgbd_mast': 174, 'd455_mast': 174}
@@ -97,6 +98,8 @@ def make_world(spec):
         door = h * (0.25 if k % 2 else 0.75)
         box(x - 0.1, 0.0, x + 0.1, door - 1.0)
         box(x - 0.1, door + 1.0, x + 0.1, h)
+    if 'aisle' in opt:                                # one rack 1 m deep along the lower wall, GAP metres from it
+        box(3.0, float(opt['aisle']), w - 3.0, float(opt['aisle']) + 1.0)
     if 'racks' in opt:                                # rows of racks 1 m deep with 2.5 m aisles, along x or across it (y)
         lo, hi = 7.0, w - 2.5                         # the start area and a cross aisle at both ends stay clear
         if opt['racks'] == 'x':
@@ -166,6 +169,7 @@ class Sim:
         with open(os.path.join(PKG, 'config', 'sensors.yaml')) as fh:
             prof = yaml.safe_load(fh)[a.sensor]
         self.fov, self.rays, (self.rmin, self.rmax) = prof['fov'], RAYS[a.sensor], prof['range']
+        self.rmax = min(self.rmax, a.sees) if a.sees else self.rmax
         self.sensor_in_base = [float(v) for v in prof['pose_in_base']]
         self.robots = {k: Robot(k, p, a.speed) for k, p in zip(self.names, self.start, strict=False)}
         self.err = {k: (self.rng.uniform(-1, 1) * a.pose_error, self.rng.uniform(-1, 1) * a.pose_error)
@@ -206,6 +210,7 @@ class Sim:
             extra[k] = json.loads(v) if re.fullmatch(r'-?[\d.]+|true|false', v) else v
         extra.setdefault('nav_reverse', self.fov < 6.0)
         extra.setdefault('curve_radius_m', 0.7 if self.fov < 6.0 else 0.0)              # as the launch file
+        self.driven = {k: set() for k in self.names}
         self.shots, self.planner = {}, None                             # --pictures: when each camera takes one, as picture_recorder.py
         if a.pictures:
             import pictures
@@ -214,12 +219,12 @@ class Sim:
                 color = yaml.safe_load(fh)[a.sensor]['color']
             yaws = [math.radians(float(v)) for v in a.picture_yaws.split(',')] if a.picture_yaws else \
                 [math.radians(m['yaw']) for m in color['cameras'].values()]
-            self.picture_fov = color['fov']
+            self.picture_fov, self.sides = color['fov'], a.picture_sides
             self.shots = {(k, y): pictures.Selection(0.3, math.radians(15)) for k in self.names for y in yaws}
             self.wanted, self.wanted_t = views.Wanted() if a.picture_rule == 'needed' else None, -1e9
             extra.setdefault('view_round', True)
             self.planner = bus.make(load_script('view_planner').ViewPlanner, 'station', out_dir=out, map_topic='/map_planning', camera_yaws=yaws,
-                                    camera_fovs=[color['fov']] * len(yaws))
+                                    camera_fovs=[color['fov']] * len(yaws), sides=a.picture_sides)
         self.allocator = bus.make(S['allocator'].Allocator, 'station', n_robots=n, out_dir=out, strategy=a.strategy,
                                   planning_map=True, abort_blacklists_frontier=True, blacklist_expiry_s=120.0, sensor_range=self.rmax,
                                   sensor_fov=self.fov, **extra)
@@ -287,7 +292,7 @@ class Sim:
         h, w = d.shape
         x0, y0 = self.robots[k].pose[:2]
         s, e = (int((y0 - oy) / 0.1), int((x0 - ox) / 0.1)), (int((goal[1] - oy) / 0.1), int((goal[0] - ox) / 0.1))
-        if not (0 <= e[0] < h and 0 <= e[1] < w) or d[e] < 0.25:
+        if not (0 <= e[0] < h and 0 <= e[1] < w) or d[e] < (NARROW_M if self.a.aisles == 'refused' else 0.25):
             return None
         cost, prev, heap = {s: 0.0}, {}, [(math.dist(s, e), s)]
         while heap:
@@ -343,6 +348,9 @@ class Sim:
                 self.to_guard(r.name, 0.0, math.copysign(r.speed / 0.8, left))
             return
         t = self.bus.t
+        if self.a.aisles == 'stuck' and r.at and self.world.clearance(x, y) < NARROW_M and self.world.clearance(*r.path[-1]) < NARROW_M:
+            self.end(r, 6)                             # the path follower gives up as soon as it is in the narrow aisle
+            return
         if r.progress is None or math.dist((x, y), r.progress[1]) > 0.05 or abs(yaw - r.progress[2]) > 0.3:
             r.progress = (t, (x, y), yaw)
         elif t - r.progress[0] > 5.0:                  # SimpleProgressChecker of leader_nav2_params.yaml
@@ -511,6 +519,8 @@ class Sim:
                 for name in self.names:
                     self.sense(name)
             if k % 4 == 0:
+                for name, r in self.robots.items():
+                    self.driven[name].add((int(r.pose[0] // 0.5), int(r.pose[1] // 0.5)))
                 for (name, turn), key in self.shots.items():
                     x, y, yaw = self.robots[name].pose
                     shot = (x + self.err[name][0], y + self.err[name][1], yaw + turn, self.picture_fov)
@@ -536,7 +546,8 @@ class Sim:
         if self.bus.t - self.wanted_t >= 5.0:
             import views
             self.wanted_t, o = self.bus.t, m.info.origin.position
-            self.wanted.use_map(views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y)))
+            self.wanted.use_map(views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y),
+                                              views.RULES[self.sides]))
         return lambda: self.wanted.wants(shot)
 
     def report(self, wall):
@@ -555,9 +566,15 @@ class Sim:
                'no_work_s': a.counts['no_work_cycles'], 'path_m': {k: round(r.path_m, 1) for k, r in self.robots.items()},
                **({} if self.planner is None else {'views': a.counts.get('views'), 'view_goals': a.counts.get('view_results'),
                                                        'view_goals_near': a.counts.get('view_grants_near'), 'run_ups': a.counts.get('run_up_results')}),
+               'floor_driven_by_two_pct': self.driven_twice(),
                'contacts': len({(c[1], c[2], int(c[0] // 5)) for c in self.contacts}), 'contact_list': self.contacts[:3],
                'wall_s': round(wall, 1)}
         return out
+
+    def driven_twice(self) -> float:
+        """Of the 0.5 m squares that any robot drove through: how many did two or more robots drive through?"""
+        squares = [c for cells in self.driven.values() for c in cells]
+        return round(100.0 * sum(squares.count(c) > 1 for c in set(squares)) / max(1, len(set(squares))), 1)
 
     def reachable(self):
         free = self.world.dist > 0.2
@@ -596,8 +613,13 @@ def parser():
     p.add_argument('--refuse', type=float, default=0.0, help='probability that a plan request is refused')
     p.add_argument('--no-team-map', dest='team_map', action='store_false', help='planner as before nav_team_map')
     p.add_argument('--fail', action='append', default=[], help='dead|mute|scan|slow|block|spin:robotK@T[+DURATION]')
+    p.add_argument('--sees', type=float, default=0.0, help='[m] the sensor sees no farther than this. With 4.0 the middle of the narrow aisle of '
+                                                           'factory_real stays unknown from outside, as in Gazebo (n7_fast2)')
+    p.add_argument('--aisles', choices=('open', 'refused', 'stuck'), default='open', help='what happens in a narrow aisle: nothing special; the planner finds '
+                                                                                          'no path into it; or the path follower gives up inside')
     p.add_argument('--pictures', action='store_true', help='picture cameras and the picture round, as pictures:=true')
     p.add_argument('--picture-rule', choices=('needed', 'all'), default='needed', help='as the launch argument picture_rule')
+    p.add_argument('--picture-sides', choices=['one_side', 'three_sides'], default='one_side', help='as the launch argument picture_sides')
     p.add_argument('--picture-yaws', default='', help='[deg] other directions of the picture cameras, e.g. 0 or 45,-45')
     p.add_argument('--param', action='append', default=[], help='allocator / leader parameter name=value')
     p.add_argument('--out', default='', help='node output folder (default: temporary)')

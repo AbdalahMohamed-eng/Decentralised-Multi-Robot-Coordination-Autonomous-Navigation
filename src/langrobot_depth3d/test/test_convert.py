@@ -184,6 +184,20 @@ def test_network_input_has_the_shape_it_learned():
         network.prepare(np.zeros((400, 640, 3), np.uint8), (340, 210))
 
 
+def test_few_measured_pictures_give_more_points_each():
+    """n7_pictures_real2, 504 of 3414 pictures: 95 instead of 86 % of the hall found (2026-12-24)."""
+    s = convert.settings()[1]
+    few, many = convert.for_few(s, 504), convert.for_few(s, 3414)
+    assert (few.step_px, few.min_agree) == (2, 2) and many == s and few.cube_m == s.cube_m
+
+
+def test_the_report_names_the_settings_that_were_used(run):
+    assert convert.main([str(run), '--source', 'sensor']) == 0
+    folder = max((run / 'hall_3d').glob('sensor_*'))
+    used = json.loads((folder / 'report.json').read_text())['settings']
+    assert (used['step_px'], used['align_rounds']) == (2, 0)
+
+
 def test_only_the_network_itself_needs_pytorch():
     assert 'torch' not in sys.modules
 

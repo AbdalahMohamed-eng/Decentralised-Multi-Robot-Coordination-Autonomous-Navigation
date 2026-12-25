@@ -30,6 +30,10 @@ GAIN_WEIGHT = 0.1      # [m of path cost per m^2 of information gain]
 # Overlap reduction (feat/overlap-reduction). Off by default: the defaults above reproduce the 1/2/7 campaign exactly.
 NO_LOOP_M = 3.0        # PROVISIONAL [m] what a goal without room for a turning circle costs a robot with a reverse gear: it backs out at 0.25 m/s
 CLOSER_VIEW_M = 3.0    # PROVISIONAL [m] distance of the second look at a frontier (rank closer)
+SPENT_SIZE_M = 1.2     # [m] SpentPlaces: longer frontiers are never given up; the gaps it is for are 0.5 to 1 m wide
+SPENT_NEAR_M = 1.5     # [m] the piece that is left moved by 0 to 1.4 m between two looks
+SPENT_TRIES = 2.0
+SPENT_WEIGHT = {'SUCCEEDED': 1.0, 'BLOCKED': 0.5, 'REJECTED': 0.5, 'ABORTED': 0.5}      # half: the robot did not get there, another one may
 STALE_TICKS = 3        # [1 Hz allocator ticks] gain below MIN_GAIN_M2 this long before a claim is released
 
 
@@ -459,23 +463,144 @@ def visit_goal(fm, pose, mates, xp, prefer, blacklist=()):
     return float(cx[idx[k]]), float(cy[idx[k]]), float(heading[k])
 
 
-def view_goal(fm, pose, mates, xp, offers, at_m, head_start_m, blacklist=()):
+PASS_EXIT_TRIES = 3    # goals at the end of a narrow aisle before a robot in it is treated like any other
+PASS_HOP_M = 2.0       # [m] when the goal at the end did not work, or the map shows nothing new, the robot goes on by this much on the middle line. With
+#                        the real Nav2 planner on 7 maps of n7_fast2 one of 10 ways was refused, 3 cm too close to a spot that nobody had seen yet
+PASS_ON_M = 0.5        # [m] so much farther must be known before a robot in an aisle whose end nobody knows drives on
+PASS_SIDE_M = 0.6      # [m] two aisles are the same one when their lines lie this close, point the same way or back,
+PASS_TURN = math.radians(20.0)
+PASS_JUMP_M = 1.5      # [m] a robot was in the whole aisle when it never moved on by more than this between two of its positions there
+PASS_AHEAD_M = 6.0     # [m] ... and overlap; one with an unknown end is taken this much longer
+PASS_SHARE = 0.9       # of the cells of a rest of unknown floor that must lie in the aisle
+
+
+def same_aisle(a, b) -> bool:
+    """Two offers of views.plan that lead through the same narrow aisle, in the same direction or opposite ones."""
+    if abs(math.remainder(a['yaw'] - b['yaw'], math.pi)) > PASS_TURN:
+        return False
+    ux, uy = math.cos(a['yaw']), math.sin(a['yaw'])
+
+    def on(p):
+        dx, dy = p[0] - a['via'][0], p[1] - a['via'][1]
+        return dx * ux + dy * uy, dx * -uy + dy * ux
+
+    def span(o):
+        s = [on(o['from'])[0], on((o['x'], o['y']))[0]]
+        if o['open']:
+            s.append(s[1] + math.copysign(PASS_AHEAD_M, s[1] - s[0]))
+        return min(s), max(s)
+    (a0, a1), (b0, b1) = span(a), span(b)
+    return abs(on(b['via'])[1]) <= PASS_SIDE_M and min(a1, b1) - max(a0, b0) > 0.0
+
+
+def beside_aisle(o, p, near_m: float) -> bool:
+    """p lies in the aisle of this offer or at most near_m beside it."""
+    ux, uy = math.cos(o['yaw']), math.sin(o['yaw'])
+    end = (o['x'] - o['from'][0]) * ux + (o['y'] - o['from'][1]) * uy + (PASS_AHEAD_M if o['open'] else 0.0)
+    along = (p[0] - o['via'][0]) * ux + (p[1] - o['via'][1]) * uy
+    start = (o['from'][0] - o['via'][0]) * ux + (o['from'][1] - o['via'][1]) * uy
+    return start - near_m <= along <= start + end + near_m and abs((p[0] - o['via'][0]) * -uy + (p[1] - o['via'][1]) * ux) <= near_m
+
+
+def in_aisle(o, f, grid, near_m: float) -> bool:
+    """Nearly all of this frontier lies in the aisle of this offer: a rest of it, however long, and not the edge of the hall behind it."""
+    cells = f.cells[::max(1, len(f.cells) // 20)]                    # 20 of them, evenly spread
+    return beside_aisle(o, f.centroid, near_m) and sum(beside_aisle(o, grid.to_xy(*c), near_m) for c in cells) >= PASS_SHARE * len(cells)
+
+
+class AislePass:
+    """One robot's drive through a narrow aisle (views.ViewMap.aisles): first to its middle, or as far as it is known, then out at the other end. With one
+    goal at the end the planner takes the wide aisle next to it, where every metre costs half as much (offline: three times, no photo of the wall)."""
+
+    def __init__(self, offer, line_up: bool = False):
+        """line_up: first to the open floor in front of the aisle, looking into it. The direct way to its middle can cut the corner of the rack
+        (offline 2026-12-24: 'path too narrow', and nobody got in)."""
+        self.offer, self.inside, self.tries, self.since, self.line_up = offer, False, PASS_EXIT_TRIES, None, line_up
+        self.hop = False
+        self.start, self.far = offer['from'], 0.0                    # [m] so far along the aisle it was driven, from its mouth
+
+    def at(self, pose) -> None:
+        """Every position of the robot. Only what it drives inside the aisle counts: offline (2026-12-24) robots turned round at the middle, took the way
+        outside to the far end, and the wall behind them had no photo."""
+        ux, uy = math.cos(self.offer['yaw']), math.sin(self.offer['yaw'])
+        dx, dy = pose[0] - self.offer['via'][0], pose[1] - self.offer['via'][1]
+        along = (pose[0] - self.start[0]) * ux + (pose[1] - self.start[1]) * uy
+        if abs(dy * ux - dx * uy) <= PASS_SIDE_M and self.far < along <= self.far + PASS_JUMP_M:
+            self.far = along
+
+    def update(self, aisles) -> None:
+        """What is known of the aisle by now: the newest list of views.plan."""
+        same = [o for o in aisles if abs(math.remainder(o['yaw'] - self.offer['yaw'], 2 * math.pi)) <= PASS_TURN and same_aisle(self.offer, o)]
+        if same:
+            self.offer = max(same, key=lambda o: (not o['open'], o['gain']))
+
+    def goal(self, pose=None):
+        """(x, y, yaw), or None: the robot (pose) is as far in as it can see, or was not let out PASS_EXIT_TRIES times."""
+        o = self.offer
+        if not self.inside:
+            return *(o['from'] if self.line_up else o['via']), o['yaw']
+        if self.tries <= 0:
+            return None
+        if o['open'] and (o['x'] - pose[0]) * math.cos(o['yaw']) + (o['y'] - pose[1]) * math.sin(o['yaw']) < PASS_ON_M:
+            return None
+        if self.tries < PASS_EXIT_TRIES and math.dist(pose[:2], (o['x'], o['y'])) > 1.5 * PASS_HOP_M:
+            return self.on(pose)
+        self.hop = False
+        return o['x'], o['y'], o['yaw']
+
+    def on(self, pose):
+        """PASS_HOP_M farther on the middle line of the aisle, or None after too many goals that did not work."""
+        o, self.hop = self.offer, True
+        ux, uy = math.cos(o['yaw']), math.sin(o['yaw'])
+        s = (pose[0] - o['via'][0]) * ux + (pose[1] - o['via'][1]) * uy + PASS_HOP_M
+        return (o['via'][0] + s * ux, o['via'][1] + s * uy, o['yaw']) if self.inside and self.tries > 0 else None
+
+    def result(self, reached: bool, now: float = 0.0, blocked: bool = False) -> str:
+        """The last goal is over: 'out' (it came out at the far end), 'around' (it is there, but took a way outside), 'inside' (it needs
+        goal() next, with a map newer than now; also when it stands lined up in front) or 'gave up' (never got in). blocked: by a teammate, which
+        makes way meanwhile: half a try."""
+        self.since = now
+        if self.line_up and reached:
+            self.line_up = False
+            return 'inside'
+        if not self.inside:
+            self.inside = reached
+            return 'inside' if reached else 'gave up'
+        if reached and self.hop:
+            return 'inside'
+        if reached and not self.offer['open']:
+            return 'out' if self.far >= math.dist(self.start, (self.offer['x'], self.offer['y'])) - PASS_JUMP_M else 'around'
+        self.tries -= 0 if reached else 0.5 if blocked else 1
+        return 'inside'
+
+
+def view_goal(fm, pose, mates, xp, offers, at_m, head_start_m, blacklist=(), per_m=0.0):
     """Picture round (views.py): the offer [{'x', 'y', 'yaw', 'gain'}, ...] with the most gain per metre of way that this robot can reach, as
-    (index, (x, y, yaw), way [m]), or None. That a car can leave the place again has been checked by views.py."""
+    (index, (x, y, yaw), way [m]), or None. A place that brings less than per_m facets per metre of way is not worth it. That a car can leave the place
+    again has been checked by views.py. An offer with 'from' is a narrow aisle that is passed from there to (x, y): only for a robot that is nearer to
+    'from'. From the other side it would have to turn in the aisle. Its goals come from AislePass."""
     cells = _goal_cells(fm, pose, mates, xp, blacklist)
     if cells is None or not offers:
         return None
     g, cand, cx, cy, geo = cells
     best = None
     for i, o in enumerate(offers):
-        d = np.hypot(cx - o['x'], cy - o['y'])
-        k = int(d.argmin())
-        if d[k] > at_m:
+        if 'from' in o:
+            (r, c), (r2, c2) = g.to_cell(*o['from']), g.to_cell(o['x'], o['y'])
+            if not g.inside(r, c) or not np.isfinite(geo[r, c]) or not o['open'] and g.inside(r2, c2) and geo[r2, c2] < geo[r, c]:
+                continue
+            way, goal = float(geo[r, c]) + math.dist(o['from'], (o['x'], o['y'])), AislePass(o).goal()
+        else:
+            d = np.hypot(cx - o['x'], cy - o['y'])
+            k = int(d.argmin())
+            if d[k] > at_m:
+                continue
+            way, goal = float(geo[cand[k, 0], cand[k, 1]]), (float(cx[k]), float(cy[k]), float(o['yaw']))
+        if o['gain'] < per_m * way:
             continue
-        way = float(geo[cand[k, 0], cand[k, 1]])
         worth = o['gain'] / (way + head_start_m)
         if best is None or worth > best[0]:
-            best = (worth, i, (float(cx[k]), float(cy[k]), float(o['yaw'])), way)
+            best = (worth, i, goal, way)
     return None if best is None else best[1:]
 
 
@@ -491,7 +616,7 @@ def run_up_goal(fm, pose, mates, xp, offers, blacklist=()):
     safe = fm.free_like & (fm.clearance >= xp.corridor_clearance)
     best = None
     for i, o in enumerate(offers):
-        if math.dist((o['x'], o['y']), pose[:2]) > RUN_UP_NEAR_M:
+        if 'from' in o or math.dist((o['x'], o['y']), pose[:2]) > RUN_UP_NEAR_M:
             continue
         dx, dy = o['x'] - cx, o['y'] - cy
         d, to = np.hypot(dx, dy), np.arctan2(dy, dx)
@@ -626,6 +751,30 @@ class RefusalLimit:
         bad = {k for k, t in self.until.get(robot, {}).items() if t > now}
         rest = {i: c for i, c in cands.items() if tuple(keys[i]) not in bad}
         return rest or cands
+
+
+class SpentPlaces:
+    """Places where going again brings nothing, for the whole team. A gap of 9 x 0.9 m between a rack and a wall of the factory is too narrow to turn in and
+    the camera sees 6 m: a piece in its middle stays unknown from outside (views.ViewMap.aisles sends one robot through). It moves a little with every
+    look, so neither its key nor a black-listed goal catches it. Gazebo,
+    2026-12-24: the last 122 s of n7_pictures_real1 were 11 goals to that gap, the last 76 s of real2 five; offline up to ten goals, 20 m of way each.
+    A small frontier is spent when enough goals were already given for one within SPENT_NEAR_M of it."""
+
+    def __init__(self):
+        self.tries = []                                     # (centroid, weight)
+
+    def add(self, centroid, result: str) -> None:
+        weight = SPENT_WEIGHT.get(result, 0.0)
+        if weight:
+            self.tries.append((tuple(centroid[:2]), weight))
+
+    def looks(self, where) -> float:
+        """Goals given for a rest whose centroid fulfils where(centroid)."""
+        return sum(w for c, w in self.tries if where(c))
+
+    def is_spent(self, centroid, size_m: float, enough: float = SPENT_TRIES) -> bool:
+        return size_m <= SPENT_SIZE_M and \
+            self.looks(lambda c: math.dist(c, centroid[:2]) <= SPENT_NEAR_M) >= enough
 
 
 def offered(fm, exhausted, registry, robot, gains=None, skip=()):

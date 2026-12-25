@@ -112,8 +112,8 @@ class RunConfig:
     def warnings(self) -> list:
         """True statements about what has not been shown for this choice; none of them stops the run."""
         out = []
-        if self.sensor == 'd455':
-            out.append('the numbers of the D455 (data sheet) have not been run in Gazebo')
+        if self.sensor == 'd455' and not (self.world in ('warehouse', 'factory') and self.robots == 7 and self.pictures and not self.camera_errors):
+            out.append('the D455 has only been run in the warehouse and the factory with seven robots, --pictures and exact depth')
         if self.sensor == 'rgbd' and self.world == 'factory' and not (self.pictures and self.robots == 7):
             out.append('camera robots have only been run in the factory with seven robots and --pictures')
         if self.world == 'plant':

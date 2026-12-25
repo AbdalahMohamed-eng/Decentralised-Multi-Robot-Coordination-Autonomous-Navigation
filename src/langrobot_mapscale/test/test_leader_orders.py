@@ -686,6 +686,23 @@ def test_given_up_frontier_does_not_keep_a_region_open(allocator_mod):
     assert '0.6' in final_map.given_up_text([{'name': 'band 3, right', 'given_up_m': 0.6}]) and not final_map.given_up_text([{'name': 'a'}])
 
 
+def test_a_small_rest_that_moves_a_little_with_every_look_is_given_up():
+    """n7_pictures_real1 (Gazebo, 2026-12-24): eleven goals in the last 122 s to a gap between a rack and the south wall that is too narrow to drive into."""
+    import alloc
+    seen = [((22.91, 1.26), 'SUCCEEDED'), ((21.94, 0.38), 'SUCCEEDED'), ((19.06, 0.82), 'SUCCEEDED'), ((19.01, 0.82), 'BLOCKED'), ((19.01, 0.82), 'BLOCKED')]
+    spent, given_up = alloc.SpentPlaces(), []
+    for c, result in seen:
+        given_up.append(spent.is_spent(c, 0.9))
+        spent.add(c, result)
+    assert not any(given_up) and spent.is_spent((19.03, 0.86), 0.9), 'the sixth goal and all later ones are saved'
+    assert not spent.is_spent((19.03, 0.86), 3.0) and not spent.is_spent((12.0, 0.8), 0.9), 'a long frontier, another place'
+    fresh = alloc.SpentPlaces()
+    for _ in range(3):
+        fresh.add((5.0, 5.0), 'DECLINED')
+        fresh.add((5.0, 5.0), 'GONE')
+    assert not fresh.is_spent((5.0, 5.0), 0.5), 'nobody has looked'
+
+
 def test_finished_robot_without_a_region_cleans_up_closed_ones():
     """Owner 2026-12-22: every finished robot may help. n7_real_all1: two robots idle for 300 s while frontiers in closed regions waited."""
     st = sd.DivisionState(['robot1', 'robot2'], 1)
@@ -707,7 +724,7 @@ def test_robot_is_called_off_when_its_frontier_is_gone(allocator_mod):
                         'robot1': SimpleNamespace(ident=8, centroid=(3.0, 3.0), granted=0.0),
                         'robot2': SimpleNamespace(ident=7, centroid=(18.6, 8.5), granted=0.0)}
     me = SimpleNamespace(strategy='sector_division', visit_ids={7: ('robot2', 1)}, make_way_ids={}, measure_ids={}, nudge_ids={}, view_ids={},
-                         convoy_ids={}, gone={},
+                         convoy_ids={}, gone={}, view_over=None, passing={},
                          registry=SimpleNamespace(claims=claims, release=claims.pop), now=lambda: 30.0, counts={'released': {}}, note=lambda **k: None,
                          assign_pub=SimpleNamespace(publish=sent.append))
     # the second one has moved by 2.8 m (n7_rel_r18)
@@ -719,6 +736,19 @@ def test_robot_is_called_off_when_its_frontier_is_gone(allocator_mod):
     assert not sent and len(claims) == 3
     run(me, gone)
     assert set(claims) == {'robot1', 'robot2'} and len(sent) == 1 and me.counts['released'] == {'GONE': 1}
+
+
+@pytest.mark.parametrize('left, over, kept', [([], 'too slow', {'robot3', 'robot4'}), ([], None, {'robot1', 'robot2', 'robot3', 'robot4'}),
+                                              ([20.0], 'too slow', {'robot1', 'robot2', 'robot3', 'robot4'})])
+def test_the_last_drives_are_called_off_when_the_round_is_over(allocator_mod, left, over, kept):
+    """Offline 2026-12-25: robots finished useless drives for up to 66 s after the round. Not while there is floor to explore, never inside a narrow aisle."""
+    sent, claims = [], {f'robot{k}': SimpleNamespace(ident=k, centroid=(3.0 * k, 3.0), granted=0.0) for k in (1, 2, 3, 4)}
+    me = SimpleNamespace(strategy='sector_division', visit_ids={}, make_way_ids={2: 'robot1'}, measure_ids={}, nudge_ids={4: 'robot4'},
+                         view_ids={1: None, 3: None}, convoy_ids={}, gone={}, view_over=over, passing={'robot3': None}, work_gains=lambda fm: left,
+                         registry=SimpleNamespace(claims=claims, release=claims.pop), now=lambda: 30.0, counts={'released': {}}, note=lambda **k: None,
+                         assign_pub=SimpleNamespace(publish=sent.append))
+    allocator_mod.Allocator.call_off(me, SimpleNamespace(frontiers=[], gain_m2=[]))
+    assert set(claims) == kept and len(sent) == 4 - len(kept)
 
 
 def test_checklist_reports_near_collisions():

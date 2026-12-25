@@ -7,6 +7,7 @@ import sys
 
 import numpy as np
 import pytest
+from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'langrobot_mapscale'))
@@ -14,7 +15,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'langrobot_mapscale'))
 import alloc  # noqa: E402
 import interrobot as ir  # noqa: E402
 import sector_division as sd  # noqa: E402
-from langrobot_formation.frontiers import OccGrid  # noqa: E402
+from langrobot_formation.frontiers import Frontier, OccGrid  # noqa: E402
 
 
 def line(x0, y0, x1, y1):
@@ -103,6 +104,135 @@ def test_make_way_goal_is_reachable_and_off_the_route():
     assert right[1] <= 5.0 - alloc.TRANSIT_RADIUS
     nowhere = alloc.make_way_goal(fm, (10.0, 5.2, 0.0), [], xp, route, prefer=lambda xs, ys: ys > 50.0)
     assert nowhere is not None                                             # no preferred spot: any reachable one
+
+
+def test_a_photo_place_must_be_worth_its_way():
+    """Offline in the factory, 2026-12-24: at the end robots drove 15 to 27 m for 4 to 8 facets, 1 to 2 m of wall."""
+    fm, xp = room(), alloc.explore_params()
+    few, many = ({'x': 17.0, 'y': 5.0, 'yaw': 0.0, 'gain': g, 'at': [19.0, 5.0]} for g in (4.0, 20.0))
+    here = (3.0, 5.0, 0.0)
+    assert alloc.view_goal(fm, here, [], xp, [few], 0.3, 4.0) is not None and alloc.view_goal(fm, here, [], xp, [few], 0.3, 4.0, per_m=0.5) is None
+    assert alloc.view_goal(fm, here, [], xp, [few, many], 0.3, 4.0, per_m=0.5)[0] == 1
+    assert alloc.view_goal(fm, (12.0, 5.0, 0.0), [], xp, [few], 0.3, 4.0, per_m=0.5) is not None, 'for a robot near it, it is'
+
+
+def test_a_narrow_aisle_is_only_for_a_robot_that_comes_from_its_other_end():
+    """n7_pictures_front5 2026-12-24: a robot that had to turn in the 1 m wide aisle stood there for minutes."""
+    r = room()
+    r.clearance[:, :] = np.minimum(r.clearance, 9.0)
+    wall = np.zeros(r.clearance.shape, bool)                               # an aisle of 1 m along y = 5 from x = 7 to 13 between two long racks
+    rows, cols = np.indices(wall.shape)
+    x, y = r.grid.ox + (cols + 0.5) * r.grid.res, r.grid.oy + (rows + 0.5) * r.grid.res
+    wall |= (x > 7) & (x < 13) & (np.abs(y - 5.0) > 0.5) & (y > 2.0) & (y < 8.0)
+    r.clearance = np.minimum(r.clearance, ndimage.distance_transform_edt(~wall) * r.grid.res)
+    xp = alloc.explore_params()
+    lane = {'x': 14.0, 'y': 5.0, 'yaw': 0.0, 'gain': 50.0, 'at': [10.0, 5.0], 'from': [6.0, 5.0], 'via': [10.0, 5.0], 'open': False}
+    assert alloc.view_goal(r, (3.0, 5.0, 0.0), [], xp, [lane], 0.3, 4.0)[:2] == (0, (10.0, 5.0, 0.0))
+    assert alloc.view_goal(r, (17.0, 5.0, 0.0), [], xp, [lane], 0.3, 4.0) is None, 'it would come from the wrong side'
+    back = dict(lane, x=6.0, yaw=math.pi, **{'from': [14.0, 5.0]})
+    assert alloc.view_goal(r, (17.0, 5.0, 0.0), [], xp, [lane, back], 0.3, 4.0)[0] == 1
+    assert alloc.run_up_goal(r, (13.9, 5.0, math.pi), [], xp, [lane]) is None
+
+
+def lane(**kw):
+    return dict({'x': 14.0, 'y': 5.0, 'yaw': 0.0, 'gain': 50.0, 'at': [10.0, 5.0], 'from': [6.0, 5.0], 'via': [10.0, 5.1], 'open': False}, **kw)
+
+
+def drive(go, *xs, y=5.0):
+    for a, b in zip(xs, xs[1:]):                        # noqa: B905 (neighbours)
+        for k in range(1, 11):
+            go.at((a + (b - a) * k / 10, y, 0.0))
+
+
+def test_the_drive_through_an_aisle_goes_over_its_middle():
+    """Offline 2026-12-24: with one goal at the end the robot took the wide aisle next to it, three times."""
+    go = alloc.AislePass(lane())
+    drive(go, 6.0, 10.0)
+    assert go.goal() == (10.0, 5.1, 0.0) and go.result(True, 7.0) == 'inside' and go.since == 7.0 and go.goal((10.0, 5.0, 0.0)) == (14.0, 5.0, 0.0)
+    assert go.result(False) == 'inside' and go.goal((10.0, 5.0, 0.0)) == (12.0, 5.1, 0.0), 'not out yet: a shorter hop'
+    drive(go, 10.0, 12.0)
+    assert go.result(True) == 'inside' and go.goal((12.0, 5.0, 0.0)) == (14.0, 5.0, 0.0), 'and on to the end'
+    drive(go, 12.0, 14.0)
+    assert go.result(True) == 'out'
+    assert alloc.AislePass(lane()).result(False) == 'gave up', 'it never came to the middle: nothing to finish'
+    second = alloc.AislePass(lane(), line_up=True)
+    assert second.goal() == (6.0, 5.0, 0.0) and second.result(True) == 'inside' and second.goal((6.0, 5.0, 0.0)) == (10.0, 5.1, 0.0)
+    drive(second, 6.0, 14.0)
+    assert second.result(True) == 'inside' and second.goal((10.0, 5.1, 0.0)) == (14.0, 5.0, 0.0) and second.result(True) == 'out'
+    assert alloc.AislePass(lane(), line_up=True).result(False) == 'gave up'
+    stuck = alloc.AislePass(lane())
+    stuck.result(True)
+    assert [stuck.result(False) for _ in range(alloc.PASS_EXIT_TRIES)] == ['inside'] * 3 and stuck.goal((10.0, 5.0, 0.0)) is stuck.on((10.0, 5.0, 0.0)) is None
+
+
+def test_who_takes_the_way_outside_has_not_been_through():
+    """Offline 2026-12-24: at the middle three of four robots turned round, drove round the rack to the far end, and the allocator counted the aisle as done.
+    0 to 7 photos of its wall."""
+    go = alloc.AislePass(lane())
+    drive(go, 6.0, 10.0)
+    go.result(True)
+    drive(go, 10.0, 5.0)
+    drive(go, 5.0, 15.0, y=8.0)
+    drive(go, 15.0, 14.0)
+    assert go.result(True) == 'around' and round(go.far, 1) == 4.0
+
+
+def test_a_robot_in_an_aisle_goes_on_as_far_as_it_sees():
+    """n7_fast2 2026-12-24: the middle of the aisle was unknown from outside. The robot drives in, and each new map shows it more."""
+    go = alloc.AislePass(lane(x=9.0, y=5.0, via=[9.0, 5.0], open=True))
+    drive(go, 6.0, 9.0)
+    assert go.goal()[:2] == (9.0, 5.0) and go.result(True) == 'inside'
+    assert go.goal((9.0, 5.0, 0.0)) is None and go.on((9.0, 5.2, 0.0)) == (11.0, 5.0, 0.0), 'nothing new is known: a short hop on the middle line'
+    go.update([lane(x=6.0, yaw=math.pi, via=[11.0, 5.0]), lane(x=12.0, via=[12.0, 5.0], open=True), lane(y=9.0, via=[10.0, 9.0], **{'from': [6.0, 9.0]})])
+    assert go.goal((9.0, 5.0, 0.0)) == (12.0, 5.0, 0.0), 'the same aisle in the same direction, not the one beside it'
+    drive(go, 9.0, 12.0)
+    assert go.result(True) == 'inside'
+    go.update([lane(x=14.0, via=[10.0, 5.0])])
+    drive(go, 12.0, 14.0)
+    assert go.goal((12.0, 5.0, 0.0)) == (14.0, 5.0, 0.0) and go.result(True) == 'out'
+
+
+def test_which_offers_and_rests_belong_to_the_same_aisle():
+    east, west = lane(x=9.0, via=[9.0, 5.0], open=True), lane(x=11.5, yaw=math.pi, via=[11.5, 5.2], open=True, **{'from': [14.0, 5.0]})
+    assert alloc.same_aisle(east, west) and alloc.same_aisle(west, east) and alloc.same_aisle(lane(), east), 'both ends of one aisle, its middle unknown'
+    assert not alloc.same_aisle(lane(), lane(y=7.5, via=[10.0, 7.5], **{'from': [6.0, 7.5]})), 'the next aisle'
+    assert not alloc.same_aisle(lane(), lane(x=30.0, via=[26.0, 5.0], **{'from': [22.0, 5.0]})), 'one farther on in the same line'
+    assert alloc.beside_aisle(lane(), (10.0, 5.6), 1.0) and alloc.beside_aisle(east, (12.0, 5.0), 1.0)
+    assert not alloc.beside_aisle(lane(), (10.0, 6.5), 1.0) and not alloc.beside_aisle(lane(), (16.0, 5.0), 1.0)
+
+
+def test_one_look_is_enough_when_a_robot_is_sent_through():
+    spent = alloc.SpentPlaces()
+    assert not spent.is_spent((10.0, 5.0), 0.6, 1.0), 'nobody has looked yet: behind it may be a room'
+    spent.add((10.0, 5.0), 'SUCCEEDED')
+    assert spent.is_spent((10.5, 5.0), 0.6, 1.0) and not spent.is_spent((10.5, 5.0), 0.6) and not spent.is_spent((10.5, 5.0), 3.0, 1.0)
+
+
+def test_a_teammate_in_the_way_out_costs_half_a_try():
+    go = alloc.AislePass(lane())
+    go.result(True)
+    assert [go.result(False, blocked=True) for _ in range(5)] == ['inside'] * 5 and go.goal((10.0, 5.0, 0.0)), 'it makes way meanwhile'
+    go.result(False, blocked=True)
+    assert go.goal((10.0, 5.0, 0.0)) is None
+
+
+def test_a_long_rest_in_an_aisle_is_told_from_the_open_hall_behind_it():
+    """n7_fast2 (Gazebo 2026-12-24): the rests behind the rack were 1.7 to 4.2 m long, the rule for small ones (1.2 m) never held, and seven more robots
+    drove there after the end of the picture round."""
+    grid = OccGrid(np.zeros((100, 200), np.uint8), 0.1, 0.0, 0.0)
+
+    def rest(xs, ys):
+        cells = np.array([grid.to_cell(x, y) for x, y in zip(xs, ys, strict=True)])
+        return Frontier(cells, (float(np.mean(xs)), float(np.mean(ys))), tuple(cells[0]), 0.1 * len(cells))
+    x = np.arange(8.0, 12.2, 0.1)
+    assert alloc.in_aisle(lane(), rest(x, 0 * x + 5.3), grid, 1.0)
+    y = np.arange(2.0, 8.0, 0.1)
+    assert not alloc.in_aisle(lane(), rest(0 * y + 14.5, y), grid, 1.0), 'six metres across its far end: a part of the hall that nobody knows'
+    spent = alloc.SpentPlaces()
+    spent.add((7.0, 5.0), 'SUCCEEDED')
+    spent.add((13.0, 5.2), 'BLOCKED')
+    spent.add((13.0, 8.0), 'SUCCEEDED')
+    assert spent.looks(lambda c: alloc.beside_aisle(lane(), c, 1.0)) == 1.5
 
 
 def test_a_robot_that_looks_the_wrong_way_drives_away_and_comes_back():

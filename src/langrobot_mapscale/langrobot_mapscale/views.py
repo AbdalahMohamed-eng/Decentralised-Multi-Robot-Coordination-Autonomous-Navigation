@@ -1,9 +1,16 @@
-"""Has every object been photographed from enough sides for a 3D model, and where should a robot go to complete it? ROS-free
+"""Has every object been photographed enough for a 3D model, and where should a robot go to complete it? ROS-free
 (node: scripts/view_planner.py; the same numbers are checked after the run with the real pictures: eval/pictures_dataset.py).
 
-The outline of everything on the merged map is cut into facets of FACET_M. A facet is READY when at least MIN_PICTURES pictures show it and
-the directions they were taken from differ by at least MIN_SPREAD: from one direction only, a distance cannot be measured. A facet that no
-sequence of reachable places can make ready (a gap behind a rack) is not POSSIBLE and is not asked for."""
+The outline of everything on the merged map is cut into facets of FACET_M, the open floor into squares of FLOOR_M. What a facet needs to be READY is a Rule:
+  one_side     2 pictures from anywhere, a square of floor 1. Enough where every pixel has a distance of its own: a depth camera, or the network that looks at
+               one picture (langrobot_depth3d). Standard since ADR 0010;
+  three_sides  3 pictures and 25 degrees between them, no floor. For methods that measure by comparing pictures: from one direction they see no distance.
+A facet that no sequence of reachable places can make ready is not POSSIBLE and is not asked for.
+
+A narrow aisle (1 m between a rack and the wall) is no place to stop or turn in: in n7_pictures_front5 a robot that had entered one at an angle stood there for
+minutes. It is an AISLE of its own kind: in at one end, straight along, out at the other, photographing on the way. In n7_fast1 nobody went in, and 4 m of the
+wall were missing in the 3D model. Its middle may still be unknown: from outside a camera sees 4 to 6 m into it, and in n7_fast2 0.6 m stayed unknown for 400 s.
+The robot then drives to the end of what is known, straight ahead, and looks again from there."""
 import math
 from dataclasses import dataclass
 
@@ -11,8 +18,9 @@ import numpy as np
 from scipy import ndimage
 
 FACET_M = 0.25                          # [m] length of outline per facet
-MIN_PICTURES = 3
-MIN_SPREAD = math.radians(25.0)         # PROVISIONAL: 0.9 m between two cameras that are 2 m away
+FLOOR_M = 1.0                           # [m] square of open floor
+FLOOR_NEAR_M, FLOOR_FAR_M = 1.6, 3.5    # [m] nearer it is below the picture (camera 0.35 m high, 13 deg below the horizon); farther it is seen too flat
+FLOOR_FREE = 0.7                        # share of a square that must be free
 MAX_SLANT = math.radians(65.0)          # a surface seen flatter than this does not count
 NEAR_M, FAR_M = 0.6, 4.0                # [m] at 4 m one pixel is 12 mm
 STOP_SHORT_M = 0.15                     # [m] the line of sight ends this far before the facet: it lies in an occupied cell itself
@@ -20,13 +28,43 @@ PLACE_M = 0.5                           # [m] grid of the places that are looked
 PLACE_CLEAR_M, WAY_CLEAR_M = 0.50, 0.32  # [m] room at such a place, and on the way there
 HEADINGS = 24
 TURN_R_M, TURN_ROOM_M = 0.8, 0.35        # circle a robot needs to turn round, and the room along it (as alloc's goals)
+NARROW_M = 0.38, 0.60                   # [m] half the width of an aisle that is passed, not stopped in: a path needs 0.28, a place to stand 0.5
+AISLE_ROOM_M = 0.35                     # [m] ... and what the straight line through it must have everywhere
+AISLE_BESIDE_M = 0.35                   # [m] it ends where open floor lies this close beside the line
+AISLE_MIN_M = 2.0                       # [m] known length; a shorter narrow place is a door: everything there is seen from both sides
+AISLE_PEEK_M = 1.0                      # [m] ... or so much of it is known and nobody knows what comes then, but both together are AISLE_MIN_M long. Offline
+#                                         2026-12-25: 0.9 and 1.9 m were seen from the two ends of a 9 m aisle, and nobody was sent in. 211 late maps of
+#                                         recorded runs: 127 more aisles, 103 of them really passable, in the two factories all 27
+AISLE_STEP_M = 0.3                      # [m] way between two pictures (picture_step_m of the recorder)
+AISLE_BRIDGE_M = 6.0                    # [m] longest unknown piece between two known ends that is taken for one aisle; the camera sees 6 m
+AISLE_GUESS = 8.0, 2.0                  # facets per metre of unknown aisle (two walls), and the metres that are counted when nobody knows where it ends
 AHEAD_M = 12.0                          # [m] or it leaves straight on, along an aisle, to a place where it can turn
 EDGE = math.radians(4.0)                # this much of the picture's edge is not counted on
 AWAY_M = 2.0                            # [m] between two places offered at the same time
 MIN_GAIN = 4                            # facets (1 m of outline) a place must add
+FLOOR_WORTH = 2                         # facets a square of floor counts like when a place is chosen: two squares are worth a short trip. With 1, five squares
+#                                         behind the start formation of n7_fast2 stayed without a photo, and the 3D model had a hole of 2 m there; with 4 the
+#                                         robots drove up to 8 m for one square at the end (offline 2026-12-24)
+LATE = 0.85                             # share of ready facets from which one square of floor alone is worth saving a photo; before, a teammate passes there
+#                                         anyway. Offline, factory, 2 missions: from the start on 564 and 609 instead of 487 and 527 photos
+AISLE_MIN_GAIN = 8                      # ... and an aisle: it is the longer way
 NEW_SIDE = math.radians(8.0)            # a place helps a facet that is photographed often enough only from a direction this far beside the others
 SAVE_SIDE = math.radians(5.0)           # the same for a picture that is taken anyway: smaller, so that what a robot was sent for is always saved
 BORDER = 12                             # [cells] of unknown kept round the known part of the map
+
+
+@dataclass(frozen=True)
+class Rule:
+    """What a facet needs. save: a picture must add to so many facets to be worth keeping."""
+    pictures: int
+    spread: float             # [rad] between the outermost directions
+    floor: bool
+    save: int = 1
+
+
+RULES = {'one_side': Rule(2, 0.0, True, 3),
+         'three_sides': Rule(3, math.radians(25.0), False)}        # PROVISIONAL: 0.9 m between two cameras that are 2 m away
+STANDARD = 'one_side'
 
 
 @dataclass(frozen=True)
@@ -34,6 +72,24 @@ class Camera:
     """A picture camera on the robot: direction against the robot's heading and horizontal field of view [rad]."""
     yaw: float
     fov: float
+
+
+@dataclass(frozen=True)
+class Aisle:
+    """A narrow aisle in one direction. entry, leave: places on open floor at its two ends, leave None when the far end is not known yet.
+    via: the first goal inside, its middle, or the end of what is known."""
+    way: np.ndarray           # points every AISLE_STEP_M on its line, n x 2, from the entry on; only as far as something is known of it
+    yaw: float
+    entry: tuple
+    via: tuple
+    leave: 'tuple | None'
+    unknown_m: float          # [m] of its line
+
+
+def same_line(a, b, p, off_m=0.6):
+    """p lies beside the line from a to b, at most off_m from it (its length does not count)."""
+    d = math.dist(a, b)
+    return d < 1e-6 or abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / d <= off_m
 
 
 def wrap(a):
@@ -52,16 +108,22 @@ def _known_part(g, step):
 
 class ViewMap:
 
-    def __init__(self, data, res: float, origin):
+    def __init__(self, data, res: float, origin, rule: Rule = RULES[STANDARD]):
         """data: occupancy grid (rows x cols; -1 unknown, 0 to 100). Only the part with something known in it is kept: the planner's map is five
         times larger than the hall."""
+        self.rule = rule
         self.res = float(res)
         g, r, c = _known_part(np.asarray(data, np.int16), int(round(PLACE_M / self.res)))
         self.origin = (float(origin[0]) + c * self.res, float(origin[1]) + r * self.res)
         self.occ, self.free = g >= 50, (g >= 0) & (g < 50)
         self.blocked = ~self.free                                   # what is unknown is not looked through
         self.clear = ndimage.distance_transform_edt(self.free) * res
+        self.wall = ndimage.distance_transform_edt(~self.occ) * res     # to the next thing that is known to stand there
         self.xy, self.normal = self._facets()
+        open_floor = self._floor() if rule.floor else np.empty((0, 2))
+        self.floor = np.arange(len(self.xy) + len(open_floor)) >= len(self.xy)
+        self.xy, self.normal = np.concatenate([self.xy, open_floor]), np.concatenate([self.normal, np.zeros(len(open_floor))])
+        self.need = np.where(self.floor, 1, rule.pictures)                  # pictures per facet
 
     def _facets(self):
         """Centres (n x 2) and outward directions [rad] of the facets."""
@@ -83,6 +145,18 @@ class ViewMap:
         keep = n >= 2                                               # a single cell is noise
         return np.stack([mean(x), mean(y)], 1)[keep], np.arctan2(mean(ny), mean(nx))[keep]
 
+    def _floor(self):
+        """Centres of the squares of open floor."""
+        n = int(round(FLOOR_M / self.res))
+        h, w = (v // n for v in self.free.shape)
+        share = self.free[:h * n, :w * n].reshape(h, n, w, n).mean(axis=(1, 3))
+        r, c = np.nonzero((share >= FLOOR_FREE) & self.free[n // 2:h * n:n, n // 2:w * n:n])
+        return np.stack([self.origin[0] + (c * n + n // 2 + 0.5) * self.res, self.origin[1] + (r * n + n // 2 + 0.5) * self.res], 1)
+
+    def ready(self, count, lo, hi):
+        """Which facets need nothing more."""
+        return (count >= self.need) & (self.floor | (np.where(count > 0, hi - lo, 0.0) >= self.rule.spread))
+
     def visible(self, places):
         """Which facets are seen from which places (k x 2), whatever the camera's direction: (place, facet, slant, bearing), the slant signed
         [rad] (from which side), the bearing the direction from the place to the facet."""
@@ -94,9 +168,9 @@ class ViewMap:
             q = p[a:a + 512]
             dx, dy = self.xy[None, :, 0] - q[:, None, 0], self.xy[None, :, 1] - q[:, None, 1]
             d2 = dx * dx + dy * dy
-            i, f = np.nonzero((d2 >= NEAR_M ** 2) & (d2 <= FAR_M ** 2))
+            i, f = np.nonzero((d2 >= np.where(self.floor, FLOOR_NEAR_M, NEAR_M) ** 2) & (d2 <= np.where(self.floor, FLOOR_FAR_M, FAR_M) ** 2))
             dx, dy = dx[i, f], dy[i, f]
-            slant = wrap(np.arctan2(-dy, -dx) - self.normal[f])
+            slant = np.where(self.floor[f], 0.0, wrap(np.arctan2(-dy, -dx) - self.normal[f]))
             ok = np.abs(slant) <= MAX_SLANT
             i, f, dx, dy, slant = i[ok], f[ok], dx[ok], dy[ok], slant[ok]
             ok = self._line_of_sight(q[i], dx, dy)
@@ -145,6 +219,88 @@ class ViewMap:
         ok = reach[lab[r, c]] & (self.clear[r, c] >= PLACE_CLEAR_M)
         return np.stack([self.origin[0] + (c[ok] + 0.5) * self.res, self.origin[1] + (r[ok] + 0.5) * self.res], 1)
 
+    def aisles(self):
+        """Narrow aisles that a robot can drive into from open floor, each direction for itself: [Aisle]."""
+        middle = (self.clear >= NARROW_M[0]) & (self.clear < NARROW_M[1]) & (self.clear >= ndimage.maximum_filter(self.clear, 5) - 1e-6)
+        r, c = np.nonzero(middle)
+        roomy = self.clear >= NARROW_M[1]
+        if r.size == 0 or not roomy.any():
+            return []
+        beside, near = ndimage.distance_transform_edt(~roomy, return_indices=True)
+        n = int(round(PLACE_M / self.res))
+        first = np.unique(np.stack([r // n, c // n], 1), axis=0, return_index=True)[1]
+        x, y = self.origin[0] + (c[first] + 0.5) * self.res, self.origin[1] + (r[first] + 0.5) * self.res
+        a, t = np.radians(np.arange(0.0, 360.0, 1.5)), np.arange(0.0, AHEAD_M, 0.1)
+        h, w = self.clear.shape
+        cc = np.floor((x[:, None, None] + np.cos(a)[None, :, None] * t - self.origin[0]) / self.res).astype(int)
+        rr = np.floor((y[:, None, None] + np.sin(a)[None, :, None] * t - self.origin[1]) / self.res).astype(int)
+        inside, rr, cc = (rr >= 0) & (rr < h) & (cc >= 0) & (cc < w), np.clip(rr, 0, h - 1), np.clip(cc, 0, w - 1)
+
+        def first_of(what):
+            return np.where(what.any(2), what.argmax(2), len(t))
+        room = np.where(inside, self.clear[rr, cc], 0.0)
+        shut = first_of(~inside | (self.wall[rr, cc] < AISLE_ROOM_M))              # something stands there
+        gap = first_of(inside & (room < AISLE_ROOM_M))                             # ... or it is not known whether something does
+        out = first_of(inside & (beside[rr, cc] * self.res <= AISLE_BESIDE_M))     # open floor
+        half = len(a) // 2
+        back = np.roll(out, half, 1)                                               # the way back out of it, behind the robot, is known
+        known = np.where((back < len(t)) & (back <= np.roll(np.minimum(shut, gap), half, 1)), np.minimum(np.minimum(out, gap), shut) + back, 0) * 0.1
+        dark = np.clip(np.minimum(out, shut) - gap, 0, None) * 0.1                 # floor after the known part that nobody has seen, up to the next thing
+        length = np.where(known >= AISLE_PEEK_M, known + dark, known)
+        unknown = np.cumsum(room < AISLE_ROOM_M, 2)
+        found = []
+        whole = (out < len(t)) & (out <= gap) & (out <= shut)
+        known = np.where(length >= AISLE_MIN_M, known, 0.0)
+        order = np.argsort(-(known.max(1) + 100.0 * (whole & (known > 0)).any(1)))         # those that are known from end to end first
+        for i in order:
+            best = known[i] * np.where((whole[i] & (known[i] > 0)).any(), whole[i], True)
+            if best.max() <= 0.0:
+                continue
+            for k in self._along(best, room[i], back[i], np.minimum(np.minimum(out[i], gap[i]), shut[i]), half):
+                ends = int(back[i, k]), int(out[i, k]), int(gap[i, k]), int(shut[i, k])
+                found += self._aisle((x[i], y[i]), a[k], t, *ends, unknown[i, k], rr[i], cc[i], near, k, half, found)
+        return found
+
+    @staticmethod
+    def _along(known, room, back, ahead, half):
+        """The directions (one, or two opposite ones) along the aisle: of the longest lines the one with the most room."""
+        for side in (slice(0, half), slice(half, 2 * half)):
+            v = known[side]
+            if v.max() >= max(AISLE_PEEK_M, known.max() - 0.5):
+                k = np.flatnonzero(v >= v.max() - 0.5) + side.start
+                yield int(k[np.argmax([min(room[j, :ahead[j] + 1].min(initial=9.0, where=room[j, :ahead[j] + 1] >= AISLE_ROOM_M),
+                                           room[(j + half) % (2 * half), :back[j] + 1].min()) for j in k])])
+
+    def _aisle(self, at, yaw, t, back, out, gap, shut, unknown, rr, cc, near, k, half, found):
+        """[Aisle] along this line, or [] when it is known already or leads into a wall."""
+        ux, uy = math.cos(yaw), math.sin(yaw)
+        through = out < len(t) and out <= shut and unknown[min(out, len(t) - 1)] * 0.1 <= AISLE_BRIDGE_M
+        if not through and gap >= min(shut, len(t)):
+            return []                                                   # a dead end, all of it known
+        end = out if through else gap - 1
+
+        def open_floor(k, m):
+            """Open floor nearest to the line's end; a little farther out, when that is free, so that the robot has left the aisle."""
+            for q in range(m + 1, min(m + 8, len(t))):
+                r, c = rr[k, q], cc[k, q]
+                if self.wall[r, c] < AISLE_ROOM_M or math.hypot(near[0][r, c] - r, near[1][r, c] - c) * self.res > AISLE_BESIDE_M:
+                    break
+                m = q
+            q = near[0][rr[k, m], cc[k, m]], near[1][rr[k, m], cc[k, m]]
+            return float(self.origin[0] + (q[1] + 0.5) * self.res), float(self.origin[1] + (q[0] + 0.5) * self.res)
+        s = np.append(np.arange(-t[back], t[max(end, 0)], AISLE_STEP_M), t[max(end, 0)])
+        way = np.asarray(at) + s[:, None] * np.array([ux, uy])
+        for q in found:                                                 # the same one, seen from another of its cells
+            if abs(wrap(q.yaw - yaw)) < math.radians(20.0) and same_line(q.way[0], q.way[-1], way[0]) and math.dist(q.way[0], way[0]) < AISLE_MIN_M:
+                return []
+        if through and gap > out:
+            via = way[len(way) // 2]
+        else:                                                           # as far as it is known, where the robot itself has room
+            good = [m for m in range(max(gap, 1)) if self.clear[rr[k, m], cc[k, m]] >= NARROW_M[0]]
+            via = np.asarray(at) + (t[good[-1]] if good else 0.0) * np.array([ux, uy])
+        lost = float(unknown[min(end, len(t) - 1)]) * 0.1 if through else 0.0
+        return [Aisle(way, float(wrap(yaw)), open_floor((k + half) % (2 * half), back), (float(via[0]), float(via[1])),
+                      open_floor(k, out) if through else None, lost)]
 
     def can_leave(self, places):
         """(k x HEADINGS) True where a car that stands there with that heading gets away without reversing: with a full turn to one side, now or
@@ -174,19 +330,17 @@ class ViewMap:
         return out
 
 
-def ready(count, lo, hi):
-    return (count >= MIN_PICTURES) & (np.where(count > 0, hi - lo, 0.0) >= MIN_SPREAD)
-
-
 class Wanted:
-    """Is a picture worth keeping? Yes when it shows a facet that still lacks pictures, or lacks a second direction and is now seen from a new side.
-    Before there is a map, everything is kept."""
+    """Is a picture worth keeping? Yes when it shows enough facets (Rule.save) that still lack pictures, or lack a second direction and are now seen from a
+    new side. Before there is a map, everything is kept."""
 
     def __init__(self):
         self.vm, self.shots = None, []
 
     def use_map(self, vm: ViewMap):
         self.vm, self.state = vm, vm.seen(self.shots)
+        late = len(vm.xy) > 0 and vm.ready(*self.state).mean() >= LATE
+        self.worth = np.where(vm.floor & late, vm.rule.save, 1)
 
     def wants(self, shot) -> bool:
         """shot: x, y, direction and field of view."""
@@ -195,8 +349,8 @@ class Wanted:
         f, slant = self._shows(shot)
         count, lo, hi = (v[f] for v in self.state)
         beside = (slant < lo - SAVE_SIDE) | (slant > hi + SAVE_SIDE)
-        wide = np.where(count > 0, hi - lo, 0.0) >= MIN_SPREAD
-        return bool(((count < MIN_PICTURES) | (~wide & beside)).any())
+        narrow = ~self.vm.floor[f] & (np.where(count > 0, hi - lo, 0.0) < self.vm.rule.spread)
+        return int((((count < self.vm.need[f]) | (narrow & beside)) * self.worth[f]).sum()) >= self.vm.rule.save
 
     def saved(self, shot):
         """This picture was kept, by whatever robot."""
@@ -216,9 +370,11 @@ class Wanted:
 
 def plan(vm: ViewMap, shots, cameras, robots, most: int = 12):
     """What is missing and the best places to go. Returns (offers, state): offers [{x, y, yaw, gain, at}], the best first, at least AWAY_M
-    apart, each counted without what the ones before it will add; state {facets, possible, ready, left}."""
+    apart, each counted without what the ones before it will add; state {facets, possible, ready, left}.
+    state['aisles']: every narrow aisle [{x, y, yaw, gain, at, from [x, y], via [x, y], open}], in at 'from', over 'via', out at (x, y); open: a part of
+    the way or its end is not known yet, (x, y) is via, as far as it is known. Those worth it are offers too. Both directions are listed."""
     count, lo, hi = vm.seen(shots)
-    have = ready(count, lo, hi)
+    have = vm.ready(count, lo, hi)
     spots = vm.places(robots)
     i, f, slant, bearing = vm.visible(spots)
     n, step, leave = len(vm.xy), 2 * math.pi / HEADINGS, vm.can_leave(spots)
@@ -236,13 +392,36 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12):
     np.add.at(c2, f, 1)
     np.minimum.at(lo2, f, slant)
     np.maximum.at(hi2, f, slant)
-    can = have | ready(count + c2, np.minimum(lo, lo2), np.maximum(hi, hi2))
-    state = {'facets': n, 'possible': int(can.sum()), 'ready': int((have & can).sum()), 'left': int((can & ~have).sum())}
+    aisles = []
+    for q in vm.aisles():
+        _, g, a, b = vm.visible(q.way)
+        inside = np.zeros(len(g), bool)
+        for cam in cameras:
+            inside |= np.abs(wrap(b - q.yaw - cam.yaw)) <= cam.fov / 2 - EDGE
+        np.add.at(c2, g[inside], 1)
+        np.minimum.at(lo2, g[inside], a[inside])
+        np.maximum.at(hi2, g[inside], a[inside])
+        aisles.append((q, np.unique(g[inside])))
+    can = have | vm.ready(count + c2, np.minimum(lo, lo2), np.maximum(hi, hi2))
+    state = {'facets': n, 'possible': int(can.sum()), 'ready': int((have & can).sum()), 'left': int((can & ~have).sum()), 'aisles': []}
     # a look helps a facet that lacks pictures, or that would then be seen from a new side
     new_side = (count[f] == 0) | (slant < lo[f] - NEW_SIDE) | (slant > hi[f] + NEW_SIDE)
-    use = can[f] & ~have[f] & (new_side | (count[f] < MIN_PICTURES))
-    i, f, bearing, worth = i[use], f[use], bearing[use], np.where(new_side[use], 1.0, 0.4)
+    use = can[f] & ~have[f] & (new_side | (count[f] < vm.need[f]))
+    i, f, bearing, worth = i[use], f[use], bearing[use], np.where(new_side[use], 1.0, 0.4) * np.where(vm.floor[f[use]], FLOOR_WORTH, 1)
     alive, offers, hits = np.ones(len(spots), bool), [], list(headings(bearing))
+    asked = can & ~have                                             # facets that no offer takes care of yet
+    for q, g in aisles:
+        g = g[can[g] & ~have[g]]
+        guess = AISLE_GUESS[0] * (AISLE_GUESS[1] if q.leave is None else q.unknown_m)
+        opened = q.leave is None or q.unknown_m > 0                 # a goal at the far end now, and the planner takes the way round outside
+        end, at = q.via if opened else q.leave, vm.xy[g].mean(0) if len(g) else q.via
+        o = {'x': round(end[0], 3), 'y': round(end[1], 3), 'yaw': round(q.yaw, 4), 'gain': round(len(g) + guess, 1), 'at': [round(float(v), 2) for v in at],
+             'from': [round(v, 3) for v in q.entry], 'via': [round(v, 3) for v in q.via], 'open': opened}
+        state['aisles'].append(o)
+        if o['gain'] >= AISLE_MIN_GAIN:
+            offers.append(o)
+            asked[g] = False
+    worth = np.where(asked[f], worth, 0.0)
     size = len(spots) * HEADINGS
     while len(offers) < most and len(spots) and hits:
         gain = sum(np.bincount(i * HEADINGS + h, worth, size) for h in hits).reshape(len(spots), HEADINGS)

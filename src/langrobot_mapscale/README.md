@@ -38,7 +38,7 @@ simplified). Use it to try worlds, formations, sensors and failures quickly; a r
 | a scan is missing for 0.5 s | it stops (as before) | `ultrasonic_safety` |
 | a robot is not ready at the start | with `start_timeout_s` > 0 the others start without it | `coordinator.py` |
 | two robots block each other | the higher number makes way, the other waits until it has moved | `sector_division.give_way` |
-| a robot is held next to a parked one | the parked one makes way, the goal area is not black-listed | `explorer.py`, `allocator.dispatch_make_way` |
+| a robot is held next to a parked one | the parked one makes way (where it stands, once everybody helps everywhere), the goal area is not black-listed | `explorer.py`, `allocator.dispatch_make_way` |
 | the station computer fails | every robot stops; the mission is over (no standby station) | known limitation |
 
 ### Physical robots (NOT TESTED ON A ROBOT)
@@ -104,11 +104,15 @@ WORLD=warehouse LAYOUT=spread eval/run_scaling.sh <run_name> 2     # recorded, m
 | camera_info | auto | use the lens data that the camera publishes: every picture is brought into the shape of `sensors.yaml`; without lens data no scan and no picture. auto: on a physical robot |
 | depth_topic, color_topic, color_depth_topic | (empty) | `mode:=robot`: topic names of the camera driver; empty = `/robotK/depth`, `/robotK/color_front/image`, `/robotK/color_front/depth_image` |
 | picture_depth | auto | save the depth beside every colour picture (needed to train the 2D-to-3D network). auto: in the simulation only |
-| picture_rule | needed | `needed`: a picture is saved only when it shows a surface that is not photographed from enough sides yet (views.Wanted; needs the merged map); `all`: every 0.3 m or 15 deg, as before 2026-12-24 |
+| picture_rule | needed | `needed`: a picture is saved only when it shows a surface that is not photographed enough yet (`picture_sides`, views.Wanted; needs the merged map); `all`: every 0.3 m or 15 deg, as before 2026-12-24 |
+| picture_sides | one_side | what a surface needs (views.RULES). `one_side`: 2 pictures from anywhere, and 1 of every square metre of open floor; for a depth camera or a network that looks at one picture. `three_sides`: 3 pictures at least 25 deg apart, no floor; for methods that compare pictures (ADR 0010) |
+| view_per_m | 0.5 | picture round: pieces of surface (0.25 m) or squares of floor per metre of way that a place must bring |
+| view_slow_s | 45.0 | [s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends |
 | view_near_m | 0.0 | [m] try 4: a robot that still explores first photographs what waits this near. Off, because it cost time in the warehouse (offline, 2026-12-24) |
 | camera_noise | false | simulation: the depth camera makes the errors of a real one (`sensors.yaml`, `noise`: provisional values) |
+| wall_place | true | depth camera: the distance to walls that this robot or a teammate has seen before corrects the place (wallplace.py, ADR 0010); needs `wall_heading` |
 | wall_heading | true | depth camera: the walls in view correct the heading, because they stand at right angles in a hall; `false` where they do not |
-| sensor | lidar | profile of `config/sensors.yaml`: `lidar` (360 deg, 12 m) or `rgbd` (forward depth camera, 87 deg, 6 m; `depth_scan.py`), `rgbd_mast` (the same 0.35 m high, 15 deg up) or `d455_mast` (Intel RealSense D455 on that mast, numbers of its data sheet; not yet run in Gazebo). Goals, map clearing, division and SLAM ranges follow the profile |
+| sensor | lidar | profile of `config/sensors.yaml`: `lidar` (360 deg, 12 m) or `rgbd` (forward depth camera, 87 deg, 6 m; `depth_scan.py`), `rgbd_mast` (the same 0.35 m high, 15 deg up) or `d455_mast` (Intel RealSense D455 on that mast, numbers of its data sheet; run once in Gazebo, 5bw of docs/TEST_RESULTS.md). Goals, map clearing, division and SLAM ranges follow the profile |
 | mode, robot, hardware, use_sim_time | sim, '', true, auto | `sim`: everything here in Gazebo; `robot` / `station`: physical robots (see above); `gazebo`: only the simulator, to try `robot` and `station` against it |
 | serial_device, baud_rate, i2c_device, lidar_port, ultrasonic_port | robot.xacro defaults, /dev/ttyUSB0, '' | mode robot with hardware |
 | nav_team_map | auto | the planner's static map is `/robotK/map_nav`: the merged map with every teammate at its present place, 0.9 m clear of parked ones (`logic.stamp_teammates`). auto = only with strategy sector_division |
@@ -167,7 +171,7 @@ WORLD=warehouse LAYOUT=spread eval/run_scaling.sh <run_name> 2     # recorded, m
 | depth_scan (depth_scan.py) | robot; only sensor rgbd | `/robotK/depth` (sensor_msgs/Image) | `/robotK/scan` | scan_frame, fov, height, obstacle_height, range, pitch, max_rate_hz (10) |
 | static_frames (static_frames.py) | one per launch, outside every robot's namespace | - | `/tf_static`: where each robot started in the map, and where the lens of its camera sits | parents, children, poses (x, y, z, yaw per frame) |
 | ultrasonic_serial (ultrasonic_serial.py) | physical robot with `ultrasonic_port` | serial board, protocol in `usonic.py` | `/robotK/ultrasonic/<name>` | port, names, fov, min_range, max_range |
-| wheel_gyro_odometry (wheel_gyro_odometry.py) | robot; sensor rgbd or `hardware:=true` | `/robotK/imu_broadcaster/imu`, wheel odometry, `/robotK/scan_filtered`, `/team/wall_direction` | `/robotK/odom_filtered` (`/robotK/odom` on physical robots), TF odom -> base_footprint, `/team/wall_direction` | odom_frame, base_frame, robot_name, start_yaw, wall_heading, sensor_in_base, range |
+| wheel_gyro_odometry (wheel_gyro_odometry.py) | robot; sensor rgbd or `hardware:=true` | `/robotK/imu_broadcaster/imu`, wheel odometry, `/robotK/scan_filtered`, `/team/wall_direction`, `/team/walls` | `/robotK/odom_filtered` (`/robotK/odom` on physical robots), TF odom -> base_footprint, `/team/wall_direction`, `/team/walls` | odom_frame, base_frame, robot_name, start_x, start_y, start_yaw, wall_heading, wall_place, sensor_in_base, range |
 | imu_bias (imu_bias.py) | robot; only with `odometry:=ekf` | `/robotK/imu_broadcaster/imu`, wheel odometry | `/robotK/imu_corrected` (read by the odometry filter) | none (constants in gyrobias.py) |
 | separation_guard (separation_guard.py) | robot | `/team/pose`, `/robotK/cmd_vel_guard_in` | `/robotK/cmd_vel_nominal`, `/team/guard` | robot_name, n_robots, out_dir (protected node) |
 | nav_stack (src/nav_stack.cpp) | robot | Nav2 | Nav2 | generated Nav2 YAML (leader_nav2_params.yaml reduced at launch) |

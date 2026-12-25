@@ -13,7 +13,8 @@ fault here cannot stop a robot.
        /team/pictures   std_msgs/String JSON {robot, camera, x, y, yaw, fov} of every saved picture, for view_planner.py
 
 A picture is saved after step_m of driving or turn_deg of turning (pictures.Selection), with save_rule needed only when it shows a surface that is
-not photographed from enough sides yet (views.Wanted). Without a map for MAP_SILENT_S everything is saved, as with save_rule all.
+not photographed enough yet (views.Wanted; parameter sides: one_side | three_sides, views.RULES). Without a map for MAP_SILENT_S everything is
+saved, as with save_rule all.
 A picture waits at most WAIT_S for its position and is then left out and counted. At most max_rate_hz pictures a second are looked at.
 Writing stops when the disk has less than min_free_gb left.
 With camera_info every picture is brought into the shape of the simulated camera before it is saved (calibration.py: image, fov), so a model that
@@ -79,7 +80,7 @@ class PictureRecorder(Node):
         if rule not in ('needed', 'all'):
             raise ValueError(f'save_rule {rule!r}: needed or all')
         self.wanted, self.map_msg, self.map_heard, self.map_read = views.Wanted() if rule == 'needed' else None, None, None, None
-        self.map_silent = False
+        self.map_silent, self.sides = False, views.RULES[str(d('sides', views.STANDARD).value)]
         if self.wanted:
             self.create_subscription(OccupancyGrid, str(d('map_topic', '/map_planning').value), self.on_map, LATCHED)
             self.create_subscription(String, '/team/pictures', self.on_other, 200)
@@ -140,7 +141,7 @@ class PictureRecorder(Node):
         if self.map_read is None or now - self.map_read >= MAP_S:
             self.map_read, m = now, self.map_msg
             o = m.info.origin.position
-            self.wanted.use_map(views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y)))
+            self.wanted.use_map(views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y), self.sides))
 
         def ask():
             ok = self.wanted.wants(shot)

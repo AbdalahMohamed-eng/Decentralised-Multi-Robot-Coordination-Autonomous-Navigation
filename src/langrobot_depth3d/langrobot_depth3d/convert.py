@@ -67,6 +67,14 @@ def commit() -> str:
         return 'unknown'
 
 
+def for_few(s: cloud.Settings, pictures: int, path: str = CONFIG) -> cloud.Settings:
+    """The settings for measured depth: with few pictures (cloud_few in the config) more points of each one."""
+    with open(path) as fh:
+        few = dict(yaml.safe_load(fh).get('cloud_few') or {})
+    below = few.pop('below_pictures', 0)
+    return dataclasses.replace(s, **few) if pictures < below else s
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog='convert', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('run', help='run folder that holds a folder pictures')
@@ -125,7 +133,8 @@ def main(argv=None) -> int:
             files = predict(shots, network.DepthNetwork(net['model'], net['weights'], net['size'], a.threads),
                             os.path.join(os.path.dirname(out), 'depth_' + report['weights_sha256'][:12]), lambda t: print(t, flush=True))
         else:
-            s = dataclasses.replace(s, align_rounds=0)               # a measured distance needs no correction
+            s = for_few(dataclasses.replace(s, align_rounds=0), len(shots), a.config)       # a measured distance needs no correction
+            report['settings'] = dataclasses.asdict(s)
         measured = [recording.view(q, None) for q in shots] if by == 'sensor' else None
         p, c, k, at = cloud.hall([recording.view(q, f) for q, f in zip(shots, files, strict=True)], cam, s, moving, measured,
                                  lambda t: print(time.strftime('%H:%M:%S ') + t, flush=True))
