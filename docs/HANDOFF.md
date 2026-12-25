@@ -6,14 +6,18 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git. Paths below that start with `validation_logs/` are there.
 - **On GitHub:** `feature/2d-to-3d` has this code, the documents and the results up to `n7_ware2`. The commit numbers below are those of the local branch; GitHub has the same content in fewer commits.
 
-## Newest state (20:30), before the older text below
+## Newest state (22:20), before the older text below
 
-- GitHub, `feature/2d-to-3d`: everything up to the results of `n7_ware_v1` (5ce). **Only local:** the correction of the gaps and the slow end (5cf) and the run `n7_ware_v2` (5cg).
-- Gazebo: `n7_ware_v2`, warehouse, V, with the correction (5cg): COMPLETED, 402 s, 198 photos, **8 of 9 checks, 1 near-collision (0.039 m)**. robot4 never got a map and did nothing, so the
-  comparison with `n7_ware_v1` is not valid. Owner's RViz check open for this run, `n7_ware2` and `n7_ware_v1`.
-- Open: (1) no start check that every robot has a map, and goals go to a robot that cannot plan; (2) the gap looks come too late, one cause found (`dispatch_gaps` asks only the robot that
-  waited longest); (3) near-collision of robot1 while reversing; (4) the list of narrow aisles is not recorded; (5) factory not run since `n7_fast3`.
-- Next: correct 1, 2 and 4 offline, tested on the recording of `n7_ware_v2`. The permitted run is used: another Gazebo run and every push need the owner's OK.
+- **Only local**, on `claude/complete-project`, nothing of it is on GitHub: 5cf to 5ci, that is `4fab3cf` and later. GitHub, `feature/2d-to-3d`, ends with the results of `n7_ware_v1` (5ce).
+- **Done offline (5ch, [ADR 0013](adr/0013-one-plan-for-the-team-and-short-stops.md)):** one plan for the whole team, short stops, an earlier end, and the defects of the
+  [code audit](research/team-exploration-2026-12-25/report.md). Four starts, mean, against the fixes only: 419 -> 324 s, floor driven by two or more robots 23.3 -> 14.8 %, way 441 -> 384 m,
+  photos 223 -> 225. 1358 tests passed on `605e6e4`; after that only the start of Gazebo was changed (its tests passed).
+- **Gazebo: NOT RUN.** The one permitted run, `n7_fact_dc` (factory, double column), never started (5ci): Gazebo lost the description of robot1. No robot moved. The start was corrected as far as that is possible
+  without Gazebo.
+- **Next step, needs the owner's yes for another start:**
+  `./langrobot explore --robots 7 --distance 1 --formation double_column --world factory --sensor d455 --pictures --time 900 --name n7_fact_dc2`, then compare with `n7_fast3`
+  (`validation_logs/20261225/n7_fact_dc_check/sum.py`) and build the 3D model.
+- Open: owner's RViz check for `n7_ware2`, `n7_ware_v1`, `n7_ware_v2`; the push of the local commits; the allocator is one large node (splitting it is planned with tests that hold its behaviour).
 
 ## Done last
 
