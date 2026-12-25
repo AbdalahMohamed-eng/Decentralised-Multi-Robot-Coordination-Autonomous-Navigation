@@ -111,7 +111,7 @@ WORLD=warehouse LAYOUT=spread eval/run_scaling.sh <run_name> 2     # recorded, m
 | taken_cost | auto | a metre over floor that only teammates drove over counts so much more on the way to a frontier. auto: 1 with a camera and strategy sector_division, else 0 |
 | view_taken_cost | 1.0 | picture round: a metre over floor that only teammates drove over counts so much more; 0 = every way is alike |
 | view_per_m | 0.75 | picture round: pieces of surface (0.25 m) or squares of floor per metre of way that a place must bring |
-| view_slow_s | 45.0 | [s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends |
+| view_slow_s | 30.0 | [s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends |
 | view_near_m | 0.0 | [m] try 4: a robot that still explores first photographs what waits this near. Off, because it cost time in the warehouse (offline, 2026-12-24) |
 | camera_noise | false | simulation: the depth camera makes the errors of a real one (`sensors.yaml`, `noise`: provisional values) |
 | wall_place | true | depth camera: the distance to walls that this robot or a teammate has seen before corrects the place (wallplace.py, ADR 0010); needs `wall_heading` |

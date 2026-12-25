@@ -587,3 +587,44 @@ def test_remembered_sight_lines_change_no_decision():
     got = [alloc.rank(shared, p, [], xp, min_hop=4.0) for p in poses]
     assert any(got) and got == [alloc.rank(alloc.extract(g, xp), p, [], xp, min_hop=4.0) for p in poses]
     assert got == [alloc.rank(shared, p, [], xp, min_hop=4.0, _scalar_los=True) for p in poses]
+
+
+def pallet_rows():
+    """Two pallets with a 1.4 m aisle between them, in open floor. The floor in its middle is unknown: every look came past the corners."""
+    s = np.full((200, 300), alloc.FREE, np.uint8)                              # 0.05 m cells: 15 x 10 m
+    s[0], s[-1], s[:, 0], s[:, -1] = [alloc.OCCUPIED] * 4
+    s[60:86, 120:180] = s[114:140, 120:180] = alloc.OCCUPIED                   # pallets 3 m long, the aisle runs along x at y = 5
+    s[61:85, 121:179] = s[115:139, 121:179] = alloc.UNKNOWN                   # nobody sees into them
+    s[86:114, 138:162] = alloc.UNKNOWN                                         # 1.2 m of it
+    fm = alloc.extract(OccGrid(s, 0.05, 0.0, 0.0), alloc.explore_params())
+    return fm, min(range(len(fm.frontiers)), key=lambda i: fm.frontiers[i].centroid[0])
+
+
+def test_a_look_into_a_gap_not_past_it():
+    """n7_ware2 and n7_ware_v1 (Gazebo 2026-12-25): 1.6 to 1.9 m2 between the pallet rows stayed unknown after two to four goals that reached their place:
+    from there the edge of the gap was in view, the floor in it was not."""
+    fm, i = pallet_rows()
+    xp = alloc.explore_params()
+
+    def sees(me, **kw):
+        return alloc.seen_share(fm, i, alloc.rank(fm, me, [], xp, only={i}, face=True, **kw)[i][1], xp.goal_clearance)
+    assert sees((2.0, 1.2, 0.0)) < 0.25, 'the cheapest place from which its edge is in view'
+    for x in (2.0, 4.0, 6.0, 9.0):
+        for y in (1.2, 8.5):
+            assert sees((x, y, 0.0), into={i}) >= alloc.INTO_LOOK
+    assert sees((2.0, 1.2, 0.0), into={i}) >= alloc.INTO_SHARE
+
+
+def test_the_target_of_a_look_is_floor_not_the_inside_of_a_pallet():
+    """Offline 2026-12-25: 80 % of the unknown floor within 1.2 m of 13 gaps was inside the pallets. Robots were sent to look at that, and eight looks
+    brought 0.4 m2 of floor."""
+    fm, i = pallet_rows()
+    state, cells, rep = fm.grid.state.copy(), fm.frontiers[i].cells, fm.frontiers[i].rep
+    rr, cc = np.mgrid[:state.shape[0], :state.shape[1]]
+    aisle = (rr - rep[0] > -20) & (rr - rep[0] < 20) & (state == alloc.UNKNOWN) & (ndimage.label(state == alloc.UNKNOWN)[0] == ndimage.label(
+        state == alloc.UNKNOWN)[0][rep[0], cells[:, 1].max() + 1])
+    around, behind = (state == alloc.UNKNOWN) & (np.hypot(rr - rep[0], cc - rep[1]) <= 24), alloc.pocket(state, cells, 0.05)
+    assert (around & ~aisle).sum() > 0.2 * around.sum() and behind.sum() > 100 and not (behind & ~aisle).any()
+    state[rep[0] - 20:rep[0] + 20, 135:165][state[rep[0] - 20:rep[0] + 20, 135:165] == alloc.OCCUPIED] = alloc.UNKNOWN      # nobody has seen those sides
+    behind = alloc.pocket(state, cells, 0.05)
+    assert np.abs(np.nonzero(behind)[1] - cells[:, 1].min()).max() <= 11, 'half a metre deep, also into the pallet'

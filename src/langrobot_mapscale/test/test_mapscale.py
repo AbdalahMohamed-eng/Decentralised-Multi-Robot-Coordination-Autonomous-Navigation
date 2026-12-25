@@ -72,6 +72,17 @@ def test_mission_ends_soon_when_every_region_is_closed():
         assert not stop.update(float(t), {'extracted': True, 'candidates': int(t % 8 == 0), 'all_done': True}, float(t), [False])
 
 
+def test_the_time_that_nobody_had_a_goal_counts_for_the_end():
+    """n7_ware_v1 (Gazebo 2026-12-25): 17 s without a goal until the picture round was over, then 10 s more."""
+    for quiet, need in ((0.0, alloc.ALL_DONE_TICKS), (4.0, alloc.ALL_DONE_TICKS - 4), (17.0, alloc.SETTLED_TICKS)):
+        stop, t = alloc.CompletionStop(30), 0
+        while not stop.update(float(t), {'extracted': True, 'candidates': 0, 'all_done': True, 'quiet_s': quiet}, float(t), [False]):
+            t += 1
+        assert t + 1 == need
+    stop = alloc.CompletionStop(30)
+    assert not any(stop.update(float(t), {'extracted': True, 'candidates': 0, 'quiet_s': 99.0}, float(t), [False]) for t in range(29)), 'work is left'
+
+
 def test_completion_stop_counts_allocator_reports_not_coordinator_ticks():
     """Regression (g2, validation_logs/20261219/phase2): the allocator took 4.5 s per tick in the warehouse, so a
     report was older than 2.5 s on most 1 Hz coordinator checks; the streak reset every time and the rule could never

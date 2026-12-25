@@ -116,7 +116,7 @@ The branch contains all of [`feature/depth-camera`](depth-camera.md) (mapping wi
 | `picture_step_m`, `picture_turn_deg` | 0.3, 15 | how often a robot looks at its camera picture |
 | `picture_depth` | auto | save the depth beside every photo; auto: only in the simulation |
 | `view_round`, `view_time_s` | true, 900 | drive to missing places after the exploration, at most so many seconds |
-| `view_per_m`, `view_slow_s` | 0.5, 45 | a place must be worth its way; the mission ends when it becomes slow |
+| `view_per_m`, `view_slow_s` | 0.75, 30 | a place must be worth its way; the mission ends when it becomes slow |
 | `wall_heading`, `wall_place` | true | walls correct the direction and the place |
 | `camera_noise` | false | errors of a real depth camera in the simulation |
 | `nav_reverse` | auto | allow driving backwards |

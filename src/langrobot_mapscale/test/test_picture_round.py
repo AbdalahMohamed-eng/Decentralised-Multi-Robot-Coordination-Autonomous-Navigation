@@ -1,6 +1,7 @@
 """Whole small missions with picture cameras in eval/fastsim.py (the real nodes, no Gazebo): the picture round comes after the exploration, completes
 the objects and ends; without its planner the mission still ends."""
 import json
+import math
 import os
 import sys
 
@@ -208,3 +209,75 @@ def test_a_robot_steps_aside_where_it_stands_when_everybody_works_everywhere(tmp
     finally:
         alloc.make_way_goal = real
     assert asked == [(False, False), (True, True)]
+
+
+def test_the_round_ends_when_every_robot_was_asked_and_none_can(tmp_path):
+    """n7_ware_v1 (Gazebo 2026-12-25): the last goal ended at 401 s, places were left that nobody could reach, the round ended at 418 s."""
+    fastsim = pytest.importorskip('fastsim')
+    a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--out', str(tmp_path)])).allocator
+    a.open_views, a.registry.claims = lambda: [('key', {})], {}
+    a.views = dict(a.views or {'ready': 0, 'possible': 9, 'facets': 0, 'pictures': 0, 'offers': []}, t=1.0, heard=1.0)
+    for t, asked, over in ((1.0, 0, False), (4.0, 0, False), (8.0, 1, False), (9.0, 2, True)):
+        for r in a.names[:asked]:
+            a.view_none[r] = t
+        a.report = {'candidates': 0, 'all_done': True}
+        a.view_report(False, t)
+        assert bool(a.view_over) == over, t
+    assert a.view_over == 'nobody can reach the rest'
+
+
+def test_a_gap_that_was_given_up_gets_one_look_into_it(tmp_path):
+    """n7_ware2 and n7_ware_v1 (Gazebo 2026-12-25): 1.3 m2 between the pallets was given up after looks past it."""
+    fastsim = pytest.importorskip('fastsim')
+    import test_reliability
+    fm, i = test_reliability.pallet_rows()
+    a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    a.assign_pub.publish = lambda m: None                                      # no robot is there to answer
+    a.poses = {a.names[0]: (2.0, 1.2, 0.0), a.names[1]: (2.0, 9.0, 0.0)}
+    f, key = fm.frontiers[i], fm.keys[i]
+    a.view_wait = dict.fromkeys(a.names, 9)
+    assert a.open_gaps(fm) == set(), 'not given up: the exploration takes care of it'
+    a.sup.observed[key] = a.sup.max_observations
+    assert a.open_gaps(fm) == {i}
+    assert a.dispatch_gaps(list(a.names), {a.names[0]: {i: 1}, a.names[1]: {i: 1}}, fm, 50.0) == list(a.names), 'they explore first'
+    now, left = 50.0, list(a.names)
+    while len(left) == 2 and now < 70.0:                                      # the first one leaves it to a nearer teammate for some seconds
+        left, now = a.dispatch_gaps(list(a.names), {}, fm, now), now + 1.0
+    robot = next(r for r in a.names if r not in left)
+    claim = a.registry.claims[robot]
+    assert a.gap_ids == {claim.ident: robot} and alloc_share(fm, i, claim.goal) >= 0.7
+    a.on_result(Msg(json.dumps({'robot': robot, 'id': claim.ident, 'result': 'SUCCEEDED'})))
+    assert not a.registry.claims and a.open_gaps(fm) == set(), 'one look'
+    assert robot not in a.dispatch_gaps([robot], {}, fm, now) and a.nudge_ids, 'it creeps on: the map takes a picture in after 0.5 m only'
+    a.registry.release(robot)
+    a.looked_into.tries = []
+    a.aisles = lambda: [{'x': f.centroid[0] + 2.0, 'y': 5.0, 'yaw': 0.0, 'via': [f.centroid[0], 5.0], 'from': [f.centroid[0] - 2.0, 5.0], 'open': False}]
+    assert a.open_gaps(fm) == set(), 'one robot drives through a narrow aisle'
+
+
+class Msg:
+    def __init__(self, data):
+        self.data = data
+
+
+def alloc_share(fm, i, goal):
+    import alloc
+    return alloc.seen_share(fm, i, goal, alloc.explore_params().goal_clearance)
+
+
+def test_simulated_drives_arrive_with_the_goal_heading(tmp_path):
+    """Gazebo (n7_ware2, n7_ware_v1, n7_fast3): 7 to 14 deg off in the median, 1 of 269 goals more than 40. Here it was 69 until 2026-12-25: explorer.py stopped
+    the drive before the simulator had turned the robot, and what it was sent to see was not in view."""
+    fastsim = pytest.importorskip('fastsim')
+    sim = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--out', str(tmp_path)]))
+    goals, off, real = {}, [], sim.allocator.note
+
+    def note(event, **k):
+        if event in ('grant', 'view_grant'):
+            goals[k['id']] = k['goal'][2]
+        if event in ('release', 'view_result') and k['result'] == 'SUCCEEDED' and k['id'] in goals:
+            off.append(abs(math.degrees(math.remainder(sim.robots[k['robot']].pose[2] - goals[k['id']], 2 * math.pi))))
+        return real(event=event, **k)
+    sim.allocator.note = note
+    assert sim.run()['result'] == 'COMPLETED' and len(off) > 8
+    assert sorted(off)[len(off) // 2] < 15.0 and max(off) < 40.0

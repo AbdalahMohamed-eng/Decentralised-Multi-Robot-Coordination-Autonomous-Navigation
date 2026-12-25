@@ -48,8 +48,13 @@ at the other, with photos on the way. One drive is enough, and never two robots 
 
 **A square of floor** without a photo counts like two pieces of wall, so two of them are worth a short trip. Once 85 % is finished, one square alone is reason enough to save a photo in passing.
 
+**Gaps between things.** Some small places are given up although nobody has looked into them, because every look went past them (`n7_ware2` and `n7_ware_v1`: 1.3 m2 between the pallets).
+When a robot has nothing left to explore it looks into such a gap once, before it takes photos: from a place that has most of the unknown floor in view, turned to its middle. Then it creeps on
+0.7 m, because the map takes in a new picture only after 0.5 m of way. Not beside a narrow aisle (one robot drives through) and not farther than 20 m.
+
 **The end.** When the photo round is over, small rests of unknown floor (up to 1.2 m) that somebody has already looked at are given up. In `n7_fast2` the robots drove to them for another 226 s.
-Drives to last photo places are called off then, also when unknown space is left that no robot can go to, like the inside of a rack seen between its beams. And the mission ends when no robot has had a goal for 15 s.
+Drives to last photo places are called off then, also when unknown space is left that no robot can go to, like the inside of a rack seen between its beams. And the mission ends when no robot can do
+anything more: as soon as every robot was asked, after 15 s at the latest.
 
 ## Which photos are saved?
 
@@ -88,7 +93,7 @@ flowchart LR
 
 - The pictures have a bridge and a process of their own. If they fail, the robots go on.
 - Without `view_planner` the mission ends as before.
-- The round ends when nothing is left, when for 15 s nobody can reach a place that is worth the way, when 45 s (`view_slow_s`) or 21 goals of a team of seven bring less than 1 % more, or 900 s
+- The round ends when nothing is left, when every robot was asked and none can reach a place that is worth the way (after 15 s at the latest), when 30 s (`view_slow_s`) or 21 goals of a team of seven bring less than 1 % more, or 900 s
   after the last exploration goal.
 - A robot that already stands at the right place but looks elsewhere cannot turn on the spot. It drives 1.6 to 3 m away and comes back straight.
 

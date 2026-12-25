@@ -85,6 +85,8 @@ PASS_HOLD_S = 45.0             # [s] ... and so long for a goal there, when a te
 PASS_REST_M = 1.0              # [m] rests of unknown floor this close to a narrow aisle belong to it: no second look from outside
 PASS_LOOKS = 2.0               # looks into a narrow aisle from outside, one from each end; what is unknown then, however long, is left to the drive through it.
 #                                n7_fast2 2026-12-24: 1.7 to 4.2 m long rests there, 9 goals after the second look, the last 226 s of the mission
+GAP_WAY_M = 20.0               # [m] cost of a look into a gap at most. Those that n7_ware2 and n7_ware_v1 lacked cost 5 to 10 m
+GAP_PER_TICK = 1               # robots that are ranked for the gaps per tick
 VIEW_AT_M = 0.30               # [m] the goal may be this far from the offered place
 VIEW_HEAD_START_M = 4.0        # [m] a place is worth gain / (way + this): near places first, but not for a few facets
 VIEW_PER_M = 0.75              # facets per metre of way that a place must bring. Offline in the factory (2026-12-24) the last 100 s of the round were ways of
@@ -99,7 +101,8 @@ VIEW_TAKEN_COST = 1.0          # the same on the way to a photo place. With 3 no
 VIEW_LEAVE_S = 10.0            # [s] ... for so long; after that the robot may take it itself. Shorter than VIEW_STUCK_S, or the round would end over it
 VIEW_LEFT_S = 40.0             # [s] ... and after that a nearer teammate gets its chance again: another one may be near by then
 VIEW_STALL_GOALS = 3           # x team size: that many finished goals without 1 % more ready facets end the round
-VIEW_SLOW_S = 45.0             # [s] nothing left to explore and less than 1 % more ready facets in that time: the round ends. Replay of the three complete
+VIEW_SLOW_S = 30.0             # [s] nothing left to explore and less than 1 % more ready facets in that time: the round ends. 45 s until 2026-12-25: replay of
+#                                n7_ware2 and n7_ware_v1 46 and 30 s earlier with 30 s, 0.9 and 0.7 % less finished. Before that, replay of the three complete
 #                                runs of 2026-12-24 with 90 s: 267, 117 and 120 s earlier, 91.3 instead of 93.7, 92.7 of 92.8 and 91.1 of 91.9 % finished
 VIEW_NEAR_M = 0.0              # [m] with 4: a robot that still explores photographs a place this near first. OFF: offline in the warehouse, mean of 3 start
 #                                formations, 570 instead of 449 s and 569 instead of 535 m of way (95 instead of 92 % finished); six small halls: 9 % less way
@@ -107,7 +110,7 @@ VIEW_NEAR_FACETS = 12          # only when this many facets (3 m of outline) wai
 VIEW_RUN_UPS = 2               # per place and direction: a robot that stands there but looks elsewhere drives away first (alloc.run_up_goal)
 CREPT_NEAR_M = 1.5             # [m] a robot that has to creep away again so near is still in the way (n7_ware2 2026-12-25: 0.5 m back, then 120 s in the aisle)
 VIEW_REST_S = 5.0              # [s] the round is over and nobody has a goal: the mission ends after so long (15 s until 2026-12-25)
-VIEW_STUCK_S = 15.0            # [s] places are left, nobody drives, nobody can reach one that is worth its way: the round ends.
+VIEW_STUCK_S = 15.0            # [s] places are left, nobody drives, nobody can reach one that is worth its way: the round ends (sooner with nobody_can).
 #                                All robots are asked 3 times in that time, with 5 lists of views.py. Until 2026-12-25 30 s: every mission ended with it
 VIEWS_SILENT_S = 30.0          # [s] no word from view_planner.py for so long: the mission ends without it
 VISIT_BLOCKED_MAX = 4          # visits of one region that teammates may block before a blocked one counts as a try
@@ -197,6 +200,11 @@ class Allocator(Node):
         # second phase (check_beyond): the hall's regions are finished, but there is more to explore (rooms behind a door)
         self.cooperative = False
         self.spent = alloc.SpentPlaces()                                  # strategy sector_division: small rests nobody goes to again
+        self.looked_into = alloc.SpentPlaces()                            # looks into gaps that were given up
+        self.gaps_left = 0              # gaps that were given up and nobody has looked into
+        self.gap_creep = set()          # robots that stand before a gap and creep on (dispatch_gaps)
+        self.gap_ids = {}               # claim ident -> robot: looks into gaps that were given up (dispatch_gaps)
+        self.view_none = {}             # robot -> since when it is known that it can reach none of the places that are left
         self.looked_at = set()          # keys of frontiers a robot has reached a goal for (alloc.rank closer)
         self.failed_at = {}             # robot -> (x, y) where its last goal failed (forgive)
         self.nudge_ids, self.idle_ticks, self.nudges_left = {}, {}, {}
@@ -442,6 +450,14 @@ class Allocator(Node):
             self.note(event='convoy_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''),
                       advance=adv, held_s=round(self.now() - claim.granted, 1), goal=claim.goal)
             return
+        if self.gap_ids.pop(claim.ident, None) is not None:
+            self.looked_into.add(claim.centroid, result)
+            if result == 'SUCCEEDED':
+                self.gap_creep.add(robot)
+            else:
+                self.blacklist.add(robot, claim.goal, self.now())
+            self.note(event='gap_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''), held_s=round(self.now() - claim.granted, 1))
+            return
         self.counts['released'][result] = self.counts['released'].get(result, 0) + 1
         key = alloc.key_of(claim.centroid)
         self.key_blacklist.on_result(robot, key, result)
@@ -516,6 +532,59 @@ class Allocator(Node):
             return True
         return any((not self.aisle_open(o) or self.spent.looks(lambda c, o=o: alloc.beside_aisle(o, c, PASS_REST_M)) >= PASS_LOOKS)
                    and alloc.in_aisle(o, f, grid, PASS_REST_M) for o in aisles)
+
+    def open_gaps(self, fm) -> set:
+        """Frontiers that were given up and are still there: each gets one look from a place that looks into it (alloc.look_into). Not at a narrow
+        aisle, where one robot drives through, and not when the picture round is over."""
+        if self.strategy != 'sector_division' or not (self.face and self.view_round) or self.view_over:
+            return set()
+        aisles = self.aisles()
+        return {i for i, (f, k, g) in enumerate(zip(fm.frontiers, fm.keys, fm.gain_m2, strict=True))
+                if g >= alloc.MIN_GAIN_M2 and f.size_m <= alloc.INTO_SIZE_M and self.sup.is_exhausted(k)
+                and self.looked_into.looks(lambda c, f=f: math.dist(c, f.centroid) <= alloc.SPENT_NEAR_M) < 1.0
+                and not any(alloc.beside_aisle(o, f.centroid, PASS_REST_M) for o in aisles)}
+
+    def dispatch_gaps(self, idle, cands, fm, now):
+        """Robots with nothing left to explore look into the gaps that were given up, before they take pictures. n7_ware2 and n7_ware_v1 2026-12-25: 1.3 m2
+        of floor between the pallets stayed unknown, the robots had looked past it. Not during the exploration: offline the same looks, as the second one at
+        every small frontier, brought no more floor, and one mission in the factory took 175 s longer. Returns the idle robots that got none.
+        After the look the robot creeps on: slam_toolbox takes a picture into the map after 0.5 m or 0.5 rad only. In n7_ware_v1 robot1 stood before the gap at
+        (13.3, -2.4) and saw 80 % of it; at the last step of 0.5 m it had been 30 %."""
+        gaps, asked = self.open_gaps(fm), 0
+        for robot in [r for r in idle if r in self.gap_creep]:
+            self.gap_creep.discard(robot)
+            if self.view_over is None and self.nudge(robot, 1, now):
+                idle = [r for r in idle if r != robot]
+        self.gaps_left = len(gaps)
+        for robot in sorted(idle, key=lambda r: -self.view_wait.get(r, 0)):
+            if not gaps or asked >= GAP_PER_TICK:
+                break
+            if cands.get(robot) or self.view_wait.get(robot, 0) < VIEW_IDLE_TICKS:
+                continue
+            asked += 1
+            mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
+            ranked = alloc.rank(fm, self.poses[robot], mates, self.xp, self.blacklist.active(robot, now), 0.0, only=gaps, face=True,
+                                curve_radius=self.curve_radius, reverse=self.reverse, into=gaps)
+            for i, (cost, goal) in sorted(ranked.items(), key=lambda q: q[1][0]):
+                f, key = fm.frontiers[i], ('gap', *fm.keys[i])
+                if cost > GAP_WAY_M or alloc.seen_share(fm, i, goal, self.xp.goal_clearance) < alloc.INTO_LOOK:
+                    continue
+                if cost > self.view_limits(robot, [(key, {'x': goal[0], 'y': goal[1], 'yaw': goal[2]})], now)[0]:
+                    self.view_left.setdefault((robot, key), now)         # a teammate is nearer
+                    continue
+                claim = self.registry.grant(robot, f.centroid, goal, now, fm.grid.to_xy(*f.rep))
+                if claim is None:
+                    self.counts['grants_refused_by_registry'] += 1
+                    continue
+                self.gap_ids[claim.ident] = robot
+                self.counts['gap_looks'] = self.counts.get('gap_looks', 0) + 1
+                msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in goal], 'centroid': [round(v, 2) for v in f.centroid],
+                       'gain_m2': round(fm.gain_m2[i], 1), 'cost': round(cost, 2), 'lease_s': alloc.LEASE_S}
+                self.assign_pub.publish(String(data=json.dumps(msg)))
+                self.note(event='gap_look', **msg, size_m=round(f.size_m, 2))
+                idle, gaps = [r for r in idle if r != robot], {j for j in gaps if math.dist(fm.frontiers[j].centroid, f.centroid) > alloc.SPENT_NEAR_M}
+                break
+        return idle
 
     def aisles(self) -> list:
         """The narrow aisles of the last list of views.py."""
@@ -659,6 +728,7 @@ class Allocator(Node):
         if regional:
             idle = self.dispatch_nudges(idle, cands, now)
         elif self.cooperative:
+            idle = self.dispatch_gaps(idle, cands, fm, now)
             idle = self.dispatch_views(idle, cands, fm, now)
             idle = self.free_walled_in(idle, cands, fm, now)
         if self.sectors is not None and not self.cooperative:
@@ -1199,6 +1269,8 @@ class Allocator(Node):
                 best = alloc.run_up_goal(fm, self.poses[robot], mates, self.xp, [o for _, o in turn], self.blacklist.active(robot, now)) if turn else None
                 if best is None:
                     self.view_wait[robot] = 0            # the others first; its turn comes again
+                    if self.quiet is not None and self.views['t'] > self.quiet and not left and len(free) == len(offers):
+                        self.view_none.setdefault(robot, now)            # asked with the pictures of all: waiting will not change it
                     continue
                 run_up, free = True, turn
             (key, offer), goal, way = free[best[0]], best[1], best[2]
@@ -1239,13 +1311,13 @@ class Allocator(Node):
         if exploring or self.registry.claims or self.passing:
             self.quiet = None
         elif self.quiet is None:
-            self.quiet = now
+            self.quiet, self.view_none = now, {}
         if self.quiet is None or not self.open_views():
             self.view_stuck = None
         elif self.view_stuck is None:
             self.view_stuck = now
         if not self.view_over:
-            if self.view_stuck is not None and now - self.view_stuck > VIEW_STUCK_S:
+            if self.view_stuck is not None and (now - self.view_stuck > VIEW_STUCK_S or self.nobody_can() and not self.gaps_left):
                 self.view_over = 'nobody can reach the rest'
             elif done - self.view_mark[1] >= VIEW_STALL_GOALS * len(self.names):
                 self.view_over = 'no progress'
@@ -1259,11 +1331,13 @@ class Allocator(Node):
         left = len(self.open_views())
         # the planner has not answered yet, or not since the last picture was taken
         waiting = not self.view_over and (self.elapsed(now) < VIEWS_SILENT_S if v is None else
-                                          v['t'] < self.view_last + 1.0 and now - self.view_last < VIEWS_SILENT_S)
+                                          v['t'] < self.view_last + 1.0 and now - self.view_last < VIEWS_SILENT_S
+                                          or self.gaps_left > 0 and self.view_since is not None and now - self.view_since < VIEW_STUCK_S)
         self.report['candidates'] += max(left, int(waiting), len(self.passing))      # a robot in an aisle waits for the next map without a claim
         # nobody has had anything to do for VIEW_REST_S: the mission need not wait COMPLETION_TICKS more for a rest that nobody can reach
         nothing = self.view_over is not None and self.quiet is not None and now - self.quiet > VIEW_REST_S and self.report['candidates'] == 0
         self.report['all_done'] = bool((self.report['all_done'] or nothing) and not left and not waiting and not self.passing)
+        self.report['quiet_s'] = round(now - self.quiet, 1) if self.quiet is not None else 0.0
         self.report['views'] = {'left': left, **({} if v is None else {k: v[k] for k in ('ready', 'possible', 'facets', 'pictures')})}
         self.counts['views'] = dict(self.report['views'], over=self.view_over)
 
@@ -1308,10 +1382,14 @@ class Allocator(Node):
                 self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': c.ident})))
                 self.note(event='called_off', robot=robot, id=c.ident, centroid=c.centroid, held_s=round(now - c.granted, 1))
 
+    def nobody_can(self) -> bool:
+        """Every robot was asked since the last goal ended, with a list of places that knows the last picture, and none can reach one."""
+        return all(r in self.view_none for r in self.names if r not in self.health.unavailable)
+
     def nobody_explores(self) -> bool:
         """There is unknown floor, but none that a robot can go to: nobody is on the way to any, and the free robots have found nothing for
         VIEW_IDLE_TICKS ticks. n7_fast3 2026-12-25: 0.6 m of the inside of a rack, seen between its beams, kept the last drive alive for 35 s."""
-        special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids, self.view_ids)
+        special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids, self.view_ids, self.gap_ids)
         free = [r for r in self.names if r not in self.registry.claims and r not in self.health.unavailable and r not in self.passing]
         return bool(free) and all(self.view_wait.get(r, 0) >= VIEW_IDLE_TICKS for r in free) and all(
             any(c.ident in s for s in special) for c in self.registry.claims.values())

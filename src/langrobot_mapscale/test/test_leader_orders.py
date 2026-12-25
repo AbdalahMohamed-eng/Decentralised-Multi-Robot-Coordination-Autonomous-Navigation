@@ -724,7 +724,7 @@ def test_robot_is_called_off_when_its_frontier_is_gone(allocator_mod):
     sent, claims = [], {'robot7': SimpleNamespace(ident=9, centroid=(18.6, 8.5), granted=0.0),
                         'robot1': SimpleNamespace(ident=8, centroid=(3.0, 3.0), granted=0.0),
                         'robot2': SimpleNamespace(ident=7, centroid=(18.6, 8.5), granted=0.0)}
-    me = SimpleNamespace(strategy='sector_division', visit_ids={7: ('robot2', 1)}, make_way_ids={}, measure_ids={}, nudge_ids={}, view_ids={},
+    me = SimpleNamespace(strategy='sector_division', visit_ids={7: ('robot2', 1)}, make_way_ids={}, gap_ids={}, measure_ids={}, nudge_ids={}, view_ids={},
                          convoy_ids={}, gone={}, view_over=None, passing={},
                          registry=SimpleNamespace(claims=claims, release=claims.pop), now=lambda: 30.0, counts={'released': {}}, note=lambda **k: None,
                          assign_pub=SimpleNamespace(publish=sent.append))
@@ -752,7 +752,7 @@ def test_the_last_drives_are_called_off_when_the_round_is_over(allocator_mod, le
     n7_fast3: 35 s were driven all the same. Through the beams the camera had seen a bit of the inside of a rack; no robot could go there, but it counted
     as floor to explore."""
     sent, claims = [], {f'robot{k}': SimpleNamespace(ident=k, centroid=(3.0 * k, 3.0), granted=0.0) for k in (1, 2, 3, 4)}
-    me = SimpleNamespace(strategy='sector_division', visit_ids={}, make_way_ids={2: 'robot1'}, measure_ids={}, nudge_ids={4: 'robot4'},
+    me = SimpleNamespace(strategy='sector_division', visit_ids={}, make_way_ids={2: 'robot1'}, gap_ids={}, measure_ids={}, nudge_ids={4: 'robot4'},
                          view_ids={1: None, 3: None}, convoy_ids={}, gone={}, view_over=over, passing={'robot3': None}, work_gains=lambda fm: left,
                          registry=SimpleNamespace(claims=claims, release=claims.pop), now=lambda: 30.0, counts={'released': {}}, note=lambda **k: None,
                          assign_pub=SimpleNamespace(publish=sent.append), view_wait=dict(idle), names=[f'robot{k}' for k in range(1, 8)],

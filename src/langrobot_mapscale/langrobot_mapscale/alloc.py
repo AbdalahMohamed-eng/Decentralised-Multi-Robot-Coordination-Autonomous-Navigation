@@ -32,6 +32,14 @@ GAIN_WEIGHT = 0.1      # [m of path cost per m^2 of information gain]
 # Overlap reduction (feat/overlap-reduction). Off by default: the defaults above reproduce the 1/2/7 campaign exactly.
 NO_LOOP_M = 3.0        # PROVISIONAL [m] what a goal without room for a turning circle costs a robot with a reverse gear: it backs out at 0.25 m/s
 CLOSER_VIEW_M = 3.0    # PROVISIONAL [m] distance of the second look at a frontier (rank closer)
+INTO_DEEP_M = 0.5      # [m] unknown floor so far behind a small frontier belongs to it (pocket): half the width of the aisle between two pallets and a little
+INTO_FAR_M, INTO_CLOSE_M = 3.5, 0.8     # [m] how near a place must be. Offline, with a camera that sees 4 m, a look from 5 m brought nothing
+INTO_HALF_RAD = math.radians(40.0)      # half the camera's view (43 deg) minus a little
+INTO_STEP, INTO_POINTS = 5, 16          # places on every 5th cell (0.25 m), points of the unknown floor that are tested from each
+INTO_SHARE = 0.8       # a place is good enough when it sees this share of what the best place that the robot can reach sees
+INTO_SIZE_M = 2.5      # [m] longer frontiers border open floor: any place that sees them will do. In n7_ware_v1 the gaps were 0.8 to 2.3 m long
+INTO_LEAST = 0.3       # the best place must see so much of it; else the frontier is looked at as before
+INTO_LOOK = 0.7        # a look into a gap needs a seen_share of this: a place almost as good as the best one
 SPENT_SIZE_M = 1.2     # [m] SpentPlaces: longer frontiers are never given up; the gaps it is for are 0.5 to 1 m wide
 SPENT_NEAR_M = 1.5     # [m] the piece that is left moved by 0 to 1.4 m between two looks
 SPENT_TRIES = 2.0
@@ -300,6 +308,55 @@ def known_blind(fm, i, cells):
     return np.zeros(len(cells), bool) if known is None else known[cells[:, 0], cells[:, 1]] == 2
 
 
+def pocket(state, cells, res):
+    """The unknown floor right behind the frontier cells: up to INTO_DEEP_M of way through unknown cells, not along things that are known.
+    Farther in it is mostly the inside of a thing whose side nobody has seen yet, and a robot sent to look at that sees no floor."""
+    way = (state == UNKNOWN) & ~ndimage.binary_dilation(state == OCCUPIED, np.ones((3, 3), bool))
+    start = np.zeros(state.shape, bool)
+    start[cells[:, 0], cells[:, 1]] = True
+    return ndimage.binary_dilation(start, np.ones((3, 3), bool), iterations=int(INTO_DEEP_M / res), mask=way | start) & way
+
+
+def look_into(fm, i):
+    """How much of the unknown floor round frontier i can be seen from where: (share per cell of the map, -1 where not computed; middle (x, y) of that floor)
+    or None. Unknown floor lets look through. Remembered per map: it does not depend on the robot.
+    n7_ware2 and n7_ware_v1 2026-12-25: the unknown floor between two rows of pallets lies in their shadow. rank() asked only whether a place sees the
+    edge of it: the last looks before it was given up saw 0 to 60 % of it, places near by up to 90 %."""
+    memo = fm.__dict__.setdefault('into', {})
+    if i in memo:
+        return memo[i]
+    memo[i], g, (h, w) = None, fm.grid, fm.grid.state.shape
+    points = np.argwhere(pocket(g.state, fm.frontiers[i].cells, g.res))
+    if not len(points):
+        return None
+    middle = points.mean(0)
+    points = points[np.linspace(0, len(points) - 1, min(INTO_POINTS, len(points))).astype(int)]
+    places = np.argwhere(fm.free_like[::INTO_STEP, ::INTO_STEP]) * INTO_STEP
+    places = places[np.hypot(*(places - middle).T) * g.res <= INTO_FAR_M]
+    share, ahead = np.zeros(len(places)), np.arctan2(*(middle - places).T)
+    for p in points:
+        d, off = np.hypot(*(p - places).T) * g.res, np.arctan2(*(p - places).T) - ahead
+        ok = np.flatnonzero((d >= INTO_CLOSE_M) & (d <= INTO_FAR_M) & (np.abs(np.arctan2(np.sin(off), np.cos(off))) <= INTO_HALF_RAD))
+        if len(ok):
+            share[ok] += line_of_sight_many(g.state, places[ok], tuple(p))
+    out = np.full((h, w), -1.0, np.float32)
+    out[places[:, 0], places[:, 1]] = share / len(points)
+    memo[i] = out, g.to_xy(*middle)
+    return memo[i]
+
+
+def seen_share(fm, i, goal, clearance) -> float:
+    """What goal (x, y) sees of the unknown floor round frontier i, as a share of what the best place with that clearance sees.
+    1 when no place sees much of it: a look from elsewhere would bring nothing either."""
+    got = look_into(fm, i)
+    best = 0.0 if got is None else float(got[0][fm.clearance >= clearance].max(initial=0.0))
+    if best < INTO_LEAST:
+        return 1.0
+    r, c = fm.grid.to_cell(*goal[:2])
+    here = got[0][max(0, r - INTO_STEP + 1):r + INTO_STEP, max(0, c - INTO_STEP + 1):c + INTO_STEP]
+    return min(1.0, max(0.0, float(here.max(initial=0.0))) / best)
+
+
 def _goal_cells(fm, pose, mates, xp, blacklist=()):
     """Candidate goal cells for one robot at pose: (g, cand, cx, cy, geo) with cand the [row, col] cells that are
     reachable (geodesic on known-free cells with corridor clearance), clear, far enough, outside the two minimum turning
@@ -342,7 +399,7 @@ def can_reach_a_goal(fm, pose, mates, xp):
 
 def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None, _scalar_los=False,
          prefer=None, outside=None, prefer_view=None, only=None,
-         face=False, min_hop=0.0, closer=(), curve_radius=0.0, reverse=False, taken=None, taken_cost=0.0):
+         face=False, min_hop=0.0, closer=(), curve_radius=0.0, reverse=False, taken=None, taken_cost=0.0, into=()):
     """Cost of every frontier of fm for one robot at pose (x, y, yaw): {index: (cost, goal)}.
 
     Same geometry as Stage 1 select_goal (known-free reachability with corridor clearance, goal within
@@ -366,6 +423,8 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
     the cost of the frontier stays the plain path cost. 0 = unchanged.
     closer: frontier indices that a robot has already looked at from a goal and that are still there: a spot within
     CLOSER_VIEW_M is searched first (the gap between two crates was looked at two or three times from 5 m, 15 s each).
+    into: frontier indices whose unknown floor may lie in a shadow: where the usual place sees less than INTO_LOOK of it, one that looks into it
+    (look_into, INTO_SHARE), heading to its middle.
     reverse: the robot has a reverse gear: a goal without room for a turning loop is allowed and costs NO_LOOP_M more. hall_test 2026-12-23: a robot in
     an aisle of 1.8 m got no goal at all and the mission ended as complete.
     taken, taken_cost: as in view_goal; they change which frontier a robot prefers, not the spot from which it looks at it.
@@ -381,12 +440,12 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
     lx, ly, lyaw = pose
     pref = None if prefer is None else np.asarray(prefer(cx, cy), bool)
 
-    def pick(idx, f, i):
-        if idx.size and not _scalar_los:
+    def pick(idx, f, i, middle=None):
+        if idx.size and not _scalar_los and middle is None:
             idx = idx[~known_blind(fm, i, cand[idx])]
         if idx.size == 0:
             return None
-        fx, fy = g.to_xy(*f.rep)
+        fx, fy = middle or g.to_xy(*f.rep)
         heading = np.arctan2(fy - cy[idx], fx - cx[idx]) if face else np.arctan2(cy[idx] - ly, cx[idx] - lx)
         loopable = _can_loop_many(g, fm.loop_ok, cx[idx], cy[idx], heading, xp.turn_radius)
         tight = np.zeros(idx.size) if not reverse else np.where(loopable, 0.0, NO_LOOP_M)
@@ -405,7 +464,9 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
         turn = np.abs(np.arctan2(np.sin(heading - lyaw), np.cos(heading - lyaw))) / math.pi
         path_cost = geo[cand[idx, 0], cand[idx, 1]] + extra + (loop if face and curve_radius > 0 else xp.turn_penalty * turn)
         order = np.argsort(path_cost + np.maximum(0.0, min_hop - geo[cand[idx, 0], cand[idx, 1]]))
-        if _scalar_los:
+        if middle is not None:
+            k = order[0]
+        elif _scalar_los:
             seen = (k for k in order if line_of_sight(g, (int(cand[idx[k], 0]), int(cand[idx[k], 1])), f.rep))
             k = next(seen, None)
         else:
@@ -440,6 +501,10 @@ def rank(fm, pose, mates, xp, blacklist=(), gain_weight=GAIN_WEIGHT, gains=None,
             got = pick(idx, f, i)
             if got is not None and pref is not None and outside is not None:
                 outside.add(i)
+        if i in into and (got is None or seen_share(fm, i, got[1], xp.goal_clearance) < INTO_LOOK) and (dark := look_into(fm, i)) is not None:
+            share = dark[0][cand[:, 0], cand[:, 1]]
+            if share.size and share.max() >= INTO_LEAST:
+                got = pick(np.flatnonzero(share >= INTO_SHARE * share.max()), f, i, dark[1]) or got
         if got is not None:
             over = way_over(geo, g.to_cell(*got[1][:2]), taken, g.res) if taken is not None and taken_cost > 0 else 0.0
             out[i] = (got[0] + taken_cost * over - gain_weight * gains[i], got[1])
@@ -895,6 +960,7 @@ class PlateauStop:
 COMPLETION_TICKS = 30   # [coordinator ticks, 1 Hz] owner's decision 2026-12-19 (gap-closure Phase 1, item 3)
 
 
+SETTLED_TICKS = 3      # of them at least so many, however long nobody has had a goal before (report 'quiet_s')
 ALL_DONE_TICKS = 10    # the same when every region of the division is closed and no work is left beyond them: two map updates
 #                        (map_update_interval 5 s) for a late frontier. Before: 30 s of waiting at the end of every mission
 
@@ -905,7 +971,8 @@ class CompletionStop:
     robot that could take it) AND no robot was driving. Uses only the allocator's report and the robots' status: no
     ground truth, no coverage. Counting reports, not wall or coordinator ticks, keeps the rule independent of how long
     an allocator tick takes (4.5 s in the warehouse, Phase 2 check g2).
-    A report with 'all_done' (strategy sector_division: every region is closed) needs only ALL_DONE_TICKS."""
+    A report with 'all_done' (strategy sector_division: every region is closed) needs only ALL_DONE_TICKS, and the seconds 'quiet_s' that nobody has
+    had a goal count for them: n7_ware_v1 2026-12-25 stood still for 17 s and then waited these 10 s as well."""
 
     def __init__(self, ticks=COMPLETION_TICKS):
         self.ticks = ticks
@@ -922,7 +989,8 @@ class CompletionStop:
             quiet = report.get('extracted') and report.get('candidates') == 0
             self.streak = self.streak + 1 if quiet else 0
         done = report is not None and report.get('all_done')
-        return self.streak >= (min(ALL_DONE_TICKS, self.ticks) if done else self.ticks)
+        need = max(SETTLED_TICKS, ALL_DONE_TICKS - int(report.get('quiet_s') or 0)) if done else self.ticks
+        return self.streak >= min(need, self.ticks)
 
 
 def timing(ms):

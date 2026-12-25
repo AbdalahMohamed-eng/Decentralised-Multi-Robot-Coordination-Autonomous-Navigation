@@ -854,7 +854,7 @@ def generate_launch_description():
                               description='picture round: a metre over floor that only teammates drove over counts so much more; 0 = every way is alike'),
         DeclareLaunchArgument('view_per_m', default_value='0.75',
                               description='picture round: facets (0.25 m of surface or a square of floor) per metre of way that a place must bring'),
-        DeclareLaunchArgument('view_slow_s', default_value='45.0',
+        DeclareLaunchArgument('view_slow_s', default_value='30.0',
                               description='[s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends'),
         DeclareLaunchArgument('picture_hold_s', default_value='2.0',
                               description='[s] picture_rule needed: a picture waits at most so long for a better one (views.BestView); 0 = saved at once'),
