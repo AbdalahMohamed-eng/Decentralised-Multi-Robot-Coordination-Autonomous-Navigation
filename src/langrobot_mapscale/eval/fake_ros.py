@@ -160,10 +160,11 @@ def install():
 
     class Action(Msg):
         Goal = Msg
-    for pkg, names in (('nav_msgs', ['OccupancyGrid']), ('sensor_msgs', ['LaserScan']),
-                       ('geometry_msgs', ['Point', 'PoseStamped', 'Twist', 'TwistStamped']),
+    for pkg, names in (('nav_msgs', ['OccupancyGrid', 'Odometry', 'Path']), ('sensor_msgs', ['Imu', 'LaserScan']),
+                       ('geometry_msgs', ['Point', 'PoseStamped', 'TransformStamped', 'Twist', 'TwistStamped', 'Vector3Stamped']),
                        ('std_msgs', ['ColorRGBA', 'String']), ('visualization_msgs', ['Marker', 'MarkerArray'])):
         mod(pkg)
         mod(pkg + '.msg', **{n: type(n, (Msg,), {}) for n in names})
+    mod('tf2_ros', TransformBroadcaster=lambda node: types.SimpleNamespace(sendTransform=lambda t: None))
     mod('nav2_msgs')
     mod('nav2_msgs.action', ComputePathToPose=Action, FollowPath=Action)

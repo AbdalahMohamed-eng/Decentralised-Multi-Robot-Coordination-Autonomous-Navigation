@@ -158,13 +158,14 @@ def controller_yaml(ns, base, out_dir, use_sim=True, odom_tf=True, imu_sensor='i
     return path
 
 
-def wheel_gyro(ns, prof, use_sim, wall_heading, start_yaw):
+def wheel_gyro(ns, prof, use_sim, wall_heading, wall_place, start):
     """Wheel way at the rear axle + gyro -> odom TF (scripts/wheel_gyro_odometry.py, ADR 0004), odometry:=wheel_gyro."""
     wheels, out = (f'/{ns}/odom', f'/{ns}/odom_filtered') if use_sim else (f'/{ns}/ackermann_controller/odometry', f'/{ns}/odom')
     return [Node(package='langrobot_mapscale', executable='wheel_gyro_odometry.py', name='wheel_gyro_odometry', namespace=ns, output='screen',
                  respawn=False,             # after a restart the position would jump back to the start: better no odometry, the robot stops
                  parameters=[{'use_sim_time': use_sim, 'odom_frame': f'{ns}/odom', 'base_frame': f'{ns}/base_footprint',
-                              'robot_name': ns, 'start_yaw': float(start_yaw),
+                              'robot_name': ns, 'start_x': float(start[0]), 'start_y': float(start[1]), 'start_yaw': float(start[2]),
+                              'wall_place': wall_place and prof['kind'] == 'depth',
                               'wall_heading': wall_heading and prof['kind'] == 'depth',         # with the LiDAR the scan matcher does it
                               'sensor_in_base': [float(v) for v in prof['pose_in_base']], 'range': [float(v) for v in prof['range']]}],
                  remappings=[('imu', f'/{ns}/imu_broadcaster/imu'), ('wheels', wheels), ('odom_filtered', out), ('scan', f'/{ns}/scan_filtered')])]
@@ -446,7 +447,7 @@ def setup(context):
             if lc('odometry') == 'ekf':
                 actions += odometry_filter(ns, ack, tmp, use_sim)
             else:
-                actions += wheel_gyro(ns, prof, use_sim, lc('wall_heading') == 'true', yaw)
+                actions += wheel_gyro(ns, prof, use_sim, lc('wall_heading') == 'true', lc('wall_place') == 'true', (x, y, yaw))
         if mode != 'gazebo':
             actions.append(Node(package='tf2_ros', executable='static_transform_publisher', name=f'{ns}_spawn_tf',
                                 output='log', parameters=[sim_time],
@@ -717,6 +718,8 @@ def generate_launch_description():
         DeclareLaunchArgument('odometry', default_value='wheel_gyro', choices=['wheel_gyro', 'ekf'],
                               description='robots without scan matching and physical robots: wheel_gyro (ADR 0004) or ekf = robot_localization '
                                           'as until 2026-12-22 (position lags 0.3 s, up to 0.26 m wrong with the heading)'),
+        DeclareLaunchArgument('wall_place', default_value='true', choices=['true', 'false'],
+                              description='robots with a depth camera: the distance to walls seen before, by any robot, corrects the place (wallplace.py)'),
         DeclareLaunchArgument('wall_heading', default_value='true', choices=['true', 'false'],
                               description='depth camera with odometry:=wheel_gyro: correct the heading with the walls in view, which stand at '
                                           'right angles in a hall (wallheading.py, ADR 0004); false where they do not'),

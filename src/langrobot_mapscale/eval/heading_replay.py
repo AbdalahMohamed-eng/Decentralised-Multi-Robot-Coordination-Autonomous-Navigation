@@ -89,8 +89,8 @@ def play(world, prof, rng, truth, est, walls, share):
         if look and share:
             for a in team.values():
                 for b in team.values():
-                    if a is not b and b.walls.w is not None:
-                        a.walls.tell(b.walls.w, b.walls.sd)
+                    if a is not b and b.walls.own is not None:
+                        a.walls.tell(*b.walls.own, str(id(b)))
     return team
 
 
