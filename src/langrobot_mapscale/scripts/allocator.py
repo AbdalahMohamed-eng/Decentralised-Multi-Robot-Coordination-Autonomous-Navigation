@@ -237,6 +237,7 @@ class Allocator(Node):
         self.joint = bool(d('joint_tours', False).value)             # goals from joint tours (tours.py)
         self.quick = bool(d('quick_goals', False).value)             # robots ask for a goal before the map shows what they see: seen_soon
         self.withheld, self.photo_wait = {}, {}                      # robot -> since when it has got no place to explore, to photograph
+        self.no_tour = None                                          # since when no photo place is worth its way for anybody, all standing
         self.photo_vain = {}                                         # (robot, photo place) -> when it was planned and no way was found
         self.resting = {}               # robot -> ticks it is not ranked (cooperative phase, no candidate last time)
         self.key_blacklist = alloc.FrontierBlacklist(bool(d('abort_blacklists_frontier', False).value))
@@ -915,7 +916,7 @@ class Allocator(Node):
         return out
 
     def first_photo_places(self, idle, fm, offers, now):
-        """{free robot: key of the first photo place of its tour}. None: nobody else is on the way and nobody has a tour, so every robot looks for itself."""
+        """{free robot: key of the first photo place of its tour}. Empty while all stand: no place is worth its way for anybody (no_tour, view_report)."""
         ways = self.ways(fm)
         team = self.team_starts(ways)
         work, at = [], [p for p, _ in team.values()]
@@ -926,6 +927,7 @@ class Allocator(Node):
             work.append((k, o))
         n, names_ = len(work), list(team)
         if not n or not names_:
+            self.no_tour = None
             return None
         inner = np.array([math.dist(o['from'], (o['x'], o['y'])) if 'from' in o else 0.0 for _, o in work])
         d = ways.between([o.get('from', (o['x'], o['y'])) for _, o in work] + [(o['x'], o['y']) for _, o in work] + at)
@@ -936,7 +938,11 @@ class Allocator(Node):
         plan = tours.share(start, between, worth=[o['gain'] / self.view_per_m if self.view_per_m > 0 else math.inf for _, o in work])
         first = {r: work[plan[r][0]][0] for r in idle if plan.get(r)}
         self.note(event='photo_tours', plan={r: [[work[k][1]['x'], work[k][1]['y']] for k in t] for r, t in plan.items() if t}, places=n)
-        return first if first or len(idle) < len(names_) else None
+        if any(plan.values()) or len(idle) < len(names_):
+            self.no_tour = None
+        elif self.no_tour is None:
+            self.no_tour = now
+        return first
 
     def on_sectors(self, msg):
         if self.sectors is not None or self.bias is not None:
@@ -1378,6 +1384,8 @@ class Allocator(Node):
         for robot in self.names:
             self.view_wait[robot] = self.view_wait.get(robot, 0) + 1 if robot in idle and not cands.get(robot) else 0
         ranked, first = 0, self.first_photo_places(idle, fm, offers, now) if self.joint and offers else None
+        if not offers:
+            self.no_tour = None
         for robot in sorted(idle, key=lambda r: -self.view_wait[r]):
             if not offers or ranked >= VIEW_PER_TICK:
                 break
@@ -1446,7 +1454,8 @@ class Allocator(Node):
     def view_report(self, exploring, now):
         """Keeps the mission open while places are offered, and ends the round when it no longer helps: no 1 % of progress during
         VIEW_STALL_GOALS goals per robot or view_slow_s seconds, nobody can reach what is left (offline mission 2026-12-24: the last pictures at
-        578 s, the robots stood until 893 s and would have for longer), or view_time_s after the last frontier was given to a robot."""
+        578 s, the robots stood until 893 s and would have for longer), no place is worth its way for anybody, all stand and the planner has seen a map
+        with everything in it, or view_time_s after the last frontier was given to a robot."""
         v, done = self.views, sum(self.counts['view_results'].values())
         if v is not None and v['ready'] >= self.view_mark[0] + max(1, 0.01 * v['possible']):
             self.view_mark, self.view_gained = (v['ready'], done), now
@@ -1465,6 +1474,9 @@ class Allocator(Node):
         if not self.view_over:
             if self.view_stuck is not None and (now - self.view_stuck > VIEW_STUCK_S or self.nobody_can() and not self.gaps_left):
                 self.view_over = 'nobody can reach the rest'
+            elif self.joint and self.quiet is not None and self.no_tour is not None and self.view_since is not None and not self.gaps_left \
+                    and v['t'] - max(self.quiet, self.no_tour) > MAP_LAG_S:
+                self.view_over = 'not worth the way'
             elif done - self.view_mark[1] >= VIEW_STALL_GOALS * len(self.names):
                 self.view_over = 'no progress'
             elif self.view_since is not None and now - max(self.view_since, self.view_gained) > self.view_slow and not self.passing:

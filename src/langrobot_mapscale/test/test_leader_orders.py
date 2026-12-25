@@ -884,3 +884,22 @@ def test_a_robot_that_is_in_the_way_again_backs_out_far(allocator_mod):
     me.back_off, me.poses['robot1'] = {'robot1'}, (19.0, -5.16, math.pi)                # somewhere else: a short one again
     run(me, ['robot1'], 60.0)
     assert sent == [('robot1', -1, False), ('robot1', -1, True), ('robot1', -1, False)]
+
+
+@pytest.mark.parametrize('joint, driving, planner_lag, ends_at',
+                         [(True, False, 1.0, 17.0), (True, False, 6.0, 22.0), (True, True, 1.0, None), (False, False, 1.0, None)])
+def test_the_round_ends_when_no_place_is_worth_its_way_for_anybody(allocator_mod, joint, driving, planner_lag, ends_at):
+    """Offline missions 2026-12-25: for the last 20 to 50 s most robots stood while places were left that no tour wanted."""
+    me = SimpleNamespace(joint=joint, no_tour=11.0, quiet=None, view_none={}, view_since=None, view_stuck=None, view_over=None,
+                         view_mark=(90, 0), view_gained=10.0, registry=SimpleNamespace(claims={'robot1': 1} if driving else {}), passing={},
+                         open_views=lambda: [1], nobody_can=lambda: False, gaps_left=0, names=['robot1', 'robot2'], view_slow=30.0,
+                         view_time=600.0, view_last=0.0, note=lambda **k: None, elapsed=lambda now: now,
+                         get_logger=lambda: SimpleNamespace(info=lambda t: None), counts={'view_results': {}})
+    ended = None
+    for now in range(10, 24):
+        me.views = {'ready': 90, 'possible': 100, 'facets': 0, 'pictures': 0, 't': now - planner_lag}
+        me.report = {'candidates': 0, 'all_done': False}
+        allocator_mod.Allocator.view_report(me, False, float(now))
+        if me.view_over and ended is None:
+            ended = float(now), me.view_over
+    assert ended == (ends_at and (ends_at, 'not worth the way')), 'the planner has seen a map with everything in it'

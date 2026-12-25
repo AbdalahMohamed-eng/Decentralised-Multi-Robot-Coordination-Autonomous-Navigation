@@ -25,7 +25,9 @@ Option 3 (`tours.py`, `joint_tours`), and with it:
    plus the longest single way, because that one ends the mission. Only the first place of a tour is given out, so a tour is a forecast, never a promise.
 2. **No goal is also an answer.** A robot whose tour is empty waits, because a teammate comes past there. After 15 s it is given one as before, in case that teammate is stuck.
 3. **Short stops** (`quick_goals`). A robot asks for its next goal 1 s after an arrival instead of 3 s. Frontiers it can see from there are left out for 4 s, until the map shows them.
-4. Both are on for camera teams with `strategy:=sector_division` and off for everything else, so earlier results of the other modes stay comparable.
+4. **An empty plan ends the photo round.** When all robots stand and no place is worth its way for anybody, although the planner has seen a map with everything in it, the round is over
+   (`not worth the way`). Before, one robot after the other took a place of 1 m after 15 s, and the others stood.
+5. All of it is on for camera teams with `strategy:=sector_division` and off for everything else, so earlier results of the other modes stay comparable.
 
 If the station fails the robots stop, as before. The four safety layers are unchanged and do not depend on the plan.
 
