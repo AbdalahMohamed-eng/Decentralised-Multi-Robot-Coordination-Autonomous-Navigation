@@ -806,3 +806,16 @@ def test_owner_rule_records_done_by():
     inside = {'robot7': (*centre_xy(plan, st, k), 0.0)}
     st.update({k: False}, inside, {k: 0.1 * st.box_area(k)})
     assert k in st.done and st.done_by[k] == 'owner_rule'
+
+
+def test_a_leader_that_drove_back_past_the_start_does_not_stop_the_program():
+    """Offline mission 2026-12-25 (warehouse, V start, seed 2): cameras, everybody explores everywhere, the leader stood behind the rearmost start place as the
+    waiting time for the rear report was over. 'timeout fallback needs u_known_rear behind u_front' ended the program."""
+    sim = Sim(gap=PACKED, front=60.0, rear=-60.0, lidar=True, rear_moves=False, run_kw={'max_run_m': 4.0})
+    sim.run(5)
+    before = dict(sim.plan.div.regions)
+    sim.plan.u_front_seen = None
+    sim.plan.runs['robot1'].cancel('test')
+    sim.move_to_u('robot1', sim.plan.div.u_known_rear - 20.0)
+    sim.plan._maybe_redivide(1e4, sim.poses)
+    assert sim.plan.div.regions == before and sim.plan.redivisions == 0

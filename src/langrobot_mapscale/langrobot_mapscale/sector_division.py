@@ -730,6 +730,8 @@ class DivisionPlan:
             kind = 'redivision'
         if u_rear is not None and u_rear >= u_front:
             u_rear = None
+        if u_rear is None and u_front <= self.div.u_known_rear:
+            return                                         # the leader has driven back past the start: no hall between the two ends, the lines stay
         v = self.v_split()
         ends = (u_rear, u_front, (self.last_ends[2] if self.last_ends else 0.0) if v is None else v)
         if kind == 'redivision' and self.redivisions > 0 and self.last_ends is not None \
