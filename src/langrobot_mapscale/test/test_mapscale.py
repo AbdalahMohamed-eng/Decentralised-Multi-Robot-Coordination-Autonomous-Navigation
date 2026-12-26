@@ -3,6 +3,7 @@ import os
 import sys
 
 import numpy as np
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(HERE, '..', 'langrobot_mapscale'), os.path.join(HERE, '..', 'eval')]
@@ -128,6 +129,22 @@ def test_registration_recovers_a_known_offset():
     dist = cv2.distanceTransform((g.data != 100).astype(np.uint8), cv2.DIST_L2, 5) * 0.05
     dx, dy, yaw = score.register(xy, np.array([5.0, 5.0]), dist, g)
     assert abs(dx - 0.10) < 0.03 and abs(dy + 0.15) < 0.03 and abs(yaw) < math.radians(0.3)
+
+
+def test_two_robot_maps_are_compared_with_each_other_and_not_with_the_true_walls():
+    """n7_fact_dc4 (Gazebo 2026-12-26): 0.33 m between two maps whose robots were never more than 0.09 m from where they believed to be. The walls count as
+    solid blocks there, and one straight wall of 16 m fits at any shift along it."""
+    import score
+    a = np.zeros((400, 400), bool)
+    a[40, 40:360] = a[40:360, 300] = True
+    b = np.roll(a, (2, -4), (0, 1))                                          # 0.10 m up, 0.20 m to the left
+    dx, dy, yaw, n = score.map_shift(a, b, 0.05, (0.0, 0.0))
+    assert (dx, dy) == (pytest.approx(-0.20, abs=0.03), pytest.approx(0.10, abs=0.03)) and abs(yaw) < math.radians(0.3) and n > 600
+    wall, piece = np.zeros((400, 400), bool), np.zeros((400, 400), bool)
+    wall[40, 40:360], piece[40, 60:346] = True, True                         # the same wall, each robot has seen another part of it
+    assert math.hypot(*score.map_shift(wall, piece, 0.05, (0.0, 0.0))[:2]) < 0.03
+    piece[40, 150:] = False
+    assert score.map_shift(wall, piece, 0.05, (0.0, 0.0)) is None, 'too little in common'
 
 
 def test_claims_are_exclusive_and_leased():

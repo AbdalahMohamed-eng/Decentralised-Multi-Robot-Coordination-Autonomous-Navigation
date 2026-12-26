@@ -108,3 +108,15 @@ are repeated runs, not replays, and are told apart by `trial`. "n seeds" in a ta
   free space is added along it in /map_planning only. True for the Gazebo gpu_lidar; on a real LiDAR +inf can also
   come from glass, dark or specular surfaces, so this option is not evidence for a real robot. /map, the SLAM input
   and every metric are computed without it.
+
+## Addition 2026-12-26: two robot maps compared directly. Definitions above are unchanged
+
+| Metric | Definition |
+|---|---|
+| `robot_map_shift` per pair | the occupied cells of one robot's final map are laid on those of the other (rigid search +-0.45 m, +-3 deg), only for walls that both have within 0.30 m, at least 200 cells. When the shift is not determined (one straight wall in common: fits within 2.5 % of the best lie more than 0.30 m apart) the smallest counts |
+| `robot_maps_agree` | every such pair <= 0.20 m and <= 2 deg (the limits of `merge converged`) |
+
+Why: `merge converged` lays each map on the true walls. These are solid blocks there, so a map also fits inside a wall or on its outer side, 0.15 m away, and the true walls of the warehouse stand several
+centimetres beside what the camera sees. In `n7_fact_dc4` it says 0.33 m for robot1 and robot7, whose believed places were never more than 0.09 m wrong. Compared on 13 recorded runs in TEST_RESULTS 5cr.
+It says nothing about pairs with too little in common, and nothing about where the robots believed to be: in `n7_fast1` two robots were 0.22 m apart on average and their maps agree. `merge converged` stays for
+the comparison with earlier runs.

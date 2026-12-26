@@ -14,6 +14,7 @@ import json
 import math
 import os
 import sys
+from collections import namedtuple
 
 import cv2
 import numpy as np
@@ -32,6 +33,11 @@ UTILIZATION = {'idle': ('WAIT', 'IDLE', 'SETTLE'), 'exploring': ('PLAN', 'RESERV
 SEARCH_XY, STEP_XY = 0.6, 0.025          # [m] map registration search
 SEARCH_YAW, STEP_YAW = 5.0, 0.25         # [deg]
 CONVERGED_XY, CONVERGED_YAW = 0.20, 2.0  # [m], [deg] per robot pair
+SHARED_M, SHARED_CELLS = 0.30, 200       # walls of two robot maps this near to each other are the same wall; fewer cells say nothing
+SHIFT_CELLS = 800                        # so many cells are laid on the other map; more take longer
+SHIFT_XY, SHIFT_YAW = 0.45, 3.0          # [m], [deg] search: walls farther apart than SHARED_M are not compared anyway
+SHIFT_SLACK, LOOSE_M = 0.025, 0.30       # n7_fact_dc4: robot5 and robot7 share one wall of 16 m, which fits with 0.753 to 0.771 at any shift along it
+Grid = namedtuple('Grid', 'origin res')
 
 
 def nc(reason):
@@ -56,18 +62,19 @@ def map_scores(est, truth, reach, box=HALL):
     }
 
 
-def register(cells_xy, anchor, dist, truth):
+def register(cells_xy, anchor, dist, truth, slack=0.0, search_xy=SEARCH_XY, search_yaw=SEARCH_YAW):
     """Rigid correction (dx, dy, dyaw about anchor) that best lays a map's occupied cells on the true
     walls: maximises mean exp(-d^2 / 2 sigma^2), sigma 0.05 m. Returns (dx, dy, dyaw_rad) or None
-    when the optimum is on the border of the search range."""
+    when the optimum is on the border of the search range. slack: corrections that fit within this share of the best one are as
+    good as it; when they lie more than LOOSE_M apart the cells do not say which one it is, and the smallest counts."""
     rng = np.random.default_rng(0)
     if len(cells_xy) > 3000:
         cells_xy = cells_xy[rng.choice(len(cells_xy), 3000, replace=False)]
     score = np.exp(-(dist ** 2) / (2 * 0.05 ** 2)).astype(np.float32)
     rows, cols = score.shape
-    shifts = np.arange(-SEARCH_XY, SEARCH_XY + 1e-9, STEP_XY)
-    best = (-1.0, None)
-    for yaw in np.radians(np.arange(-SEARCH_YAW, SEARCH_YAW + 1e-9, STEP_YAW)):
+    shifts = np.arange(-search_xy, search_xy + 1e-9, STEP_XY)
+    best, tried = (-1.0, None), []
+    for yaw in np.radians(np.arange(-search_yaw, search_yaw + 1e-9, STEP_YAW)):
         c, s = math.cos(yaw), math.sin(yaw)
         rel = cells_xy - anchor
         px = c * rel[:, 0] - s * rel[:, 1] + anchor[0] - truth.origin[0]
@@ -78,13 +85,35 @@ def register(cells_xy, anchor, dist, truth):
         col, row = np.clip(col, 0, cols - 1), np.clip(row, 0, rows - 1)
         for j in range(len(shifts)):
             values = (score[row[j][None, :], col] * col_ok * row_ok[j][None, :]).mean(axis=1)
+            if slack:
+                tried.append((values, float(shifts[j]), float(yaw)))
             i = int(values.argmax())
             if values[i] > best[0]:
                 best = (float(values[i]), (float(shifts[i]), float(shifts[j]), float(yaw)))
+    if slack:
+        good = [(math.hypot(shifts[i], dy), abs(yaw), float(shifts[i]), dy, yaw) for v, dy, yaw in tried for i in np.flatnonzero(v >= (1.0 - slack) * best[0])]
+        if max(max(q[k] for q in good) - min(q[k] for q in good) for k in (2, 3)) > LOOSE_M:
+            best = (best[0], min(good)[2:])
     dx, dy, yaw = best[1]
-    if abs(dx) > SEARCH_XY - 1e-6 or abs(dy) > SEARCH_XY - 1e-6 or abs(math.degrees(yaw)) > SEARCH_YAW - 1e-6:
+    if abs(dx) > search_xy - 1e-6 or abs(dy) > search_xy - 1e-6 or abs(math.degrees(yaw)) > search_yaw - 1e-6:
         return None
     return best[1]
+
+
+def map_shift(a, b, res, origin):
+    """How far the occupied cells of map a (bool canvas) have to move to lie on those of map b, for walls that both have (SHARED_M): (dx, dy, dyaw_rad,
+    number of cells), None for dx when it is out of range; None with fewer than SHARED_CELLS. No true walls are needed. Two maps that share one
+    straight wall fit at any shift along it: then the smallest correction counts (register)."""
+    near = np.ones((2 * int(round(SHARED_M / res)) + 1,) * 2, np.uint8)
+    rows, cols = np.nonzero(a & (cv2.dilate(b.astype(np.uint8), near) > 0))
+    if len(rows) < SHARED_CELLS:
+        return None
+    wall = b & (cv2.dilate(a.astype(np.uint8), near) > 0)
+    keep = np.random.default_rng(0).permutation(len(rows))[:SHIFT_CELLS]
+    xy = np.stack([origin[0] + (cols[keep] + 0.5) * res, origin[1] + (rows[keep] + 0.5) * res], axis=1)
+    got = register(xy, xy.mean(axis=0), cv2.distanceTransform((~wall).astype(np.uint8), cv2.DIST_L2, 5) * res, Grid(origin, res),
+                   SHIFT_SLACK, SHIFT_XY, SHIFT_YAW)
+    return (*(got or (None, None, None)), len(rows))
 
 
 def uncorrect(point, anchor, corr):
@@ -475,6 +504,12 @@ def main():
             n: None if c[0] is None else {'dx_m': round(c[0][0], 3), 'dy_m': round(c[0][1], 3),
                                           'yaw_deg': round(math.degrees(c[0][2]), 2)} for n, c in corr.items()}
         out['map_merge_converged'] = ok
+        direct = {f'{i}-{j}': map_shift(canvases[i] >= 65, canvases[j] >= 65, CANVAS_RES, origin) for i, j in itertools.combinations(names, 2)}
+        shifts = {k: {'translation_m': round(math.hypot(v[0], v[1]), 3), 'yaw_deg': round(abs(math.degrees(v[2])), 2), 'shared_wall_cells': v[3]}
+                  if v[0] is not None else {'translation_m': None, 'shared_wall_cells': v[3]} for k, v in direct.items() if v is not None}
+        out['robot_map_shift'] = shifts
+        out['robot_maps_agree'] = all(v['translation_m'] is not None and v['translation_m'] <= CONVERGED_XY and v['yaw_deg'] <= CONVERGED_YAW
+                                      for v in shifts.values()) if shifts else nc('no two robot maps share enough walls')
         stack = np.stack([canvases[n] for n in names])
         observers = (stack >= 0).sum(axis=0)
         multi = observers >= 2
