@@ -35,7 +35,7 @@ floor mapped 99.74 -> 99.83 %, 95 % of the floor after 133 -> 116 s, photo trips
 ## Runs that wait for the owner's look in RViz
 
 None of these counts as verified before that: `n7_fast3`, `n7_ware2`, `n7_ware_v1` (20261225), `n7_ware_v2` (8 of 9 checks, one robot without a map), `n7_fact_dc3`, `n7_fact_dc4`, `n7_ware_v3`
-(20261226), `n7_ware_v5` (20261227). `n7_fact_dc4`, `n7_ware_v3` and `n7_ware_v5` have a recording that RViz can play (`./langrobot replay n7_ware_v3 --speed 4`); that of `n7_fact_dc4` was tried with the RViz window. The other runs have only the saved maps and
+(20261226). `n7_ware_v5` (20261227) was seen by the owner: "it look right", two remarks in TEST_RESULTS 5cu. `n7_fact_dc4`, `n7_ware_v3` and `n7_ware_v5` have a recording that RViz can play (`./langrobot replay n7_ware_v3 --speed 4`); that of `n7_fact_dc4` was tried with the RViz window. The other runs have only the saved maps and
 pictures.
 
 ## What did not run in Gazebo
@@ -75,7 +75,6 @@ pictures.
 1. The owner looks at the runs in RViz; only then they count as verified:
 
 ```bash
-~/ackermann_ws/clean_dev/langrobot replay n7_ware_v5 --speed 4
 ~/ackermann_ws/clean_dev/langrobot replay n7_ware_v3 --speed 4
 ~/ackermann_ws/clean_dev/langrobot replay n7_fact_dc4 --speed 4
 ```

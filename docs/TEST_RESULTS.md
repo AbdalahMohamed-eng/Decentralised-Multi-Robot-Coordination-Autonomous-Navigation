@@ -2227,7 +2227,7 @@ The charger was not connected since about 22:30 (87 % at 22:36, 5 % at 23:38), a
 Until then the run was like `n7_ware_v3` at the same second: 429 and 430 m2 known, 252 and 250 m driven by all robots, 1427 and 1425 finished pieces, no crashed program. **This says nothing about the corrections of 5cr and 5cs:** in
 `n7_ware_v3` the time was lost after that, from 207 s on. A repeated run gets a new name.
 
-## 5cu. The corrected code in the warehouse, V start (n7_ware_v5) — GAZEBO-EXECUTED, COMPLETED, 9 of 9 checks, owner's RViz check open (2026-12-27)
+## 5cu. The corrected code in the warehouse, V start (n7_ware_v5) — GAZEBO-EXECUTED, COMPLETED, 9 of 9 checks, seen by the owner in RViz (2026-12-27)
 
 Command: `START_TRIES=0 ./langrobot explore --robots 7 --distance 1 --formation v --world warehouse --sensor d455 --pictures --time 900 --name n7_ware_v5`, clean_dev commit bc333b1, clean tree, 00:05 to 00:48, headless. Charger connected.
 Evidence: `validation_logs/20261227/sector_division/n7_ware_v5` (evidence.txt with ros2 node list, metrics.json, part_done.json, map.png, pictures, hall_3d, replay_bag); comparison scripts and their output in
@@ -2265,7 +2265,11 @@ figures of n7_ware_v3 differ by 0.1 to 1 from there.
   everything else: one place was left from 256 s of the log on and nobody was sent there, as the second correction intends.
 - **The maps of the robots agree:** `robot_maps_agree` true, largest shift 0.079 m; the old measure (`map_merge_converged`) is true as well.
 - The 3 m check: 189 goals, smallest distance 3.02 m, no breach. Transform lag at most 0.3 s. No program ended before the signal to stop.
-- Not covered: the owner's look in RViz (`~/ackermann_ws/clean_dev/langrobot replay n7_ware_v5 --speed 4`), a second run, a real robot.
+- The owner's look in RViz (2026-12-27, replay of the recording, twice): "it look right", with two remarks. (1) Global Status showed an error: "Fixed Frame: No tf data".
+  The recording holds no frames; the picture itself was right. Since then the replay gives RViz the frame, and the status is Ok (checked on `n7_ware_v3`).
+  (2) Many robots work in the same area where two would do. Measured from `truth.csv`: after the first 45 s, 3 or more robots stood within 4 m of each other 36 % of the time;
+  seven robots at random places in such a hall would do so 34 % of the time. Open.
+- Not covered: a second run, a real robot.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
