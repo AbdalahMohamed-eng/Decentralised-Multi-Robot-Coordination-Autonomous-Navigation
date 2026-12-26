@@ -192,6 +192,18 @@ def test_a_robot_in_an_aisle_goes_on_as_far_as_it_sees():
     assert go.goal((12.0, 5.0, 0.0)) == (14.0, 5.0, 0.0) and go.result(True) == 'out'
 
 
+def test_a_robot_does_not_go_on_through_the_hall_after_the_end_of_an_aisle():
+    """Offline mission in the warehouse, 2026-12-26: a rest between two pallets was taken for an aisle whose end nobody knows. robot6 went on in steps of
+    2 m on its line, through the open hall and to the wall behind it, 12 m, and the team waited 151 s for it. One step to look again is right."""
+    go = alloc.AislePass(lane(x=17.407, y=-2.665, yaw=1.414, via=[17.407, -2.665], open=True, **{'from': [17.0, -4.6]}))
+    pose, steps = (17.55, -1.85, 1.414), 0
+    assert go.result(True) == 'inside'
+    while steps < 9 and (goal := go.goal(pose) or go.on(pose)):
+        steps, pose = steps + 1, goal
+        assert go.result(True) == 'inside'
+    assert steps == 1
+
+
 def test_which_offers_and_rests_belong_to_the_same_aisle():
     east, west = lane(x=9.0, via=[9.0, 5.0], open=True), lane(x=11.5, yaw=math.pi, via=[11.5, 5.2], open=True, **{'from': [14.0, 5.0]})
     assert alloc.same_aisle(east, west) and alloc.same_aisle(west, east) and alloc.same_aisle(lane(), east), 'both ends of one aisle, its middle unknown'

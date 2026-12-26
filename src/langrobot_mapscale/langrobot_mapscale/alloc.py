@@ -540,6 +540,8 @@ def visit_goal(fm, pose, mates, xp, prefer, blacklist=()):
 PASS_EXIT_TRIES = 3    # goals at the end of a narrow aisle before a robot in it is treated like any other
 PASS_HOP_M = 2.0       # [m] when the goal at the end did not work, or the map shows nothing new, the robot goes on by this much on the middle line. With
 #                        the real Nav2 planner on 7 maps of n7_fast2 one of 10 ways was refused, 3 cm too close to a spot that nobody had seen yet
+MOVED_M = 0.3          # [m]
+PASS_PAST = 1.5        # x PASS_HOP_M: one such step past the end of what is known of the aisle, to look again from there; a second one leads out of it
 PASS_ON_M = 0.5        # [m] so much farther must be known before a robot in an aisle whose end nobody knows drives on
 PASS_SIDE_M = 0.6      # [m] two aisles are the same one when their lines lie this close, point the same way or back,
 PASS_TURN = math.radians(20.0)
@@ -623,10 +625,15 @@ class AislePass:
         return o['x'], o['y'], o['yaw']
 
     def on(self, pose):
-        """PASS_HOP_M farther on the middle line of the aisle, or None after too many goals that did not work."""
+        """PASS_HOP_M farther on the middle line of the aisle, or None after too many goals that did not work, or more than one step past its known end
+        (offline mission in the warehouse, 2026-12-26: a rest between two pallets was taken for an aisle, robot6 took 6 steps through the hall, the team
+        waited 151 s)."""
         o, self.hop = self.offer, True
         ux, uy = math.cos(o['yaw']), math.sin(o['yaw'])
         s = (pose[0] - o['via'][0]) * ux + (pose[1] - o['via'][1]) * uy + PASS_HOP_M
+        if s > (o['x'] - o['via'][0]) * ux + (o['y'] - o['via'][1]) * uy + PASS_PAST * PASS_HOP_M:
+            self.hop = False
+            return None
         return (o['via'][0] + s * ux, o['via'][1] + s * uy, o['yaw']) if self.inside and self.tries > 0 else None
 
     def result(self, reached: bool, now: float = 0.0, blocked: bool = False) -> str:
