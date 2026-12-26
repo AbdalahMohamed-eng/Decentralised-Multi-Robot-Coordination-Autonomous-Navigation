@@ -1946,7 +1946,7 @@ Not covered: SLAM and computing time of the real system; changing errors of the 
 ## 5cm. The tops of the outer walls — PLANNED (offline: eval/fastsim.py), NOT RUN IN GAZEBO (2026-12-26)
 
 Answer to "not solved" in 5cl: 84 % of what is higher than 3.5 m in the factory was on a chosen photo, goal 90 %. Evidence: `validation_logs/20261226/improve_study/build` (`tops.py`, `line.py`, `table.py`, `missions/`, `src_K`, `src_L`).
-**UNVERIFIED IN GAZEBO.**
+**UNVERIFIED IN GAZEBO** when this was written; the run of the same day is in 5cn.
 
 **Cause.** The planner took a wall as photographed from 0.6 to 4 m away. The camera (0.35 m high, 15 degrees up, 45.7 degrees to the upper edge of the picture) shows a wall of 5 m up to the top only from 4.54 m on; beyond 6.0 m its
 depth is not used any more. In two finished missions 7 and 12 % of the outer walls above 3.5 m were on no photo at all, most of it in the corners.
@@ -1980,6 +1980,42 @@ the photos that robots had been sent for. The tops are now asked for only with t
 than 90 %, distance counts along the picture, tops count half while somebody explores. The hall test and the distance test fail with the old distances.
 
 Not covered: everything in Gazebo; halls whose outer walls are lower or higher than 5 m (then `wall_height_m` has to be given); a wall behind things that are lower than the wall but hide it on the flat map.
+
+## 5cn. The factory run with every photo kept, the waiting rule and the wall tops (n7_fact_dc4) — GAZEBO-EXECUTED, COMPLETED, 9 of 9 checks, owner's RViz check open (2026-12-26)
+
+Command: `START_TRIES=0 ./langrobot explore --robots 7 --distance 1 --formation double_column --world factory --sensor d455 --pictures --time 900 --name n7_fact_dc4`, clean_dev commit 5a09d2f, clean tree, 14:25 to 15:11, headless.
+Evidence: validation_logs/20261226/sector_division/n7_fact_dc4 (evidence.txt with ros2 node list, metrics.json, part_done.json, map.png, pictures, hall_3d, replay_bag), comparison scripts, their output and two pictures of the RViz replay
+in validation_logs/20261226/n7_fact_dc4_check. First Gazebo run of the code of 5cl and 5cm.
+
+Same hall, camera, seed, start formation and end rule as n7_fact_dc3 (5ck): **only the code differs.** One run each, so there is no spread; offline, single starts differ by 25 s and more.
+
+| | n7_fact_dc3 (c636bb5) | **n7_fact_dc4 (5a09d2f)** | Change |
+|---|---|---|---|
+| Mission time | 385 s | **312 s** | -19 % |
+| 95 % of the floor known after | 183 s | **166 s** | -9 % |
+| Way of all robots | 521 m | **392 m** | -25 % |
+| Floor squares driven by two or more robots | 20.2 % | **10.6 %** | -9.6 points |
+| Photo trips | 56 | **24** | -57 % |
+| Floor mapped (official score) | 99.95 % | 99.77 % | 1 m2 less |
+| Collisions, near-collisions | 0, 0 | **0, 0** | |
+| Smallest distance to a thing, to a teammate | 0.16, 0.39 m | **0.18, 0.39 m** | |
+| Error of the places at the photos: mean, largest | 0.042, 0.105 m | **0.032, 0.084 m** | |
+| Walls of the map: mean distance to a true wall | 0.029 m | 0.039 m (all within 10 cm) | 1 cm worse |
+| Outline never photographed | 59 of 1164 pieces | **20 of 1141 pieces** | |
+| Photos kept, used for the 3D model | 265, 265 | 1190, **284** | 7 % more used |
+| 3D model, depth camera with real errors, against the whole hall, 10 cm: right, found | 97.6, 96.5 % | 96.7, **98.1 %** | |
+| the same, walls between 3.5 and 5 m: found | 85 % | **94 %** | goal 90 % reached |
+| Floor without points in the 3D model | a hole of 1 m2 | **no hole** (0.1 of 516 m2 in all) | |
+
+- **What 5ck left open is solved in this run:** high walls, the hole in the floor, the slow end (the round closed 15 s after the last exploring goal, before 81 s) and half of the overlap.
+- **The simulation was right this time:** for this start (three seeds) it gave 266 to 316 s and 7.7 to 13.2 %; Gazebo gave 312 s and 10.6 %. High walls: 89 to 92 % on a chosen photo offline, 94 % found in the 3D model here (not the same measure).
+- **What is left of the overlap** (points of the 10.6 %): photo trips 3.4, exploring 3.2, common start 3.1.
+- **About 20 s are still wasted at the end.** The floor was known 196 s after the start. After 244 s robot3 went for one last look into a gap at x 27, y 16: 9 s waiting for the way that robot1 had reserved into the same corner, then
+  9.3 m. It took 51 s, ended 19 s after the last photo trip and showed nothing new. robot1 had passed 0.4 m from that place 29 s before.
+- **Fewer photos in the 3D model are possible**, from the same drive (`choose: min_gain` in `depth3d.yaml`; right, found, high walls): 6 (standard) 284 photos 96.7, 98.1, 94 %; 12: 229 photos 97.3, 97.6, 92 %; 20: 191 photos 98.2, 97.0, 89 %.
+- The start had no fault: first job 15 s after the start of the mission, transform lag -0.1 s. The 56 programs that ended with an error did so after the signal to stop, when the mission was over.
+- **Recording for RViz:** 8 MB, 330 s, map, seven robots, goals, ways and photo places come back (`./langrobot replay n7_fact_dc4 --speed 4`). Two faults of the replay were found with it and corrected: `--speed` counted in the time of the
+  computer, 7.8 times slower than the mission, and the view showed only a corner of the factory.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 

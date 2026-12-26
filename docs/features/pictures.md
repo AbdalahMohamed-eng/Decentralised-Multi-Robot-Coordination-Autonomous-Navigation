@@ -175,6 +175,10 @@ drive. Numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5bz.
 **265 photos**, 521 m, 20.2 % of the driven floor used by two or more robots (29.9 % before), no collision and no near-collision. The start formation differs from the run before, so not all of it is the
 work of the new code. The price is the upper part of the hall: fewer photos show it. Numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5ck.
 
+**The same start with every photo kept, the waiting rule and the wall tops** (`n7_fact_dc4`, GAZEBO-EXECUTED on 2026-12-26, one run, 9 of 9 checks, not yet checked in RViz by the owner): **312 s**, 99.77 % of the floor
+mapped, 392 m, **10.6 % of the driven floor used by two or more robots**, no collision and no near-collision. 1190 photos kept, 284 of them used: the 3D model has 94 % of the high walls (85 % before) and no hole in the floor.
+About 20 s at the end went into one useless last look. Numbers: [TEST_RESULTS.md](../TEST_RESULTS.md), section 5cn.
+
 ## Limits
 
 - The direction of the map comes from the start: each robot measures the walls once with its own gyro, the team takes the mean. A turn of the whole map of some tenths of a degree remains.

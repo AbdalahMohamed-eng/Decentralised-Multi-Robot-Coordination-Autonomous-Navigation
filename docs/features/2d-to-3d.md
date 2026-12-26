@@ -156,6 +156,9 @@ camera; 79 and 78 % before it).
 **Only 265 pictures** (`n7_fact_dc3`, seven robots in 385 s, same camera errors, GAZEBO-EXECUTED on 2026-12-26, one run): 98 % right and 96 % found. With the same converter the 499 pictures above give 96 and
 98 %. What is missing is high up: of the walls between 3.5 and 5 m 85 % are found instead of 95 % ([TEST_RESULTS.md](../TEST_RESULTS.md), section 5ck).
 
+**Every photo kept, 284 of 1190 chosen after the drive** (`n7_fact_dc4`, seven robots in 312 s, same camera errors, GAZEBO-EXECUTED on 2026-12-26, one run): 97 % right and 98 % found, 94 % of the walls between 3.5 and 5 m,
+no hole in the floor. With 191 photos (`choose: min_gain: 20` in `depth3d.yaml`): 98 % right, 97 % found, 89 % of the high walls ([TEST_RESULTS.md](../TEST_RESULTS.md), section 5cn).
+
 ![Factory in 3D from 265 pictures](../images/factory_3d_dc3.jpg)
 
 In the run before it (`n7_fast2`, 453 pictures: 93 % right, 91 % found) no robot had driven behind the last rack, and 4 m of the wall were missing
