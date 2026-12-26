@@ -5,6 +5,7 @@ decision paths that do not need it are exercised: completion vs. blocked, and ma
 """
 import json
 import os
+import threading
 import time
 
 import numpy as np
@@ -171,6 +172,7 @@ def flow(tmp_path, request):
         Parameter('report_dir', value=str(tmp_path / 'reports')), Parameter('operator_flow', value=True),
         Parameter('leader_spawn', value=list(poses[0])),
         Parameter('registry_file', value=os.path.join(BRINGUP, 'config', 'robots.yaml'))])
+    before = set(threading.enumerate())
     sent = []
     n._cmd = lambda r, v, w: sent.append((r, v))
     replies = []
@@ -185,6 +187,10 @@ def flow(tmp_path, request):
     refresh()
     n._set_phase('AWAITING_FORMATION', 'test')
     yield n, sent, replies
+    # an assembly that nobody waits for is still being planned: ROS must not be shut down under it (2026-12-26: this file crashed once, with a planner running)
+    for t in set(threading.enumerate()) - before:
+        t.join(120)
+        assert not t.is_alive(), 'the planner does not come to an end'
     n.destroy_node()
     rclpy.shutdown()
 

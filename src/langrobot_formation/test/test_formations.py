@@ -257,6 +257,12 @@ def test_cli_rejects_non_numbers():
             parse(bad)
 
 
+def test_the_tests_never_meet_a_running_simulation():
+    """conftest.py: a run uses domain 0. On 2026-12-26 these tests held the swarm of a simulation that was running."""
+    import os
+    assert os.environ.get('ROS_DOMAIN_ID', '0') != '0' and os.environ.get('ROS_LOCALHOST_ONLY') == '1'
+
+
 def test_manager_rejects_when_stopped_unhealthy_or_without_controllers():
     """Node-level: the service refuses motion unless every precondition holds (no Gazebo)."""
     rclpy = pytest.importorskip('rclpy')
