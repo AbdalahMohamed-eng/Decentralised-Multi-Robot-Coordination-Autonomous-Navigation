@@ -2227,6 +2227,46 @@ The charger was not connected since about 22:30 (87 % at 22:36, 5 % at 23:38), a
 Until then the run was like `n7_ware_v3` at the same second: 429 and 430 m2 known, 252 and 250 m driven by all robots, 1427 and 1425 finished pieces, no crashed program. **This says nothing about the corrections of 5cr and 5cs:** in
 `n7_ware_v3` the time was lost after that, from 207 s on. A repeated run gets a new name.
 
+## 5cu. The corrected code in the warehouse, V start (n7_ware_v5) — GAZEBO-EXECUTED, COMPLETED, 9 of 9 checks, owner's RViz check open (2026-12-27)
+
+Command: `START_TRIES=0 ./langrobot explore --robots 7 --distance 1 --formation v --world warehouse --sensor d455 --pictures --time 900 --name n7_ware_v5`, clean_dev commit bc333b1, clean tree, 00:05 to 00:48, headless. Charger connected.
+Evidence: `validation_logs/20261227/sector_division/n7_ware_v5` (evidence.txt with ros2 node list, metrics.json, part_done.json, map.png, pictures, hall_3d, replay_bag); comparison scripts and their output in
+`validation_logs/20261227/n7_ware_v5_check`.
+
+Same hall, camera, seed, start formation and end rule as `n7_ware_v3` (5cq); the difference is the code of 5cr and 5cs. One run each, so there is no spread; without any change a mission differs by 10 to 60 s by chance.
+
+| | n7_ware_v3 (da22e99) | **n7_ware_v5 (bc333b1)** | Change |
+|---|---|---|---|
+| Mission time | **291 s** | 297 s | +6 s |
+| 95 % of the floor known after | 133 s | **116 s** | -17 s |
+| All floor but 0.3 m2 known after | 238 s | **216 s** | -22 s |
+| Rest of the mission after that | **53 s** | 81 s | +28 s |
+| Way of all robots | **326 m** | 334 m | +2 % |
+| Floor squares driven by two or more robots | 14.1 % | **13.8 %** | -0.3 points |
+| Photo trips | 21 | **13** | -8 |
+| Floor mapped / not mapped | 99.74 % / 1.10 m2 | **99.83 % / 0.69 m2** | |
+| Collisions, near-collisions | 0, 0 | 0, 0 | |
+| Smallest distance to a thing, to a teammate | **0.19**, 0.45 m | 0.16, **0.50 m** | |
+| Blocked goals | 3 | **1** | |
+| Error of the places at the photos: mean, largest | 0.046, 0.139 m | **0.036, 0.114 m** | |
+| Photos kept, used for the 3D model | 989, 250 | 1018, **180** | |
+| 3D model, depth camera with real errors, against the whole hall, 10 cm: right, found (*) | 96.3, 96.8 % | **97.1**, 96.7 % | |
+| the same, walls between 3.5 and 5 m: found (*) | 91 % | 92 % | |
+
+(*) Same converter, against the same hall: surfaces below 5 m, up to 10 m away in every 4th photo of n7_pictures_ware1, n7_ware_v3 and n7_ware_v5 or any photo of n7_ware2 and n7_ware_v1. That hall has more photos than the one of 5cq, so the
+figures of n7_ware_v3 differ by 0.1 to 1 from there.
+
+- **The slow end is not solved.** The hall was known 22 s earlier, but the end became 28 s longer. The gain of 12 s that ten offline missions gave (5cs) did not show in this run.
+- **Cause: trips to gaps where nothing is.** After 216 s four trips still went to rests of unknown floor: two looks into gaps (35 and 26 s) and robot7 twice to the same spot between the racks (refused with "no Nav2 path", then 19 s). The
+  allocator expected 9 to 22 m2 of new floor from each. They brought none: the free floor stayed between 419.8 and 420.1 m2. The same trips are in `n7_ware_v3` (one look, 53 s, 22 m2 expected) and at the end of `n7_fact_dc4`. The expected gain counts
+  everything unknown behind the gap, also the inside of racks and the space behind walls.
+- **They also follow one another.** The second look was given 23 s after the first one began, the trip of robot7 14 s after that. For the first one robot3 was sent from 6.1 m away; robot1, which stood 2.8 m from the place, had been given a photo trip 1 s before.
+- **What this run says about each correction:** no robot was refused a goal inside an aisle, and no way was more than 5 m longer than counted, so the first correction of 5cs and that of 5cr had nothing to do. There was no photo trip after
+  everything else: one place was left from 256 s of the log on and nobody was sent there, as the second correction intends.
+- **The maps of the robots agree:** `robot_maps_agree` true, largest shift 0.079 m; the old measure (`map_merge_converged`) is true as well.
+- The 3 m check: 189 goals, smallest distance 3.02 m, no breach. Transform lag at most 0.3 s. No program ended before the signal to stop.
+- Not covered: the owner's look in RViz (`~/ackermann_ws/clean_dev/langrobot replay n7_ware_v5 --speed 4`), a second run, a real robot.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
