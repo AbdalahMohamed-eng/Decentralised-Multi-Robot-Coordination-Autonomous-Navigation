@@ -542,6 +542,8 @@ PASS_HOP_M = 2.0       # [m] when the goal at the end did not work, or the map s
 #                        the real Nav2 planner on 7 maps of n7_fast2 one of 10 ways was refused, 3 cm too close to a spot that nobody had seen yet
 MOVED_M = 0.3          # [m]
 PASS_PAST = 1.5        # x PASS_HOP_M: one such step past the end of what is known of the aisle, to look again from there; a second one leads out of it
+PASS_SAME_M = 0.5      # [m] a goal in an aisle this close to one without a path is the same place: no path there either. 6 robots in Gazebo and offline runs
+#                        got the same place three times, 15 s apart, and never a path; robot4 of n7_ware_v3 (2026-12-26) kept its aisle closed for 41 s
 PASS_ON_M = 0.5        # [m] so much farther must be known before a robot in an aisle whose end nobody knows drives on
 PASS_SIDE_M = 0.6      # [m] two aisles are the same one when their lines lie this close, point the same way or back,
 PASS_TURN = math.radians(20.0)
@@ -592,7 +594,7 @@ class AislePass:
         """line_up: first to the open floor in front of the aisle, looking into it. The direct way to its middle can cut the corner of the rack
         (offline 2026-12-24: 'path too narrow', and nobody got in)."""
         self.offer, self.inside, self.tries, self.since, self.line_up = offer, False, PASS_EXIT_TRIES, None, line_up
-        self.hop = False
+        self.hop, self.no_way = False, None                           # no_way: the last goal inside, when no path led there
         self.start, self.far = offer['from'], 0.0                    # [m] so far along the aisle it was driven, from its mouth
 
     def at(self, pose) -> None:
@@ -636,11 +638,15 @@ class AislePass:
             return None
         return (o['via'][0] + s * ux, o['via'][1] + s * uy, o['yaw']) if self.inside and self.tries > 0 else None
 
-    def result(self, reached: bool, now: float = 0.0, blocked: bool = False) -> str:
+    def closed(self, goal) -> bool:
+        """The planner has just said that no path leads there."""
+        return self.no_way is not None and math.dist(goal[:2], self.no_way) <= PASS_SAME_M
+
+    def result(self, reached: bool, now: float = 0.0, blocked: bool = False, no_way=None) -> str:
         """The last goal is over: 'out' (it came out at the far end), 'around' (it is there, but took a way outside), 'inside' (it needs
         goal() next, with a map newer than now; also when it stands lined up in front) or 'gave up' (never got in). blocked: by a teammate, which
-        makes way meanwhile: half a try."""
-        self.since = now
+        makes way meanwhile: half a try. no_way: the goal, when the planner found no path to it."""
+        self.since, self.no_way = now, None if no_way is None else tuple(no_way[:2])
         if self.line_up and reached:
             self.line_up = False
             return 'inside'

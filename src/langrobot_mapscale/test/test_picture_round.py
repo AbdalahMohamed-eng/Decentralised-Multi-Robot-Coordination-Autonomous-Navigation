@@ -409,6 +409,27 @@ def test_a_look_that_is_much_farther_than_counted_goes_to_a_teammate(tmp_path):
     assert a.dispatch_gaps(['robot6'], {}, fm, 236.0) == [] and sent[-1]['cost'] == 14.0 and sent[-1]['way_max'] == 19.0
 
 
+def test_a_robot_in_an_aisle_is_not_sent_again_where_no_path_leads(tmp_path):
+    """n7_ware_v3 (Gazebo 2026-12-26): robot4 stood in the aisle at (12.1, -2.8) and got the goal (12.13, -0.88) at 207, 222 and 237 s: 'no Nav2 path'
+    every time. The aisle was closed for the team until 252 s; robot6 drove 20.6 m round the racks instead of 10 m through it. n7_fact_dc3: the same."""
+    sim, robot = in_the_aisle(tmp_path)
+    a, now, sent = sim.allocator, sim.bus.t, []
+    a.assign_pub.publish = lambda m: sent.append(json.loads(m.data))
+    for r in sim.names:
+        a.registry.release(r)
+    go = a.passing[robot]
+    go.inside, go.since, go.offer = True, now, dict(go.offer, open=True)
+    here = a.poses[robot]
+    go.offer.update(x=here[0], y=here[1])                                      # nothing more is known of it than where the robot stands
+    a.views, a.now = dict(a.views, t=now + 1.0, aisles=[]), lambda: now + 12.0
+    assert a.dispatch_pass([robot], now + 12.0) == [] and len(sent) == 1, 'a step on'
+    a.on_result(Msg(json.dumps({'robot': robot, 'id': sent[0]['id'], 'result': 'REJECTED', 'reason': 'no Nav2 path'})))
+    assert robot in a.passing and a.dispatch_pass([robot], now + 13.0) == [] and robot in a.passing, 'the next list of places may show another way'
+    a.views = dict(a.views, t=now + 15.0)
+    a.dispatch_pass([robot], now + 15.0)
+    assert robot not in a.passing and len(sent) == 1, 'the same place again: the aisle is free for the others'
+
+
 def test_a_robot_in_an_aisle_goes_on_past_a_teammate_that_only_looks_at_it(tmp_path):
     """n7_ware_v2 (Gazebo 2026-12-25): robot3 looked from 2.4 m away at a frontier 1.0 m from robot5, which was refused its way on 46 times in 45 s."""
     sim, robot = in_the_aisle(tmp_path)

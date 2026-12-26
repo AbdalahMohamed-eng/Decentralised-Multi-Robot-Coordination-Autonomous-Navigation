@@ -447,7 +447,8 @@ class Allocator(Node):
             key, self.view_last = self.view_ids.pop(claim.ident), self.now()
             if robot in self.passing:
                 blocked = result in ('BLOCKED', 'DECLINED')
-                state = self.passing[robot].result(result == 'SUCCEEDED', self.now(), blocked)
+                no_way = result == 'REJECTED' and d.get('reason') == 'no Nav2 path'
+                state = self.passing[robot].result(result == 'SUCCEEDED', self.now(), blocked, claim.goal if no_way else None)
                 if state != 'inside':
                     self.end_pass(robot, 'blocked' if state == 'gave up' and blocked else state)
             if key is None:                             # only the run-up to a place
@@ -1396,11 +1397,11 @@ class Allocator(Node):
                 idle = [r for r in idle if r != robot]                # the map does not show yet what it sees from here
                 continue
             goal, offer = go.goal(self.poses[robot]), go.offer
-            if goal is None and now - go.since < PASS_WAIT_S:
+            if goal is None and now - go.since < PASS_WAIT_S and go.no_way is None:
                 idle = [r for r in idle if r != robot]                # the next list may show more: the map is a little behind the robot
                 continue
             goal = goal or go.on(self.poses[robot])
-            if goal is None:
+            if goal is None or go.closed(goal):
                 self.end_pass(robot, 'looked')
                 continue
             # n7_ware_v2 2026-12-25: robot3 looked from 2.4 m away at a frontier near robot5, which was refused its way on 46 times; after 45 s the aisle was

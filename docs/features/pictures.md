@@ -44,7 +44,8 @@ at the other, with photos on the way. One drive is enough, and never two robots 
 5. **Only metres driven inside count.** The far end becomes a goal when the whole way is known. A robot that gets there round the outside has not been through, and the next one is sent.
 6. A dead end is never offered: the robot could not turn.
 7. **Seeing 1 m into it is enough** when nobody knows what comes after that.
-8. **The aisle is free again** when its robot fails, or gets no next goal for 45 s.
+8. **The aisle is free again** when its robot fails, or gets no next goal for 45 s, or when no path leads to the next goal and the newest map shows no other one. Until 2026-12-26 the robot got the same goal three times,
+   15 s apart; in `n7_ware_v3` that closed an aisle for 41 s, and a teammate had to drive 21 m round the racks instead of 10 m through it.
 
 **A square of floor** without a photo counts like two pieces of wall, so four of them are worth a short trip (two with the old rule).
 
