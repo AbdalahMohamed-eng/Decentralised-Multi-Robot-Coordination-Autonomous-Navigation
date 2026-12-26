@@ -2012,7 +2012,7 @@ Same hall, camera, seed, start formation and end rule as n7_fact_dc3 (5ck): **on
 - **What is left of the overlap** (points of the 10.6 %): photo trips 3.4, exploring 3.2, common start 3.1.
 - **About 20 s are still wasted at the end.** The floor was known 196 s after the start. After 244 s robot3 went for one last look into a gap at x 27, y 16: 9 s waiting for the way that robot1 had reserved into the same corner, then
   9.3 m. It took 51 s, ended 19 s after the last photo trip and showed no new floor, only the missing side of a machine. robot1 passed 0.4 m from that place 29 s before the end of the look, but backwards, with its camera away from the gap.
-  Cause, and why it is not corrected: 5co.
+  Cause: 5co, correction: 5cp.
 - **Fewer photos in the 3D model are possible**, from the same drive (`choose: min_gain` in `depth3d.yaml`; right, found, high walls): 6 (standard) 284 photos 96.7, 98.1, 94 %; 12: 229 photos 97.3, 97.6, 92 %; 20: 191 photos 98.2, 97.0, 89 %.
 - The start had no fault: first job 15 s after the start of the mission, transform lag -0.1 s. The 56 programs that ended with an error did so after the signal to stop, when the mission was over.
 - **Recording for RViz:** 8 MB, 330 s, map, seven robots, goals, ways and photo places come back (`./langrobot replay n7_fact_dc4 --speed 4`). Two faults of the replay were found with it and corrected: `--speed` counted in the time of the
@@ -2038,7 +2038,7 @@ starts again after every vain question for a photo place, and the places that we
 - Rules 1 and 2 also acted while others still explored. In factory start 1 two more early looks changed the whole mission from 94 s on; with single differences of 25 to 74 s either way, six starts do not tell whether rule 2 is better or worse.
 - Rule 3 leaves every mission as it was until the exploration is over, so its differences are no chance: four missions are the same in every event, in one the last look comes 2 s earlier and nothing is gained, and one takes 21 s longer. There
   the robot that is asked first drives 9.6 m to the look; without the rule a teammate that became free 2 s later had 4.5 m.
-- **Decision:** the limit set before the last comparison was "on average no longer than before". No rule met it, so the code stays as it is. The 20 s at the end of `n7_fact_dc4` can come back.
+- **Decision:** the limit set before the last comparison was "on average no longer than before". No rule met it, so the code stays as it is. The 20 s at the end of `n7_fact_dc4` can come back. (Later the same day another rule was adopted: 5cp.)
 
 Not covered: Gazebo; how much time rule 3 would have saved in `n7_fact_dc4` itself. Not tried: to give the look to the robot with the shortest way, also when that robot becomes free only in a few seconds.
 
@@ -2046,6 +2046,37 @@ Not covered: Gazebo; how much time rule 3 would have saved in `n7_fact_dc4` itse
 (`follow_warehouse_s1`, another task) saw them as programs that could drive the robots, and held the swarm; that run is invalid. `conftest.py` now sets a domain from 20 to 49.
 
 Tests on this code, 2026-12-26: langrobot_mapscale 888, langrobot_formation 380, langrobot_depth3d 75, langrobot_cli 56, all passed; `ruff check .` clean. No robot code changed since 5cn.
+
+## 5cp. The nearest free robot takes the last look: adopted — PLANNED (offline), NOT RUN IN GAZEBO (2026-12-26)
+
+Continues 5co. Evidence: `validation_logs/20261226/last_look_study` (`pairs.py`, `debug/`, `missions/Q_*`, `R_*`, `B_*`, `src_Q`, `src_R`, `src_B`).
+
+**Why rule 3 of 5co lost 21 s in factory start 2** (the mission repeated with every decision written down). robot5 stood free 4.5 m from the gap and was refused, because a teammate was at work beside it. When that one left, it was the turn of
+robot6, 9.6 m away.
+
+**Rule** (`allocator.dispatch_gaps`, `gap_turn`). While somebody explores nothing changes. After that, every robot that has been free for 2 s is asked for the gaps, also when all photo places that are left belong to teammates; in every step the
+nearest one first and one of the others in turn.
+
+**Ten starts**, each with the code of 5co and with the rule; four of them (factory 4 and 5, warehouse 4 and 5) had not been used for this problem before:
+
+| | Before | With the rule | Difference, mean +- sd |
+|---|---|---|---|
+| Mission | 293.2 s | **290.3 s** | -2.9 +- 8.2 s |
+| Way of all robots | 303.4 m | 303.3 m | -0.1 +- 5.1 m |
+| Floor squares driven by two or more robots | 10.7 % | 11.1 % | +0.4 +- 0.9 |
+| Floor mapped | 98.25 % | 98.24 % | -0.01 +- 0.03 |
+| Contacts | 0 | 0 | 0 |
+
+- Six missions are the same in every event. The others: factory 1 +7 s, factory 2 -3 s, warehouse 4 -23 s, warehouse 5 -10 s.
+- **On average no gain is shown:** 2.9 s are within the spread. The rule was kept because it met the limit set before ("no longer than before") and because it corrects the case of the Gazebo run: on the recorded map of `n7_fact_dc4` robot1
+  gets the look that it was never asked for (test; the code before fails it).
+- A version with looks of at most 10 m after the exploration came first (292.6 s). It was dropped after its ten missions: the limit jumped back to 20 m whenever somebody explored again. In warehouse 5 robot2 was refused at 11 m and robot1 sent
+  19 m to the same gap 2 s later. So the final rule was chosen with these ten starts known, which favours it a little.
+
+Tests on this code, 2026-12-26: langrobot_mapscale 892, langrobot_formation 380, langrobot_depth3d 75, langrobot_cli 56, all passed; `ruff check .` clean. New: the recorded map of `n7_fact_dc4` after and during the exploration; the nearest robot
+gets the look although it was asked last; after the exploration two robots are asked in every step.
+
+Not covered: Gazebo. How much time the rule would have saved in `n7_fact_dc4` is not known.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 

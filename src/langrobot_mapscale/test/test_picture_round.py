@@ -259,7 +259,7 @@ def test_a_gap_that_was_given_up_gets_one_look_into_it(tmp_path):
     a.assign_pub.publish = lambda m: None                                      # no robot is there to answer
     a.poses = {a.names[0]: (2.0, 1.2, 0.0), a.names[1]: (2.0, 9.0, 0.0)}
     f, key = fm.frontiers[i], fm.keys[i]
-    a.view_wait = dict.fromkeys(a.names, 9)
+    a.free_ticks = dict.fromkeys(a.names, 9)
     assert a.open_gaps(fm) == set(), 'not given up: the exploration takes care of it'
     a.sup.observed[key] = a.sup.max_observations
     assert a.open_gaps(fm) == {i}
@@ -308,7 +308,8 @@ def test_simulated_drives_arrive_with_the_goal_heading(tmp_path):
     assert sorted(off)[len(off) // 2] < 15.0 and sum(o > 40.0 for o in off) <= 1
 
 
-def test_every_free_robot_is_asked_for_a_look_into_a_gap(tmp_path):
+@pytest.mark.parametrize('explores', [True, False], ids=['while somebody explores', 'after the exploration'])
+def test_every_free_robot_is_asked_for_a_look_into_a_gap(tmp_path, explores):
     """n7_ware_v2 (Gazebo 2026-12-25): one robot is asked per tick. It was always the one that had waited longest: 3 of 7 robots in the whole mission."""
     fastsim = pytest.importorskip('fastsim')
     import test_reliability
@@ -317,12 +318,61 @@ def test_every_free_robot_is_asked_for_a_look_into_a_gap(tmp_path):
     a.assign_pub.publish = lambda m: None
     a.poses = {a.names[0]: (2.0, 1.2, 0.0), a.names[1]: (2.0, 9.0, 0.0)}
     a.sup.observed[fm.keys[i]] = a.sup.max_observations
-    a.view_wait, asked, real = {a.names[0]: 99, a.names[1]: 9}, [], a.view_limits
+    a.view_wait = a.free_ticks = {a.names[0]: 99, a.names[1]: 9}
+    a.exploring, asked, real = lambda: explores, [], a.view_limits
     a.view_limits = lambda robot, offers, now: asked.append(robot) or [0.0] * len(offers)        # too far for everybody: nobody goes
     for t in range(4):
         a.dispatch_gaps(list(a.names), {}, fm, 50.0 + t)
     a.view_limits = real
-    assert asked == [a.names[0], a.names[1]] * 2
+    assert asked == [a.names[0], a.names[1]] * (2 if explores else 4), 'in turn; after the exploration two in every tick'
+
+
+def test_the_nearest_free_robot_gets_the_look_although_it_was_asked_last(tmp_path):
+    """Offline mission P_fd2 (TEST_RESULTS 5co): robot5 stood free 4.5 m from the gap and was refused at 238 s, because a teammate was at work beside it. At
+    239 s the gap was free, but it was the turn of robot6, 9.6 m away: the look took 19 s instead of 9 s."""
+    fastsim = pytest.importorskip('fastsim')
+    import test_reliability
+    fm, i = test_reliability.pallet_rows()
+    a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    a.assign_pub.publish = lambda m: None
+    near, far = a.names
+    a.poses = {near: (2.0, 4.0, 0.0), far: (2.0, 9.0, 0.0)}                       # 3.7 and 5.5 m to a place that sees the gap
+    a.sup.observed[fm.keys[i]] = a.sup.max_observations
+    a.free_ticks, a.gap_asked = {near: 9, far: 9}, {near: 49.0, far: 45.0}
+    a.dispatch_gaps(list(a.names), {}, fm, 50.0)
+    assert list(a.registry.claims) == [near]
+
+
+@pytest.mark.parametrize('explores', [False, True], ids=['after the exploration', 'while robot2 explores'])
+def test_a_free_robot_without_a_photo_place_is_asked_for_a_gap_too(tmp_path, explores):
+    """The recorded map of n7_fact_dc4 (Gazebo 2026-12-26) at 240 s. The gap at (26.6, 17.1) was given up at 215 s. robot1 stood free 7.7 m from it from 237 to
+    246 s and was never asked: the photo places that were left belonged to teammates, every vain question for one set its waiting time back to 0, and
+    only who has waited is asked for a gap. robot3 went at 258 s, from farther away, and the mission waited 19 s for it. While somebody explores it stays as
+    it was: offline more looks during the exploration changed the whole mission without making it shorter."""
+    fastsim = pytest.importorskip('fastsim')
+    import alloc
+    with np.load(os.path.join(HERE, 'data', 'gap_n7_fact_dc4.npz')) as z:
+        cells, (res, x, y), poses = z['map'], (float(v) for v in z['info']), z['free'].tolist()
+    a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    a.assign_pub.publish = lambda m: None
+    grid = alloc.OccGrid.from_msg_data(cells.ravel().tolist(), cells.shape[1], cells.shape[0], res, x, y, a.xp.free_threshold, a.xp.occupied_threshold)
+    fm = alloc.extract(grid, a.xp)
+    i = next(i for i, f in enumerate(fm.frontiers) if math.dist(f.centroid, (26.6, 17.1)) < 0.5)
+    a.poses = {n: tuple(p) for n, p in zip(a.names, poses, strict=True)}
+    a.sup.observed[fm.keys[i]] = a.sup.max_observations
+    taken = (24.3, 12.8, 0.0)
+    a.open_views = lambda: [('taken', {'x': taken[0], 'y': taken[1], 'yaw': 0.0, 'gain': 13.0, 'at': [23.0, 12.8]})]
+    trip = a.registry.grant(a.names[1], taken[:2], taken, 238.0, radius=alloc.TRANSIT_RADIUS)
+    if not explores:
+        a.view_ids[trip.ident] = 'taken'
+    a.views = dict(ready=0, possible=9, facets=0, pictures=0, offers=[], t=0.0, heard=0.0)
+    for t in range(9):                                            # the nine seconds, in the order of Allocator.step
+        a.dispatch_views(a.dispatch_gaps([n for n in a.names if n not in a.registry.claims], {}, fm, 238.0 + t), {}, fm, 238.0 + t)
+    claim = a.registry.claims.get(a.names[0])
+    if explores:
+        assert claim is None
+    else:
+        assert claim is not None and claim.ident in a.gap_ids and alloc_share(fm, i, claim.goal) >= 0.7
 
 
 def test_a_robot_in_an_aisle_goes_on_past_a_teammate_that_only_looks_at_it(tmp_path):

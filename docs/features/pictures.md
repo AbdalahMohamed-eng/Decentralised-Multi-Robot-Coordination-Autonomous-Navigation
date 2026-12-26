@@ -57,6 +57,7 @@ points float 1.2 m above the others.
 **Gaps between things.** Some small places are given up although nobody has looked into them, because every look went past them (`n7_ware2` and `n7_ware_v1`: 1.3 m2 between the pallets).
 When a robot has nothing left to explore it looks into such a gap once, before it takes photos: from a place that has most of the unknown floor in view, turned to its middle. Then it creeps on
 0.7 m, because the map takes in a new picture only after 0.5 m of way. Not beside a narrow aisle (one robot drives through) and not farther than 20 m.
+When nobody explores any more, every robot that has been free for 2 s is asked, also when all photo places that are left belong to teammates: the nearest one first, one of the others in turn.
 
 **The end.** When the photo round is over, small rests of unknown floor (up to 1.2 m) that somebody has already looked at are given up. In `n7_fast2` the robots drove to them for another 226 s.
 Drives to last photo places are called off then, also when unknown space is left that no robot can go to, like the inside of a rack seen between its beams. And the mission ends when no robot can do

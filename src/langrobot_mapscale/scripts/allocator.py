@@ -90,7 +90,7 @@ TOUR_LEAVE_S = 15.0            # PROVISIONAL [s] a free robot leaves the places 
 TOUR_LAST_S = 90.0             # [s] ... and those of a teammate that drives, unless the whole team has finished nothing for so long
 MAP_LAG_S = 4.0                # [s] from an arrival to a merged map with what was seen there: slam_toolbox writes its map every 2 s, the merger every 1 s
 GAP_WAY_M = 20.0               # [m] cost of a look into a gap at most. Those that n7_ware2 and n7_ware_v1 lacked cost 5 to 10 m
-GAP_PER_TICK = 1               # robots that are ranked for the gaps per tick
+GAP_PER_TICK = 1               # robots that are ranked for the gaps per tick; one more, the nearest one, when nobody explores any more
 VIEW_AT_M = 0.30               # [m] the goal may be this far from the offered place
 VIEW_HEAD_START_M = 4.0        # [m] a place is worth gain / (way + this): near places first, but not for a few facets
 VIEW_PER_M = 0.75              # facets per metre of way that a place must bring. Offline in the factory (2026-12-24) the last 100 s of the round were ways of
@@ -212,6 +212,7 @@ class Allocator(Node):
         self.gaps_left = 0              # gaps that were given up and nobody has looked into
         self.fresh = {}                      # robot -> (when, where) it arrived last
         self.gap_asked = {}             # robot -> when it was last asked for a look into a gap: the longest ago comes first
+        self.free_ticks = {}            # robot -> ticks in a row without a frontier to go to. view_wait starts again after a vain question for a photo place
         self.gap_creep = set()          # robots that stand before a gap and creep on (dispatch_gaps)
         self.gap_ids = {}               # claim ident -> robot: looks into gaps that were given up (dispatch_gaps)
         self.view_none = {}             # robot -> since when it is known that it can reach none of the places that are left
@@ -592,12 +593,16 @@ class Allocator(Node):
             if self.view_over is None and self.nudge(robot, 1, now):
                 idle = [r for r in idle if r != robot]
         self.gaps_left = len(gaps)
-        # n7_ware_v2 2026-12-25: the robot that had waited longest was asked in every tick, 3 of 7 robots in the whole mission
-        for robot in sorted(idle, key=lambda r: (self.gap_asked.get(r, -math.inf), -self.view_wait.get(r, 0))):
-            if not gaps or asked >= GAP_PER_TICK:
+        # n7_ware_v2 2026-12-25: the robot that had waited longest was asked in every tick, 3 of 7 robots in the whole mission. n7_fact_dc4 2026-12-26: robot1
+        # stood free for 10 s near a gap and was not asked, because the photo places that were left belonged to teammates and view_wait never got to 2.
+        # Only after the exploration: offline the same during it changed the whole mission, and on average it did not get shorter
+        over = not any(cands.values()) and not self.exploring()
+        waited = self.free_ticks if over else self.view_wait
+        ready = [r for r in idle if not cands.get(r) and waited.get(r, 0) >= VIEW_IDLE_TICKS]
+        turn = self.gap_turn(ready, waited, [fm.frontiers[i].centroid for i in gaps] if over else [])
+        for robot in turn:
+            if not gaps or asked >= GAP_PER_TICK + over:
                 break
-            if cands.get(robot) or self.view_wait.get(robot, 0) < VIEW_IDLE_TICKS:
-                continue
             asked += 1
             self.gap_asked[robot] = now
             mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
@@ -623,6 +628,16 @@ class Allocator(Node):
                 idle, gaps = [r for r in idle if r != robot], {j for j in gaps if math.dist(fm.frontiers[j].centroid, f.centroid) > alloc.SPENT_NEAR_M}
                 break
         return idle
+
+    def gap_turn(self, ready, waited, places) -> list:
+        """The robots in the order in which they are asked for the gaps: in turn; with places (of the gaps) the robot that stands nearest to one of them before
+        all others. Offline (5co): robot5 stood free 4.5 m from a gap and was refused, a teammate was at work beside it. When that one left it was the turn
+        of robot6, 9.6 m away, and the mission took 21 s longer."""
+        turn = sorted(ready, key=lambda r: (self.gap_asked.get(r, -math.inf), -waited.get(r, 0)))
+        if turn and places:
+            first = min(turn, key=lambda r: min(math.dist(self.poses[r][:2], p[:2]) for p in places))
+            turn = [first, *(r for r in turn if r != first)]
+        return turn
 
     def aisles(self) -> list:
         """The narrow aisles of the last list of views.py."""
@@ -1392,7 +1407,9 @@ class Allocator(Node):
         (view_near_m), before it drives on. Returns the idle robots that got none."""
         offers = self.open_views()
         for robot in self.names:
-            self.view_wait[robot] = self.view_wait.get(robot, 0) + 1 if robot in idle and not cands.get(robot) else 0
+            nothing = robot in idle and not cands.get(robot)
+            self.view_wait[robot] = self.view_wait.get(robot, 0) + 1 if nothing else 0
+            self.free_ticks[robot] = self.free_ticks.get(robot, 0) + 1 if nothing else 0
         ranked, first = 0, self.first_photo_places(idle, fm, offers, now) if self.joint and offers else None
         if not offers:
             self.no_tour = None
@@ -1563,13 +1580,16 @@ class Allocator(Node):
         asked = not self.gaps_left or all(self.gap_asked.get(r, -math.inf) >= self.quiet for r in self.names if r not in self.health.unavailable)
         return asked and now - self.quiet > VIEW_QUIET_S and self.views['t'] - self.quiet > MAP_LAG_S
 
+    def exploring(self) -> bool:
+        """Somebody is on the way to unknown floor."""
+        special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids, self.view_ids, self.gap_ids)
+        return any(not any(c.ident in s for s in special) for c in self.registry.claims.values())
+
     def nobody_explores(self) -> bool:
         """There is unknown floor, but none that a robot can go to: nobody is on the way to any, and the free robots have found nothing for
         VIEW_IDLE_TICKS ticks. n7_fast3 2026-12-25: 0.6 m of the inside of a rack, seen between its beams, kept the last drive alive for 35 s."""
-        special = (self.visit_ids, self.make_way_ids, self.measure_ids, self.nudge_ids, self.convoy_ids, self.view_ids, self.gap_ids)
         free = [r for r in self.names if r not in self.registry.claims and r not in self.health.unavailable and r not in self.passing]
-        return bool(free) and all(self.view_wait.get(r, 0) >= VIEW_IDLE_TICKS for r in free) and all(
-            any(c.ident in s for s in special) for c in self.registry.claims.values())
+        return bool(free) and all(self.view_wait.get(r, 0) >= VIEW_IDLE_TICKS for r in free) and not self.exploring()
 
     def work_gains(self, fm):
         """Gain per frontier, 0 for one that is given up (two goals reached for it and it is still there): no robot is sent to it

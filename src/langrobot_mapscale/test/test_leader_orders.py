@@ -777,6 +777,7 @@ def test_the_last_drives_are_called_off_when_the_round_is_over(allocator_mod, le
                          assign_pub=SimpleNamespace(publish=sent.append), view_wait=dict(idle), names=[f'robot{k}' for k in range(1, 8)],
                          health=SimpleNamespace(unavailable={'robot7': 'lost'} if not explores else {}))
     me.nobody_explores = lambda: allocator_mod.Allocator.nobody_explores(me)
+    me.exploring = lambda: allocator_mod.Allocator.exploring(me)
     if explores:
         claims['robot7'] = SimpleNamespace(ident=7, centroid=(9.0, 9.0), granted=0.0)
     before = len(claims)
