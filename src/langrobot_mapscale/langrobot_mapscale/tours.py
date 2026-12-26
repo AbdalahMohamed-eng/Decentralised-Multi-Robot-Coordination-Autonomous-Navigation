@@ -17,6 +17,7 @@ from scipy.sparse.csgraph import dijkstra
 COARSE = 4               # cells of the map per cell of the way finder (0.2 m): 20 places in 20 ms instead of 1 s
 STOP_M = 2.0             # [m] what a stop costs beside the way: 6 s at 0.33 m/s, median of the recorded runs
 LONGEST = 1.0            # weight of the longest tour
+S_PER_M = 3.0            # [s] per metre of a tour, stops included as STOP_M. 39 photo trips and looks of n7_ware_v3 and n7_fact_dc4: 8 s + 2.5 s per metre
 FAR = 1e4                # [m] instead of infinite: a place that a robot cannot reach
 ROUNDS = 60              # improvements at most
 
@@ -62,6 +63,21 @@ def length(tour, start, between):
     if not tour:
         return 0.0
     return float(start[tour[0]] + sum(between[a][b] for a, b in zip(tour, tour[1:], strict=False)) + STOP_M * len(tour))
+
+
+def worth_going_on(plan, start, between, gain, rest_m, per_m):
+    """The part of a plan that is worth the time of the whole team at the end of a mission: {robot: its first places}, robots without any left out.
+    What is done before the last other job ends (rest_m, [m] like the tours) costs no time. After that the team stays only as long as it finishes per_m
+    pieces for every metre that the mission becomes longer, all robots together. gain: pieces per place.
+    n7_ware_v3 (Gazebo 2026-12-26): everything was over at 275 s, one robot drove another 19 s for 8 pieces of 1737."""
+    ends = sorted((length(t[:i + 1], start[r], between), r, i, gain[k]) for r, t in plan.items() for i, k in enumerate(t))
+    until, got = rest_m, 0.0
+    for m, _, _, g in ends:
+        got += g if m > rest_m else 0.0
+        if m > rest_m and got >= per_m * (m - rest_m):
+            until = m
+    keep = {r: [k for i, k in enumerate(t) if length(t[:i + 1], start[r], between) <= until] for r, t in plan.items()}
+    return {r: t for r, t in keep.items() if t}
 
 
 def _changes(tours, best_place):

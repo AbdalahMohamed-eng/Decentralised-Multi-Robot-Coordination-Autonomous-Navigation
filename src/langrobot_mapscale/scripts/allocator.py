@@ -219,6 +219,7 @@ class Allocator(Node):
         self.free_ticks = {}            # robot -> ticks in a row without a frontier to go to. view_wait starts again after a vain question for a photo place
         self.gap_creep = set()          # robots that stand before a gap and creep on (dispatch_gaps)
         self.gap_ids = {}               # claim ident -> key of the gap: looks into gaps that were given up (dispatch_gaps)
+        self.too_late = set()           # keys of photo places that would only make the mission longer (tours.worth_going_on)
         self.detours = {}               # (robot, key of a gap or photo place) -> (way that the robot planned [m], when), when it was much longer than counted
         self.view_none = {}             # robot -> since when it is known that it can reach none of the places that are left
         self.looked_at = set()          # keys of frontiers a robot has reached a goal for (alloc.rank closer)
@@ -633,7 +634,7 @@ class Allocator(Node):
                 self.gap_ids[claim.ident] = key
                 self.counts['gap_looks'] = self.counts.get('gap_looks', 0) + 1
                 msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in goal], 'centroid': [round(v, 2) for v in f.centroid],
-                       'gain_m2': round(fm.gain_m2[i], 1), 'cost': round(cost, 2), 'lease_s': alloc.LEASE_S,
+                       'gain_m2': round(fm.gain_m2[i], 1), 'cost': round(cost, 2), 'lease_s': alloc.LEASE_S, 'kind': 'look',
                        'way_max': round(cost + DETOUR_M, 1)}
                 self.assign_pub.publish(String(data=json.dumps(msg)))
                 self.note(event='gap_look', **msg, size_m=round(f.size_m, 2))
@@ -957,7 +958,11 @@ class Allocator(Node):
         self.note(event='tours', plan={r: [[round(v, 1) for v in place[k]] for k in t] for r, t in plan.items() if t}, withheld=sorted(self.withheld))
         return out
 
-    def first_photo_places(self, idle, fm, offers, now):
+    def finished_exploring(self, cands) -> bool:
+        """Nobody is on the way to unknown floor, and no free robot has any to go to."""
+        return not self.exploring() and not any(cands.values())
+
+    def first_photo_places(self, idle, cands, fm, offers, now):
         """{free robot: key of the first photo place of its tour}. Empty while all stand: no place is worth its way for anybody (no_tour, view_report)."""
         ways = self.ways(fm)
         team = self.team_starts(ways)
@@ -979,6 +984,13 @@ class Allocator(Node):
             start[r] = np.array([self.real_way(r, k, m, now) for (k, _), m in zip(work, start[r], strict=True)])
             start[r][[now - self.photo_vain.get((r, k), -math.inf) < VIEW_LEFT_S for k, _ in work]] = tours.FAR
         plan = tours.share(start, between, worth=[o['gain'] / self.view_per_m if self.view_per_m > 0 else math.inf for _, o in work])
+        self.too_late = set()
+        if self.finished_exploring(cands) and self.views is not None:
+            rest = max([m + tours.STOP_M for r, (_, m) in team.items() if r in self.registry.claims], default=0.0)
+            rate = 0.01 * self.views['possible'] / self.view_slow * tours.S_PER_M        # as view_report: less than this and the round is over
+            keep = tours.worth_going_on(plan, start, between, [o['gain'] for _, o in work], rest, rate)
+            self.too_late = {work[k][0] for r, t in plan.items() for k in t if k not in keep.get(r, [])}
+            plan = {r: keep.get(r, []) for r in plan}
         first = {r: work[plan[r][0]][0] for r in idle if plan.get(r)}
         self.note(event='photo_tours', plan={r: [[work[k][1]['x'], work[k][1]['y']] for k in t] for r, t in plan.items() if t}, places=n)
         if any(plan.values()) or len(idle) < len(names_):
@@ -1428,9 +1440,10 @@ class Allocator(Node):
             nothing = robot in idle and not cands.get(robot)
             self.view_wait[robot] = self.view_wait.get(robot, 0) + 1 if nothing else 0
             self.free_ticks[robot] = self.free_ticks.get(robot, 0) + 1 if nothing else 0
-        ranked, first = 0, self.first_photo_places(idle, fm, offers, now) if self.joint and offers else None
+        ranked, first = 0, self.first_photo_places(idle, cands, fm, offers, now) if self.joint and offers else None
         if not offers:
             self.no_tour = None
+        offers = [(k, o) for k, o in offers if first is None or k not in self.too_late]
         for robot in sorted(idle, key=lambda r: -self.view_wait[r]):
             if not offers or ranked >= VIEW_PER_TICK:
                 break

@@ -1,5 +1,6 @@
 """Whole small missions with picture cameras in eval/fastsim.py (the real nodes, no Gazebo): the picture round comes after the exploration, completes
 the objects and ends; without its planner the mission still ends."""
+import importlib.util
 import json
 import math
 import os
@@ -375,6 +376,32 @@ def test_a_free_robot_without_a_photo_place_is_asked_for_a_gap_too(tmp_path, exp
         assert claim is not None and claim.ident in a.gap_ids and alloc_share(fm, i, claim.goal) >= 0.7
 
 
+def test_a_look_into_a_gap_does_not_count_as_exploring(tmp_path):
+    """n7_ware_v3 (Gazebo 2026-12-26): nobody explored after 224.5 s, but looks into gaps went on until 270.4 s without a word what they were for. While
+    a team explores, the top of a wall counts half: the last photo place (gain 8) was offered at 273 s only. robot2, free since 252.3 s, drove there
+    until 294 s."""
+    fastsim = pytest.importorskip('fastsim')
+    import test_reliability
+    spec = importlib.util.spec_from_file_location('view_planner_node', os.path.join(HERE, '..', 'scripts', 'view_planner.py'))
+    vp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(vp)
+    fm, i = test_reliability.pallet_rows()
+    a, sent = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator, []
+    a.assign_pub.publish = sent.append
+    a.poses, a.free_ticks = {a.names[0]: (2.0, 1.2, 0.0)}, dict.fromkeys(a.names, 9)
+    a.sup.observed[fm.keys[i]] = a.sup.max_observations
+    now = 50.0
+    while not sent and now < 70.0:
+        a.dispatch_gaps([a.names[0]], {}, fm, now)
+        now += 1.0
+    planner = types.SimpleNamespace(explores={}, soon={}, now=lambda: now)
+    vp.ViewPlanner.on_assign(planner, sent[0])
+    assert planner.explores == {} and planner.soon == {}
+    frontier = {k: v for k, v in json.loads(sent[0].data).items() if k != 'kind'}
+    vp.ViewPlanner.on_assign(planner, Msg(json.dumps(frontier)))
+    assert list(planner.explores) == [a.names[0]], 'a place to explore says nothing'
+
+
 def test_a_look_that_is_much_farther_than_counted_goes_to_a_teammate(tmp_path):
     """n7_ware_v3 (Gazebo 2026-12-26, 217 s): counted 10.3 m through an aisle as wide as a robot needs, planned 22.1 m round the racks. robot6 drove it, 54 s,
     the last work of the mission but one photo; robot5 was free 18 s later, 5 m from the place."""
@@ -428,6 +455,35 @@ def test_a_robot_in_an_aisle_is_not_sent_again_where_no_path_leads(tmp_path):
     a.views = dict(a.views, t=now + 15.0)
     a.dispatch_pass([robot], now + 15.0)
     assert robot not in a.passing and len(sent) == 1, 'the same place again: the aisle is free for the others'
+
+
+@pytest.mark.parametrize('teammate, goes', [(None, False), ('looks', True), ('explores', True)])
+def test_the_last_photo_place_is_not_worth_19_s_of_the_whole_team(tmp_path, teammate, goes):
+    """n7_ware_v3 (Gazebo 2026-12-26), 275 to 294 s: the last trip of the mission, 5.7 m for 8 pieces. While a teammate is at work longer it costs nothing."""
+    fastsim = pytest.importorskip('fastsim')
+    import test_reliability
+    fm, _ = test_reliability.pallet_rows()
+    a, sent = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator, []
+    a.assign_pub.publish = lambda m: sent.append(json.loads(m.data))
+    one, two = a.names
+    a.poses = {one: (2.0, 1.2, 0.0), two: (2.0, 9.0, 0.0)}
+    offer = {'x': 7.7, 'y': 1.2, 'yaw': 0.0, 'gain': 8.0, 'at': [9.0, 1.2]}
+    a.now = lambda: 51.0
+    a.views = {'t': 50.0, 'heard': 50.0, 'offers': [offer], 'aisles': [], 'facets': 1754, 'possible': 1737, 'ready': 1604, 'left': 133, 'pictures': 971}
+    a.view_wait, a.free_ticks = dict.fromkeys(a.names, 9), dict.fromkeys(a.names, 9)
+    idle = list(a.names)
+    if teammate:
+        claim = a.registry.grant(two, (12.0, 9.0), (12.0, 9.0, 0.0), 50.0)
+        if teammate == 'looks':
+            a.gap_ids[claim.ident] = ('gap', 0, 0)
+        idle = [one]
+    a.dispatch_views(idle, {}, fm, 51.0)
+    assert [m['robot'] for m in sent] == ([one] if goes else [])
+    if not goes:                                                       # nor later, when a free robot may take what was meant for a teammate
+        a.now = lambda: 81.0                                               # TOUR_LEAVE_S is 15 s
+        a.views.update(t=80.0, heard=80.0)
+        a.dispatch_views(idle, {}, fm, 81.0)
+        assert not sent
 
 
 def test_a_robot_in_an_aisle_goes_on_past_a_teammate_that_only_looks_at_it(tmp_path):

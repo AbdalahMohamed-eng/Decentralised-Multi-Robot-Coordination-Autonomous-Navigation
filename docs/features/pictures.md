@@ -64,6 +64,10 @@ When nobody explores any more, every robot that has been free for 2 s is asked, 
 counted and 21 m driven, 54 s. So with every look into a gap and every photo place the robot is told the longest way it is worth (counted + 5 m). It plans first, and when its way is longer it gives the job back before it
 moves and says how long the way is. For a minute the allocator counts this way for this robot, and a nearer teammate can have the job. A robot that is asked again because nobody else is near goes.
 
+**The last trips.** As long as teammates are at work, a photo trip costs no time. At the end it does: in `n7_ware_v3` everything was done after 275 s and one robot drove another 19 s for 2 m of wall. So when nobody
+explores any more, the team only makes trips that end before the last other job, or that bring enough for the time by which the mission becomes longer: 1 % of all pieces per 30 s, all robots together, the same limit that ends
+the round. Looks into gaps count as other work, not as exploring, so the last places are offered while they still go on. What is left out stays without its photo from far enough away, mostly tops of walls.
+
 **The end.** When the photo round is over, small rests of unknown floor (up to 1.2 m) that somebody has already looked at are given up. In `n7_fast2` the robots drove to them for another 226 s.
 Drives to last photo places are called off then, also when unknown space is left that no robot can go to, like the inside of a rack seen between its beams. And the mission ends when no robot can do
 anything more: as soon as every robot was asked, or when nobody has had a goal for 6 s and nobody takes what is left.

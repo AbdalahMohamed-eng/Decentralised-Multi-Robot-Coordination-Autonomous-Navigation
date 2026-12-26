@@ -67,6 +67,20 @@ def test_close_to_the_best_plan_and_always_the_same(seed):
     assert plan(robots, places)[0] == t
 
 
+def test_the_last_trips_must_be_worth_the_time_of_the_whole_team():
+    """n7_ware_v3 (Gazebo 2026-12-26): at 275 s everything was over; robot2 drove 5.7 m, 19 s, for 8 pieces of 1737. The round ends when 30 s bring less than
+    1 %: 0.58 pieces per second, 1.74 per metre of a tour (tours.S_PER_M)."""
+    rate, between = 0.01 * 1737 / 30.0 * tours.S_PER_M, np.array([[0.0, 3.0], [3.0, 0.0]])
+    one = {'a': np.array([5.7, tours.FAR])}
+    assert tours.worth_going_on({'a': [0]}, one, between, [8.0, 0.0], 0.0, rate) == {}, 'only this robot has anything to do'
+    assert tours.worth_going_on({'a': [0]}, one, between, [8.0, 0.0], 12.0, rate) == {'a': [0]}, 'a teammate works longer than that: it costs no time'
+    assert tours.worth_going_on({'a': [0]}, one, between, [20.0, 0.0], 0.0, rate) == {'a': [0]}, 'it brings a lot'
+    two = {'a': np.array([5.7, tours.FAR]), 'b': np.array([tours.FAR, 6.0])}
+    assert tours.worth_going_on({'a': [0], 'b': [1]}, two, between, [8.0, 8.0], 0.0, rate) == {'a': [0], 'b': [1]}, 'two at the same time bring enough'
+    assert tours.worth_going_on({'a': [0, 1]}, {'a': np.array([5.7, 6.0])}, between, [15.0, 3.0], 0.0, rate) == {'a': [0]}, 'the first place, not the second'
+    assert tours.worth_going_on({'a': []}, one, between, [8.0, 0.0], 0.0, rate) == {}
+
+
 def test_no_robot_or_no_place():
     assert tours.share({}, np.zeros((0, 0))) == {}
     assert tours.share({'a': np.zeros(0)}, np.zeros((0, 0))) == {'a': []}
