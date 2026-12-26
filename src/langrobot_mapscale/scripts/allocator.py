@@ -91,6 +91,10 @@ TOUR_LAST_S = 90.0             # [s] ... and those of a teammate that drives, un
 MAP_LAG_S = 4.0                # [s] from an arrival to a merged map with what was seen there: slam_toolbox writes its map every 2 s, the merger every 1 s
 GAP_WAY_M = 20.0               # [m] cost of a look into a gap at most. Those that n7_ware2 and n7_ware_v1 lacked cost 5 to 10 m
 GAP_PER_TICK = 1               # robots that are ranked for the gaps per tick; one more, the nearest one, when nobody explores any more
+DETOUR_M = 5.0                 # [m] the way that the robot plans may be this much longer than counted here, or it gives a look or a photo place back.
+#                                n7_ware_v3 2026-12-26: counted 10.3 m, through an aisle as wide as the robot needs, driven 20.6 m round the racks. Of the 139
+#                                goals of n7_ware_v1 and n7_ware_v3 three were driven more than this farther than counted
+DETOUR_KEEP_S = 60.0           # PROVISIONAL [s] the way that the robot reported counts for so long; then the map and the teammates have changed
 VIEW_AT_M = 0.30               # [m] the goal may be this far from the offered place
 VIEW_HEAD_START_M = 4.0        # [m] a place is worth gain / (way + this): near places first, but not for a few facets
 VIEW_PER_M = 0.75              # facets per metre of way that a place must bring. Offline in the factory (2026-12-24) the last 100 s of the round were ways of
@@ -214,7 +218,8 @@ class Allocator(Node):
         self.gap_asked = {}             # robot -> when it was last asked for a look into a gap: the longest ago comes first
         self.free_ticks = {}            # robot -> ticks in a row without a frontier to go to. view_wait starts again after a vain question for a photo place
         self.gap_creep = set()          # robots that stand before a gap and creep on (dispatch_gaps)
-        self.gap_ids = {}               # claim ident -> robot: looks into gaps that were given up (dispatch_gaps)
+        self.gap_ids = {}               # claim ident -> key of the gap: looks into gaps that were given up (dispatch_gaps)
+        self.detours = {}               # (robot, key of a gap or photo place) -> (way that the robot planned [m], when), when it was much longer than counted
         self.view_none = {}             # robot -> since when it is known that it can reach none of the places that are left
         self.looked_at = set()          # keys of frontiers a robot has reached a goal for (alloc.rank closer)
         self.failed_at = {}             # robot -> (x, y) where its last goal failed (forgive)
@@ -407,6 +412,9 @@ class Allocator(Node):
             return                                      # already released (lease expired): stale report
         self.registry.release(robot)
         result = d['result']
+        if 'way_m' in d:                                # its own plan is much longer than what was counted here: it gives the job back
+            self.detours[robot, self.view_ids.get(claim.ident) or self.gap_ids.get(claim.ident)] = (d['way_m'], self.now())
+            self.counts['detours'] = self.counts.get('detours', 0) + 1
         if result == 'SUCCEEDED' and robot in self.poses:
             self.fresh[robot] = (self.now(), self.poses[robot])
         if claim.ident not in self.nudge_ids:
@@ -449,7 +457,7 @@ class Allocator(Node):
                 return
             self.counts['view_results'][result] = self.counts['view_results'].get(result, 0) + 1
             if result in ('BLOCKED', 'DECLINED'):       # a teammate was in the way: that says little about the place
-                self.view_tries[key] = self.view_tries.get(key, 1) - 0.5
+                self.view_tries[key] = self.view_tries.get(key, 1) - (1.0 if 'way_m' in d else 0.5)
             elif result != 'SUCCEEDED':
                 self.blacklist.add(robot, claim.goal[:2], self.now())
             self.note(event='view_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''),
@@ -483,10 +491,11 @@ class Allocator(Node):
                       advance=adv, held_s=round(self.now() - claim.granted, 1), goal=claim.goal)
             return
         if self.gap_ids.pop(claim.ident, None) is not None:
-            self.looked_into.add(claim.centroid, result)
+            if 'way_m' not in d:
+                self.looked_into.add(claim.centroid, result)
             if result == 'SUCCEEDED':
                 self.gap_creep.add(robot)
-            else:
+            elif 'way_m' not in d:
                 self.blacklist.add(robot, claim.goal, self.now())
             self.note(event='gap_result', robot=robot, id=claim.ident, result=result, reason=d.get('reason', ''), held_s=round(self.now() - claim.granted, 1))
             return
@@ -608,7 +617,8 @@ class Allocator(Node):
             mates = [(p[0], p[1]) for n, p in self.poses.items() if n != robot]
             ranked = alloc.rank(fm, self.poses[robot], mates, self.xp, self.blacklist.active(robot, now), 0.0, only=gaps, face=True,
                                 curve_radius=self.curve_radius, reverse=self.reverse, into=gaps)
-            for i, (cost, goal) in sorted(ranked.items(), key=lambda q: q[1][0]):
+            ways = {i: (self.real_way(robot, ('gap', *fm.keys[i]), cost, now), goal) for i, (cost, goal) in ranked.items()}
+            for i, (cost, goal) in sorted(ways.items(), key=lambda q: q[1][0]):
                 f, key = fm.frontiers[i], ('gap', *fm.keys[i])
                 if cost > GAP_WAY_M or alloc.seen_share(fm, i, goal, self.xp.goal_clearance) < alloc.INTO_LOOK:
                     continue
@@ -619,15 +629,21 @@ class Allocator(Node):
                 if claim is None:
                     self.counts['grants_refused_by_registry'] += 1
                     continue
-                self.gap_ids[claim.ident] = robot
+                self.gap_ids[claim.ident] = key
                 self.counts['gap_looks'] = self.counts.get('gap_looks', 0) + 1
                 msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in goal], 'centroid': [round(v, 2) for v in f.centroid],
-                       'gain_m2': round(fm.gain_m2[i], 1), 'cost': round(cost, 2), 'lease_s': alloc.LEASE_S}
+                       'gain_m2': round(fm.gain_m2[i], 1), 'cost': round(cost, 2), 'lease_s': alloc.LEASE_S,
+                       'way_max': round(cost + DETOUR_M, 1)}
                 self.assign_pub.publish(String(data=json.dumps(msg)))
                 self.note(event='gap_look', **msg, size_m=round(f.size_m, 2))
                 idle, gaps = [r for r in idle if r != robot], {j for j in gaps if math.dist(fm.frontiers[j].centroid, f.centroid) > alloc.SPENT_NEAR_M}
                 break
         return idle
+
+    def real_way(self, robot, key, cost, now) -> float:
+        """[m] of the way to a gap or photo place: as counted here, or as the robot itself planned it when it gave the job back (DETOUR_M)."""
+        way, t = self.detours.get((robot, key), (0.0, -math.inf))
+        return max(cost, way) if now - t < DETOUR_KEEP_S else cost
 
     def gap_turn(self, ready, waited, places) -> list:
         """The robots in the order in which they are asked for the gaps: in turn; with places (of the gaps) the robot that stands nearest to one of them before
@@ -959,6 +975,7 @@ class Allocator(Node):
         between, start = d[n:2 * n, :n] + inner, {}
         for j, r in enumerate(names_):
             start[r] = d[2 * n + j, :n] + inner + team[r][1]
+            start[r] = np.array([self.real_way(r, k, m, now) for (k, _), m in zip(work, start[r], strict=True)])
             start[r][[now - self.photo_vain.get((r, k), -math.inf) < VIEW_LEFT_S for k, _ in work]] = tours.FAR
         plan = tours.share(start, between, worth=[o['gain'] / self.view_per_m if self.view_per_m > 0 else math.inf for _, o in work])
         first = {r: work[plan[r][0]][0] for r in idle if plan.get(r)}
@@ -1421,6 +1438,8 @@ class Allocator(Node):
                 continue
             free = [(k, o) for k, o in offers if not self.registry.owner_near((o['x'], o['y']), ignore=robot)
                     and not ('from' in o and (self.registry.owner_near(o['from'], ignore=robot) or not self.aisle_free(o, now)))]
+            near_enough = [(k, o) for k, o in free if o['gain'] >= self.view_per_m * self.real_way(robot, k, 0.0, now)]       # of those it has planned a way to
+            too_far, free = len(free) - len(near_enough), near_enough
             if near:
                 here = self.poses[robot]
                 free = [(k, o) for k, o in free if o['gain'] >= VIEW_NEAR_FACETS and math.dist((o['x'], o['y']), here[:2]) <= near]
@@ -1449,7 +1468,7 @@ class Allocator(Node):
                     self.photo_vain[robot, free[0][0]] = now             # it cannot get there: a teammate's, in the next plan
                 if best is None:
                     self.view_wait[robot] = 0            # the others first; its turn comes again
-                    if self.quiet is not None and self.views['t'] > self.quiet and not left and len(free) == len(offers):
+                    if self.quiet is not None and self.views['t'] > self.quiet and not left and len(free) + too_far == len(offers):
                         self.view_none.setdefault(robot, now)            # asked with the pictures of all: waiting will not change it
                     continue
                 run_up, free = True, turn
@@ -1472,6 +1491,8 @@ class Allocator(Node):
             self.counts['view_grants_near'] = self.counts.get('view_grants_near', 0) + bool(near)
             msg = {'robot': robot, 'id': claim.ident, 'goal': [round(v, 3) for v in goal], 'centroid': offer['at'], 'gain_m2': 0.0,
                    'cost': round(way, 2), 'lease_s': alloc.LEASE_S, 'kind': 'view', 'facets': offer['gain']}
+            if not run_up and go is None:
+                msg['way_max'] = round(self.real_way(robot, key, way, now) + DETOUR_M, 1)
             self.assign_pub.publish(String(data=json.dumps(msg)))
             self.note(event='run_up' if run_up else 'view_grant', **msg, ready=self.views['ready'], possible=self.views['possible'])
             idle = [r for r in idle if r != robot]

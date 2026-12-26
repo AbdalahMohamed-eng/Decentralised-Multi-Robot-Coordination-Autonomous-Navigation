@@ -195,11 +195,11 @@ class Explorer(Node):
         elif self.future is not None:
             self.future.add_done_callback(lambda f: f.result().cancel_goal_async() if f.result().accepted else None)
 
-    def send_result(self, result, reason=''):
+    def send_result(self, result, reason='', **more):
         a = self.assignment
         if a:
             self.result_pub.publish(String(data=json.dumps(
-                {'robot': self.ns, 'id': a['id'], 'result': result, 'reason': reason})))
+                {'robot': self.ns, 'id': a['id'], 'result': result, 'reason': reason, **more})))
 
     def release_route(self, reason):
         if self.route_id is not None:
@@ -462,6 +462,14 @@ class Explorer(Node):
         ok, bad = path_is_safe(self.grid, self.clearance, poses, self.path_clearance, free_like=self.free_like)
         if not ok:
             self.reject(f'path too narrow or through unknown at ({bad[0]:.2f}, {bad[1]:.2f})')
+            return
+        way_m, most = length(full), self.assignment.get('way_max')
+        if most is not None and way_m > most:       # the allocator counts on its own map, without the turning circle: only this plan is what will be driven
+            why = f'way {way_m:.1f} m, worth it up to {most:.1f} m'
+            self.record('DECLINED', why)
+            self.send_result('DECLINED', why, way_m=round(way_m, 1))
+            self.refusals = 0
+            self.finish('IDLE')
             return
         self.path_msg = answer.result.path
         self.legs = split(full)

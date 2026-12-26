@@ -72,6 +72,27 @@ def test_the_two_robots_of_the_run_do_not_meet_in_the_aisle(ex, monkeypatch):
     assert c is not None and c['with'] == 'robot2'
 
 
+@pytest.mark.parametrize('way_max, drives', [(None, True), (30.0, True), (12.0, False)])
+def test_a_robot_gives_a_job_back_when_its_real_way_is_too_long(ex, monkeypatch, way_max, drives):
+    """n7_ware_v3 (Gazebo 2026-12-26): robot6 knew before it drove that its way was 22.1 m, the allocator had counted 10.3 m."""
+    monkeypatch.setattr(ex, 'path_is_safe', lambda *a, **k: (True, None))
+    path = [SimpleNamespace(pose=SimpleNamespace(position=SimpleNamespace(x=x, y=y), orientation=SimpleNamespace(z=0.0, w=1.0))) for x, y in dense(ROBOT1)]
+    answer = SimpleNamespace(status=ex.GoalStatus.STATUS_SUCCEEDED, result=SimpleNamespace(path=SimpleNamespace(poses=path)))
+    routes, results, states = [], [], []
+    me = SimpleNamespace(future=SimpleNamespace(done=lambda: True, result=lambda: answer), goal_handle=object(), grid=None, clearance=None, path_clearance=0.28,
+                         free_like=None, run_out=False, goal=(*ROBOT1[-1], 0.0), usable=lambda x, y: True, mates={}, use_reservation=True, ns='robot1',
+                         relaxed=None, assignment={'id': 88, **({} if way_max is None else {'way_max': way_max})}, stamped=None, set=states.append,
+                         finish=states.append, record=lambda *a: None, refusals=2, route_req_pub=SimpleNamespace(publish=lambda m: routes.append(m.data)),
+                         send_result=lambda result, why, **more: results.append((result, more)))
+    way = sum(math.dist(p, q) for p, q in zip(ROBOT1, ROBOT1[1:]))                       # noqa: B905 (neighbours)
+    way_is = pytest.approx(way, abs=0.2)
+    if way_max == 12.0:
+        me.assignment['way_max'] = way - 1.0
+    ex.Explorer.step_plan(me, 0.0)
+    assert bool(routes) == drives and states == (['RESERVE'] if drives else ['IDLE'])
+    assert results == ([] if drives else [('DECLINED', {'way_m': way_is})]) and (drives or me.refusals == 0)
+
+
 @pytest.mark.parametrize('far, room, want', [(False, 3.0, None), (True, 3.0, 3.0), (True, 0.4, None)])
 def test_asked_a_second_time_a_robot_backs_out_as_far_as_its_map_is_free(ex, monkeypatch, far, room, want):
     monkeypatch.setattr(ex, 'free_in_map', lambda *a: room)

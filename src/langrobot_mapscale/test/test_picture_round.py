@@ -269,7 +269,7 @@ def test_a_gap_that_was_given_up_gets_one_look_into_it(tmp_path):
         left, now = a.dispatch_gaps(list(a.names), {}, fm, now), now + 1.0
     robot = next(r for r in a.names if r not in left)
     claim = a.registry.claims[robot]
-    assert a.gap_ids == {claim.ident: robot} and alloc_share(fm, i, claim.goal) >= 0.7
+    assert a.gap_ids == {claim.ident: ('gap', *key)} and alloc_share(fm, i, claim.goal) >= 0.7
     a.on_result(Msg(json.dumps({'robot': robot, 'id': claim.ident, 'result': 'SUCCEEDED'})))
     assert not a.registry.claims and a.open_gaps(fm) == set(), 'one look'
     assert robot not in a.dispatch_gaps([robot], {}, fm, now) and a.nudge_ids, 'it creeps on: the map takes a picture in after 0.5 m only'
@@ -373,6 +373,40 @@ def test_a_free_robot_without_a_photo_place_is_asked_for_a_gap_too(tmp_path, exp
         assert claim is None
     else:
         assert claim is not None and claim.ident in a.gap_ids and alloc_share(fm, i, claim.goal) >= 0.7
+
+
+def test_a_look_that_is_much_farther_than_counted_goes_to_a_teammate(tmp_path):
+    """n7_ware_v3 (Gazebo 2026-12-26, 217 s): counted 10.3 m through an aisle as wide as a robot needs, planned 22.1 m round the racks. robot6 drove it, 54 s,
+    the last work of the mission but one photo; robot5 was free 18 s later, 5 m from the place."""
+    fastsim = pytest.importorskip('fastsim')
+    import alloc
+    with np.load(os.path.join(HERE, 'data', 'gap_n7_ware_v3.npz')) as z:
+        cells, (res, x, y), places = z['map'], (float(v) for v in z['info']), z['places'].tolist()
+    args = ['--world', 'hall:16x9:seed=1', '-n', '7', '--formation', 'wedge:1', '--sensor', 'd455_mast', '--pictures', '--strategy', 'sector_division']
+    a, sent = fastsim.Sim(fastsim.parser().parse_args([*args, '--out', str(tmp_path)])).allocator, []
+    a.assign_pub.publish = lambda m: sent.append(json.loads(m.data))
+    grid = alloc.OccGrid.from_msg_data(cells.ravel().tolist(), cells.shape[1], cells.shape[0], res, x, y, a.xp.free_threshold, a.xp.occupied_threshold)
+    fm = alloc.extract(grid, a.xp)
+    i = next(i for i, f in enumerate(fm.frontiers) if math.dist(f.centroid, (14.75, -3.15)) < 0.5)
+    a.poses = {n: tuple(p) for n, p in zip(a.names, places, strict=True)}
+    a.sup.observed[fm.keys[i]] = a.sup.max_observations
+    a.view_wait, a.free_ticks = dict.fromkeys(a.names, 9), dict.fromkeys(a.names, 9)
+    a.now = lambda: 217.0
+    a.passing = {'robot4': None}                                              # it is in the narrow aisle, nobody waits for it
+    a.poses['robot5'] = (30.0, 0.0, 0.0)                                      # at work somewhere else
+    assert a.dispatch_gaps(['robot6'], {}, fm, 206.0) == ['robot6'], 'a teammate is nearer: it gets 10 s'
+    assert a.dispatch_gaps(['robot6'], {}, fm, 217.0) == []
+    job = sent[-1]
+    assert 8.0 < job['cost'] < 12.0 and job['way_max'] == pytest.approx(job['cost'] + 5.0, abs=0.1)
+    a.on_result(Msg(json.dumps({'robot': 'robot6', 'id': job['id'], 'result': 'DECLINED', 'reason': 'way 22.1 m', 'way_m': 22.1})))
+    assert i in a.open_gaps(fm) and not a.blacklist.active('robot6', 217.0), 'nobody has looked, and the place is not to blame'
+    assert a.dispatch_gaps(['robot6'], {}, fm, 229.0) == ['robot6'], 'too far for it'
+    a.poses['robot5'] = (19.3, -5.7, 3.1)
+    assert a.dispatch_gaps(['robot5', 'robot6'], {}, fm, 235.0) == ['robot6'] and sent[-1]['robot'] == 'robot5'
+    a.registry.release('robot5')
+    a.detours['robot6', ('gap', *fm.keys[i])] = (14.0, 235.0)                 # long, but not too long: it is asked again and may drive that way
+    a.poses['robot5'] = (30.0, 0.0, 0.0)
+    assert a.dispatch_gaps(['robot6'], {}, fm, 236.0) == [] and sent[-1]['cost'] == 14.0 and sent[-1]['way_max'] == 19.0
 
 
 def test_a_robot_in_an_aisle_goes_on_past_a_teammate_that_only_looks_at_it(tmp_path):

@@ -59,6 +59,10 @@ When a robot has nothing left to explore it looks into such a gap once, before i
 0.7 m, because the map takes in a new picture only after 0.5 m of way. Not beside a narrow aisle (one robot drives through) and not farther than 20 m.
 When nobody explores any more, every robot that has been free for 2 s is asked, also when all photo places that are left belong to teammates: the nearest one first, one of the others in turn.
 
+**A job that turns out too far.** The allocator counts the way on its own map, but the robot drives what its own path planner finds, with its turning circle and round teammates in the way. In `n7_ware_v3` 10 m were
+counted and 21 m driven, 54 s. So with every look into a gap and every photo place the robot is told the longest way it is worth (counted + 5 m). It plans first, and when its way is longer it gives the job back before it
+moves and says how long the way is. For a minute the allocator counts this way for this robot, and a nearer teammate can have the job. A robot that is asked again because nobody else is near goes.
+
 **The end.** When the photo round is over, small rests of unknown floor (up to 1.2 m) that somebody has already looked at are given up. In `n7_fast2` the robots drove to them for another 226 s.
 Drives to last photo places are called off then, also when unknown space is left that no robot can go to, like the inside of a rack seen between its beams. And the mission ends when no robot can do
 anything more: as soon as every robot was asked, or when nobody has had a goal for 6 s and nobody takes what is left.
