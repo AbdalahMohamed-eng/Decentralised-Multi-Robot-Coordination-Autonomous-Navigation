@@ -83,7 +83,7 @@ def build_parser():
     t.add_argument('--every', type=int, default=1, metavar='N', help='only every Nth picture: faster, less complete')
     r = sub.add_parser('replay', help='play a finished run in RViz, without Gazebo')
     r.add_argument('run', metavar='RUN', help='run folder, or the name of a run in the folder runs')
-    r.add_argument('--speed', type=float, default=1.0, help='4: four times as fast (default %(default)g)')
+    r.add_argument('--speed', type=float, default=1.0, help='1: as fast as the mission itself, 4: four times (default %(default)g)')
     sub.add_parser('list', help='formations, worlds, directions')
     sub.add_parser('build', help='build every package')
     sub.add_parser('test', help='every offline test')
