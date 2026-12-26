@@ -1928,7 +1928,7 @@ seeing them. Ten starts: time 279.6 -> 273.1 s (difference -6 +- 10 s, standard 
 | Warehouse 1, 2, 3 | 189, 209, 189 -> 116, 109, 115 | 95.3, 96.4, 95.4 -> 96.2, 97.2, 96.9 % | 85, 89, 85 -> 91, 94, 92 % |
 
 **Not solved: the high walls in the factory** (84 %, goal 90 %). The whole recorded drive above reaches 98 % because it lasted 911 s. All 1000 photos of a short mission show 84 to 89 %. The planner counts a wall as photographed from 0.6 to
-4 m away, and the camera sees a wall of 5 m up to its top only from about 4.5 m.
+4 m away, and the camera sees a wall of 5 m up to its top only from about 4.5 m. Solved offline in 5cm.
 
 Tried and rejected:
 - **Unknown floor given out as work** (every square of unknown floor belongs to the nearest place to explore, and the plan shares it out evenly): four starts, 264 -> 302 s, way 310 -> 323 m, overlap 12.0 -> 15.1 %.
@@ -1942,6 +1942,44 @@ Recording for RViz (`eval/rviz_check.sh`, `./langrobot replay`): tried with real
 The RViz window was not opened.
 
 Not covered: SLAM and computing time of the real system; changing errors of the places; the choice was tuned on one recorded drive and on these offline missions; everything in Gazebo.
+
+## 5cm. The tops of the outer walls — PLANNED (offline: eval/fastsim.py), NOT RUN IN GAZEBO (2026-12-26)
+
+Answer to "not solved" in 5cl: 84 % of what is higher than 3.5 m in the factory was on a chosen photo, goal 90 %. Evidence: `validation_logs/20261226/improve_study/build` (`tops.py`, `line.py`, `table.py`, `missions/`, `src_K`, `src_L`).
+**UNVERIFIED IN GAZEBO.**
+
+**Cause.** The planner took a wall as photographed from 0.6 to 4 m away. The camera (0.35 m high, 15 degrees up, 45.7 degrees to the upper edge of the picture) shows a wall of 5 m up to the top only from 4.54 m on; beyond 6.0 m its
+depth is not used any more. In two finished missions 7 and 12 % of the outer walls above 3.5 m were on no photo at all, most of it in the corners.
+
+**Rule** (`views.Tops`, launch argument `wall_height_m`, standard 5 m). Every piece of an outer wall also needs one photo from that distance. An outer wall is one with the unknown behind it that surrounds the whole map. Photos taken in
+passing count; a robot drives only for 2 m of wall or more, and for 4 m or more while the team still explores, because half of what the early trips photographed was later seen by teammates in passing.
+
+**Six starts** (the same as in 5cl; mean; against the true hall, camera places without errors, within 10 cm):
+
+| | Before (5cl) | Tops, always the same limit | **Tops, twice the limit while exploring (chosen)** |
+|---|---|---|---|
+| Walls between 3.5 and 5 m, **factory**, chosen photos | 84.3 % | 91.0 % | **90.7 %** (92, 89, 91) |
+| ... warehouse | 92.3 % | 94.0 % | **94.0 %** (93, 95, 94) |
+| ... factory, all photos | 86.3 % | 92.7 % | **92.7 %** |
+| Whole hall, factory / warehouse | 92.6 / 96.8 % | 94.2 / 97.5 % | **93.9 / 97.5 %** |
+| Mission | 273 s | 284 s | **282 s** (factory 294, warehouse 270) |
+| Way of all robots | 277 m | 309 m | **291 m** |
+| Floor squares driven by two or more robots | 9.4 % | 11.5 % | **10.0 %** |
+| Photo trips | 3.2 | 11.5 | **8.3** |
+| Photos taken, used for 3D | 931, 138 | 1082, 140 | **995, 139** |
+| Contacts | 0 | 0 | **0** |
+
+The factory pays about 23 s and 16 m for its walls; single starts differ by 25 s and more either way, so the times are not exact. One of the three factory starts stays just below the goal (89 %).
+
+- With `wall_height_m` 0 the mission `vw3` repeats 5cl in every number: nothing else changed.
+- The planner needs 0.6 to 0.9 s instead of 0.35 to 0.5 s for one round (every 3 s, final maps, this computer).
+- **High things inside the hall** (racks, 17 % of what is higher than 3.5 m in the factory) are not asked for, because the flat map does not say how high they are: 77 % on a photo in the mission looked at.
+
+Tests on the final code, 2026-12-26: langrobot_mapscale 887, langrobot_formation 379, langrobot_depth3d 75, langrobot_cli 56, all passed; `ruff check .` clean. On the first try two tests failed, rightly: with `picture_rule:=needed` the recorder threw away
+the photos that robots had been sent for. The tops are now asked for only with the standard rule `all`. New: the distances against the camera model itself, only outer walls have a top, a hall that the old rule left with 37 % of its tops gets more
+than 90 %, distance counts along the picture, tops count half while somebody explores. The hall test and the distance test fail with the old distances.
+
+Not covered: everything in Gazebo; halls whose outer walls are lower or higher than 5 m (then `wall_height_m` has to be given); a wall behind things that are lower than the wall but hide it on the flat map.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 

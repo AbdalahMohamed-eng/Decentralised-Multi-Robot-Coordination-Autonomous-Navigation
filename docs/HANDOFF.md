@@ -4,7 +4,7 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 
 - **Code:** local branch `claude/complete-project` (worktree `~/ackermann_ws/clean_dev`).
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git.
-- **On GitHub:** `feature/2d-to-3d` has everything up to the results of `n7_fact_dc3` (5ck), pushed on 2026-12-26. **What is described here (5cl) is not pushed.** `main` is unchanged. Commit numbers in the documents are those of the local branch;
+- **On GitHub:** `feature/2d-to-3d` has everything up to the results of `n7_fact_dc3` (5ck), pushed on 2026-12-26. **What is described here (5cl, 5cm) is not pushed.** `main` is unchanged. Commit numbers in the documents are those of the local branch;
   on GitHub the same commits have other numbers, because `CLAUDE.md` is not there.
 
 ## Done last
@@ -14,9 +14,10 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 | Every photo is kept on the robot, the few that are enough are chosen after the drive | 5cl, [ADR 0014](adr/0014-keep-every-photo-and-choose-at-the-end.md) | offline only |
 | The round ends when nobody has anything to do; small photo trips dropped; fault at the end of an aisle corrected | 5cl | offline only |
 | A waiting robot leaves a place to the teammate that is on its way there | 5cl | offline only |
+| The tops of the outer walls get a photo from 4.5 to 6 m away (`wall_height_m`) | 5cm | offline only |
 | `./langrobot to-3d` uses the depth camera unless `--source model` is given | [2D to 3D](features/2d-to-3d.md) | tested on recorded photos |
 
-Offline, the same six starts, before -> now: 328 -> 273 s, 392 -> 277 m, overlap 15.3 -> 9.4 %, photos in the 3D model 225 -> 138, floor squares without a photo 8.7 -> 2.3, no contact. In Gazebo expect a little more: for
+Offline, the same six starts, before -> now: 328 -> 282 s, 392 -> 291 m, overlap 15.3 -> 10.0 %, photos in the 3D model 225 -> 139, high walls in the factory 83 -> 91 %, no contact. In Gazebo expect a little more: for
 the last run the simulation gave 330 to 375 s and 12 to 19 %, Gazebo 385 s and 20.2 %.
 
 ## Runs that wait for the owner's look in RViz
@@ -26,7 +27,7 @@ run from now on makes one (`./langrobot replay RUN`). Recording and replay were 
 
 ## What did not run in Gazebo
 
-- **All of 5cl.**
+- **All of 5cl and 5cm.**
 - The code of 5ch in the warehouse, and in the factory with the wedge.
 - A second run of any condition: there is no spread yet.
 - A failed or silent robot together with the present code: offline only.
@@ -34,8 +35,8 @@ run from now on makes one (`./langrobot replay RUN`). Recording and replay were 
 
 ## Open problems
 
-1. **High walls in the factory:** 84 % of the parts between 3.5 and 5 m are on a photo (offline), goal 90 %. The photo planner counts a wall as done from 0.6 to 4 m away; its top is in the picture only from about 4.5 m. Needs a
-   rule of its own and extra trips.
+1. **High things inside the hall:** the outer walls are solved offline (5cm), racks higher than 3.5 m are not (77 % on a photo in the factory): the flat map does not know how high something is. The depth
+   pictures would tell.
 2. **Warehouse:** the waiting rule costs time there (+14 +- 15 s), because looks into gaps between the pallets follow one by one at the end.
 3. **Real robot:** the choice of photos needs the saved depth (`picture_depth:=true`), and copying only the chosen photos from the robots is not built.
 4. **Two small defects in the code:** when the leader fails early the fixed areas stay; an extra photo trip that is no longer needed is sometimes not cancelled.

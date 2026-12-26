@@ -224,13 +224,14 @@ class Sim:
                 color = yaml.safe_load(fh)[a.sensor]['color']
             yaws = [math.radians(float(v)) for v in a.picture_yaws.split(',')] if a.picture_yaws else \
                 [math.radians(m['yaw']) for m in color['cameras'].values()]
-            self.picture_fov, self.sides = color['fov'], a.picture_sides
+            self.picture_fov, self.sides, front = color['fov'], a.picture_sides, next(iter(color['cameras'].values()))
             self.shots = {(k, y): pictures.Selection(0.3, math.radians(15)) for k in self.names for y in yaws}
             self.wanted, self.wanted_t = views.Wanted() if a.picture_rule == 'needed' else None, -1e9
             self.best = {k: views.BestView(self.wanted, s, a.picture_hold) for k, s in self.shots.items()} if self.wanted and a.picture_hold > 0 else {}
             extra.setdefault('view_round', True)
             self.planner = bus.make(load_script('view_planner').ViewPlanner, 'station', out_dir=out, map_topic='/map_planning', camera_yaws=yaws,
-                                    camera_fovs=[color['fov']] * len(yaws), sides=a.picture_sides, save_rule=a.picture_rule)
+                                    camera_fovs=[color['fov']] * len(yaws), sides=a.picture_sides, save_rule=a.picture_rule,
+                                    camera_z=front['z'], camera_up_deg=front['up'], image=color['image'], wall_height_m=a.wall_height)
         self.allocator = bus.make(S['allocator'].Allocator, 'station', n_robots=n, out_dir=out, strategy=a.strategy,
                                   planning_map=True, abort_blacklists_frontier=True, blacklist_expiry_s=120.0, sensor_range=self.rmax,
                                   sensor_fov=self.fov, **extra)
@@ -655,6 +656,7 @@ def parser():
                                                                                           'no path into it; or the path follower gives up inside')
     p.add_argument('--pictures', action='store_true', help='picture cameras and the picture round, as pictures:=true')
     p.add_argument('--picture-rule', choices=('needed', 'all'), default='all', help='as the launch argument picture_rule')
+    p.add_argument('--wall-height', type=float, default=5.0, help='[m] as the launch argument wall_height_m')
     p.add_argument('--picture-hold', type=float, default=2.0, help='[s] as the launch argument picture_hold_s')
     p.add_argument('--picture-sides', choices=['one_side', 'three_sides'], default='one_side', help='as the launch argument picture_sides')
     p.add_argument('--picture-yaws', default='', help='[deg] other directions of the picture cameras, e.g. 0 or 45,-45')

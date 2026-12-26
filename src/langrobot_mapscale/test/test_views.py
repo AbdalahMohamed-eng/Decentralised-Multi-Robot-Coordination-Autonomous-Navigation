@@ -14,7 +14,7 @@ RES, FOV = 0.05, math.radians(61.4)
 SIDES = [views.Camera(math.radians(45), FOV), views.Camera(math.radians(-45), FOV)]
 
 
-def hall(w=12.0, h=8.0, boxes=(), rule='three_sides'):
+def hall(w=12.0, h=8.0, boxes=(), rule='three_sides', tops=None):
     """A closed hall with boxes (x0, y0, x1, y1); its inside is free, the outside and the inside of the boxes unknown."""
     g = np.full((int(h / RES) + 8, int(w / RES) + 8), -1, np.int8)
     g[3:-3, 3:-3] = 100
@@ -23,7 +23,7 @@ def hall(w=12.0, h=8.0, boxes=(), rule='three_sides'):
         a = [int(round(v / RES)) + 4 for v in (y0, y1, x0, x1)]
         g[a[0]:a[1], a[2]:a[3]] = 100
         g[a[0] + 1:a[1] - 1, a[2] + 1:a[3] - 1] = -1
-    return views.ViewMap(g, RES, (-4 * RES, -4 * RES), views.RULES[rule])
+    return views.ViewMap(g, RES, (-4 * RES, -4 * RES), views.RULES[rule], tops)
 
 
 def test_facets_look_outward():
@@ -414,3 +414,59 @@ def test_small_rests_are_not_worth_a_trip_when_every_photo_is_kept():
     vm = hall()
     few, many = (views.plan(vm, [], SIDES, [(2.0, 2.0)], 40, least=views.MIN_GAIN[r])[0] for r in ('all', 'needed'))
     assert 0 < len(few) < len(many) and min(o['gain'] for o in few) >= views.MIN_GAIN['all'] > min(o['gain'] for o in many)
+
+
+D455 = dict(lens_m=0.35, up=math.radians(15.0), fov=1.5184, shape=(640, 400))
+
+
+def test_the_top_of_a_wall_is_in_the_picture_only_from_far_enough():
+    """Against the camera model itself: a point 5 m high, straight ahead, just before and just after Tops.near; and its depth at Tops.far."""
+    tops, lens = views.tops(5.0, **D455), pictures.intrinsics(640, 400, 1.5184)
+    assert tops.near == pytest.approx(4.54, abs=0.02) and tops.far == pytest.approx(6.0, abs=0.02)
+
+    def row_and_depth(away):
+        depth = math.cos(D455['up']) * away + math.sin(D455['up']) * 4.65
+        above = -math.sin(D455['up']) * away + math.cos(D455['up']) * 4.65
+        return lens['cy'] - lens['fl_y'] * above / depth, depth
+    assert row_and_depth(tops.near - 0.05)[0] < 0 < row_and_depth(tops.near + 0.05)[0]
+    assert row_and_depth(tops.far)[1] == pytest.approx(views.TOP_FAR_M)
+    assert views.tops(0.0, **D455) is None and views.tops(0.3, **D455) is None, 'no height given, or none above the camera'
+    assert views.tops(9.0, **D455) is None, 'from nowhere: where the top is in the picture its depth is not used any more'
+
+
+def test_only_the_outer_walls_have_a_top():
+    vm = hall(boxes=[(5.0, 3.0, 7.0, 5.0)], rule='one_side', tops=views.tops(5.0, **D455))
+    x, y = vm.xy[vm.top].T
+    inside = (np.abs(x - 6.0) < 1.5) & (np.abs(y - 4.0) < 1.5)
+    assert not inside.any() and vm.top.sum() > 0.9 * 4 * (12 + 8)          # a facet per 0.25 m of 40 m
+    assert not (vm.top & vm.floor).any() and not hall(rule='one_side').top.any()
+
+
+def test_a_wall_photographed_from_near_still_needs_its_top():
+    """n7_fact_dc3 (Gazebo 2026-12-26): every wall was ready, from 0.6 to 4 m away, and 15 % of what is higher than 3.5 m was on no photo."""
+    cam = [views.Camera(0.0, 1.5184)]
+    old, new = (hall(16.0, 12.0, rule='one_side', tops=t) for t in (None, views.tops(5.0, **D455)))
+
+    def follow(vm, shots):
+        while offers := views.plan(vm, shots, cam, [(8.0, 6.0)], 40, least=8)[0]:
+            shots = [*shots, *((o['x'], o['y'], o['yaw'], 1.5184) for o in offers)]
+            assert len(shots) < 60
+        return shots
+
+    def share(shots):
+        return float((new.seen(shots)[0][new.top] > 0).mean())
+    near = follow(old, [])
+    more = follow(new, near)
+    early = views.plan(new, near, cam, [(8.0, 6.0)], 40, least=8, top_worth=views.TOP_EARLY)[0]
+    assert 0 < len(early) < len(views.plan(new, near, cam, [(8.0, 6.0)], 40, least=8)[0]), 'while the team explores only for twice as much wall'
+    assert share(near) < 0.75 and share(more) > 0.9, (share(near), share(more))           # rests of less than 8 facets (2 m) are not worth a trip
+
+
+def test_the_way_to_a_wall_counts_along_the_picture():
+    """At the edge of the picture a wall 6 m away is only 4.4 m ahead: its top is above the picture there too."""
+    vm = hall(16.0, 12.0, rule='one_side', tops=views.Tops(4.54, 6.0))
+    count = vm.seen([(8.0, 5.2, -math.pi / 2, 1.5184)])[0]
+    south = vm.top & (vm.xy[:, 1] < 0.1)
+    assert count[south & (np.abs(vm.xy[:, 0] - 8.0) < 2.0)].all(), '5.2 m ahead'
+    turned = vm.seen([(8.0, 5.2, -math.pi / 2 + math.radians(35), 1.5184)])[0]
+    assert not turned[south & (np.abs(vm.xy[:, 0] - 8.0) < 0.5)].any(), '5.2 m away, but only 4.3 m along the picture'

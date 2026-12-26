@@ -523,11 +523,13 @@ def setup(context):
                                                      color_depth=drivers.get('color_depth_topic'))))
     view_round = pictures and lc('view_round') == 'true'
     if view_round and mode in ('sim', 'station'):
+        front = next(iter(prof['color']['cameras'].values()))
         actions.append(Node(package='langrobot_mapscale', executable='view_planner.py', name='view_planner', output='screen',
                             parameters=[dict(sim_time, out_dir=out_dir, map_topic=map_topic, sides=lc('picture_sides'),
                                              camera_yaws=[math.radians(m['yaw']) for m in prof['color']['cameras'].values()],
                                              camera_fovs=[float(prof['color']['fov'])] * len(prof['color']['cameras']),
-                                             save_rule=lc('picture_rule'))]))
+                                             camera_z=float(front['z']), camera_up_deg=float(front['up']), image=[int(v) for v in prof['color']['image']],
+                                             wall_height_m=float(lc('wall_height_m')), save_rule=lc('picture_rule'))]))
 
     # strategy sector_division: the rear group of the division (robots 6/7 in a 7-robot column) leaves backward at
     # t = 0 (owner 2026-12-20): their explorer's start-up drive is a reverse creep (boot_direction -1)
@@ -889,6 +891,9 @@ def generate_launch_description():
                               description='picture round: facets (0.25 m of surface or a square of floor) per metre of way that a place must bring'),
         DeclareLaunchArgument('view_slow_s', default_value='30.0',
                               description='[s] nothing left to explore and less than 1 % more finished surfaces in that time: the mission ends'),
+        DeclareLaunchArgument('wall_height_m', default_value='5.0',
+                              description='[m] picture round: the outer walls are photographed up to this height, from as far away as the camera needs for it '
+                                          '(views.Tops; D455: 4.5 to 6 m); 0 = no matter how high'),
         DeclareLaunchArgument('picture_hold_s', default_value='2.0',
                               description='[s] picture_rule needed: a picture waits at most so long for a better one (views.BestView); 0 = saved at once'),
         DeclareLaunchArgument('picture_step_m', default_value='0.3', description='[m] a picture after this much driving ...'),

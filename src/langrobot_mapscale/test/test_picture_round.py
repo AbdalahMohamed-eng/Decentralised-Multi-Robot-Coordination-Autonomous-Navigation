@@ -401,3 +401,32 @@ def test_a_waiting_robot_leaves_a_place_to_the_teammate_that_is_on_its_way(tmp_p
     assert [goes(t, 0.1 * t) for t in (0.0, 45.0, 89.0, 91.0)] == [False, False, False, True], 'nobody waits for ever'
     a.withheld, a.movement.since, a.finished = {}, {}, 60.0
     assert [goes(t, 0.1 * t) for t in (0.0, 91.0, 149.0, 151.0)] == [False, False, False, True], 'the team still finishes places: no reason to drive 22 m'
+
+
+def test_tops_of_walls_count_half_while_somebody_still_explores(tmp_path, monkeypatch):
+    """Offline 2026-12-26: half of what the early trips to high walls photographed was later seen by teammates in passing."""
+    fastsim = pytest.importorskip('fastsim')
+    planner = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--out', str(tmp_path)])).planner
+    clock, worth = [100.0], []
+    monkeypatch.setattr(planner, 'now', lambda: clock[0])
+    monkeypatch.setattr(sys.modules['views'], 'plan', lambda *a: worth.append(a[-1]) or ([], dict(facets=0, possible=0, ready=0, left=0, full=0, aisles=[])))
+
+    def after(topic=None, **msg):
+        if topic:
+            topic(types.SimpleNamespace(data=json.dumps(msg)))
+        planner.tick()
+        return worth[-1]
+    g = types.SimpleNamespace
+    planner.map_msg = g(data=[-1] * 400, info=g(height=20, width=20, resolution=0.05, origin=g(position=g(x=0.0, y=0.0))))
+    planner.poses = {'robot1': (0.5, 0.5)}
+    assert planner.tops is not None and after() == 1.0
+    old = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--picture-rule', 'needed', '--out', str(tmp_path)])).planner
+    assert old.tops is None, 'the recorder would throw such a photo away, and robots would drive there again'
+    assert after(planner.on_assign, robot='robot1', id=1, goal=[1, 1, 0]) == 0.5
+    assert after(planner.on_assign, robot='robot2', id=2, goal=[1, 1, 0], kind='view') == 0.5, 'robot1 still explores'
+    assert after(planner.on_result, robot='robot1', id=1, result='SUCCEEDED') == 1.0
+    after(planner.on_assign, robot='robot1', id=3, goal=[1, 1, 0])
+    assert after(planner.on_assign, robot='robot1', cancel=3) == 1.0
+    after(planner.on_assign, robot='robot1', id=4, goal=[1, 1, 0])
+    clock[0] += 61.0
+    assert after() == 1.0, 'a robot that failed on its way must not keep the walls waiting'

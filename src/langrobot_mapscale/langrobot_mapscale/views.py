@@ -7,6 +7,10 @@ The outline of everything on the merged map is cut into facets of FACET_M, the o
   three_sides  3 pictures and 25 degrees between them, no floor. For methods that measure by comparing pictures: from one direction they see no distance.
 A facet that no sequence of reachable places can make ready is not POSSIBLE and is not asked for.
 
+An outer wall reaches higher than a camera close to it sees: 0.35 m above the floor and looking 15 degrees up, it has a wall of 5 m in the picture up to the
+top only from 4.5 m on, but a facet is ready from 0.6 to 4 m away. So every facet of the outer walls has a TOP as well (class Tops), one picture from far
+enough. In two offline missions (2026-12-26) 7 and 12 % of the outer walls above 3.5 m of the factory were on no picture, most of it in the corners.
+
 A narrow aisle (1 m between a rack and the wall) is no place to stop or turn in: in n7_pictures_front5 a robot that had entered one at an angle stood there for
 minutes. It is an AISLE of its own kind: in at one end, straight along, out at the other, photographing on the way. In n7_fast1 nobody went in, and 4 m of the
 wall were missing in the 3D model. Its middle may still be unknown: from outside a camera sees 4 to 6 m into it, and in n7_fast2 0.6 m stayed unknown for 400 s.
@@ -47,6 +51,11 @@ MIN_GAIN = {'needed': 4,                # facets (1 m of outline) a place must a
 FLOOR_WORTH = 2                         # facets a square of floor counts like when a place is chosen: two squares are worth a short trip, and four when every
 #                                         photo is kept. With 1, five squares behind the start formation of n7_fast2 stayed without a photo, and the 3D model
 #                                         had a hole of 2 m there; with 4 the robots drove up to 8 m for one square at the end (offline 2026-12-24)
+TOP_FAR_M = 7.0                         # [m] depth up to which high surfaces are used (far_m of langrobot_depth3d)
+TOP_MARGIN_M = 0.3                      # [m] a robot is sent so much farther back: it stops up to 0.2 m beside its goal, and the lens is 0.1 m ahead of it
+TOP_EARLY = 0.5                         # a facet's top counts so much while the team still explores: teammates pass there anyway. Offline 2026-12-26, three
+#                                         missions: half of what the early trips photographed was later seen in passing
+TOP_BEHIND_M = 0.5                      # [m] an outer wall: behind the facet, at most so far, begins what nobody can see
 LATE = 0.85                             # share of ready facets from which one square of floor alone is worth saving a photo; before, a teammate passes there
 #                                         anyway. Offline, factory, 2 missions: from the start on 564 and 609 instead of 487 and 527 photos
 AISLE_MIN_GAIN = 8                      # ... and an aisle: it is the longer way
@@ -79,6 +88,25 @@ class Camera:
     """A picture camera on the robot: direction against the robot's heading and horizontal field of view [rad]."""
     yaw: float
     fov: float
+
+
+@dataclass(frozen=True)
+class Tops:
+    """How far ahead of the camera, along the direction of the picture, an outer wall must be so that the picture shows its top."""
+    near: float               # [m] nearer the top is above the picture
+    far: float                # [m] farther the depth of the top is not used
+
+
+def tops(wall_m: float, lens_m: float, up: float, fov: float, shape) -> 'Tops | None':
+    """wall_m: height of the outer walls that is wanted, lens_m: height of the camera, up: [rad] how far it looks up, fov: horizontal, shape: width and
+    height of the picture. None when no place shows the top: nothing is asked for (0: no height given)."""
+    high = wall_m - lens_m
+    if high <= 0.0:
+        return None
+    steep = up + math.atan(math.tan(fov / 2) * shape[1] / shape[0])         # the upper edge of the picture above the horizon
+    near = high / math.tan(steep) if steep < math.pi / 2 else 0.0
+    far = (TOP_FAR_M - math.sin(up) * high) / math.cos(up)
+    return Tops(max(near, NEAR_M), far) if far > max(near, NEAR_M) + 2 * TOP_MARGIN_M else None
 
 
 @dataclass(frozen=True)
@@ -115,10 +143,10 @@ def _known_part(g, step):
 
 class ViewMap:
 
-    def __init__(self, data, res: float, origin, rule: Rule = RULES[STANDARD]):
+    def __init__(self, data, res: float, origin, rule: Rule = RULES[STANDARD], tops: 'Tops | None' = None):
         """data: occupancy grid (rows x cols; -1 unknown, 0 to 100). Only the part with something known in it is kept: the planner's map is five
-        times larger than the hall."""
-        self.rule = rule
+        times larger than the hall. tops: the tops of the outer walls are wanted too."""
+        self.rule, self.tops = rule, tops
         self.res = float(res)
         g, r, c = _known_part(np.asarray(data, np.int16), int(round(PLACE_M / self.res)))
         self.origin = (float(origin[0]) + c * self.res, float(origin[1]) + r * self.res)
@@ -128,9 +156,14 @@ class ViewMap:
         self.wall = ndimage.distance_transform_edt(~self.occ) * res     # to the next thing that is known to stand there
         self.xy, self.normal = self._facets()
         open_floor = self._floor() if rule.floor else np.empty((0, 2))
-        self.floor = np.arange(len(self.xy) + len(open_floor)) >= len(self.xy)
-        self.xy, self.normal = np.concatenate([self.xy, open_floor]), np.concatenate([self.normal, np.zeros(len(open_floor))])
-        self.need = np.where(self.floor, 1, rule.pictures)                  # pictures per facet
+        outer = np.flatnonzero(self._outer(g < 0)) if tops else np.empty(0, int)
+        kind = np.repeat([0, 1, 2], [len(self.xy), len(open_floor), len(outer)])
+        self.floor, self.top = kind == 1, kind == 2
+        self.xy = np.concatenate([self.xy, open_floor, self.xy[outer]])
+        self.normal = np.concatenate([self.normal, np.zeros(len(open_floor)), self.normal[outer]])
+        self.need = np.where(kind > 0, 1, rule.pictures)                    # pictures per facet
+        self.near = np.array([NEAR_M, FLOOR_NEAR_M, tops.near if tops else 0.0])[kind]
+        self.far = np.array([FAR_M, FLOOR_FAR_M, tops.far if tops else 0.0])[kind]
 
     def _facets(self):
         """Centres (n x 2) and outward directions [rad] of the facets."""
@@ -152,6 +185,21 @@ class ViewMap:
         keep = n >= 2                                               # a single cell is noise
         return np.stack([mean(x), mean(y)], 1)[keep], np.arctan2(mean(ny), mean(nx))[keep]
 
+    def _outer(self, unknown):
+        """Which facets belong to the outer walls: behind them begins the unknown that surrounds the whole map. The inside of a rack is unknown too, but
+        its sides enclose it."""
+        lab, _ = ndimage.label(np.pad(unknown, 1, constant_values=True))
+        around = (lab == lab[0, 0])[1:-1, 1:-1]
+        h, w = around.shape
+        t = np.arange(self.res, TOP_BEHIND_M + self.res / 2, self.res / 2)
+        c = np.floor((self.xy[:, 0, None] - np.cos(self.normal)[:, None] * t - self.origin[0]) / self.res).astype(int)
+        r = np.floor((self.xy[:, 1, None] - np.sin(self.normal)[:, None] * t - self.origin[1]) / self.res).astype(int)
+        r, c = np.clip(r, 0, h - 1), np.clip(c, 0, w - 1)
+        first = np.where(self.occ[r, c], len(t), np.arange(len(t))).min(1, initial=len(t))         # the first cell behind it that is not wall
+        ok = first < len(t)
+        ok[ok] = around[r[ok, first[ok]], c[ok, first[ok]]]
+        return ok
+
     def _floor(self):
         """Centres of the squares of open floor."""
         n = int(round(FLOOR_M / self.res))
@@ -163,7 +211,7 @@ class ViewMap:
     def ready(self, count, lo, hi, trips=False):
         """Which facets need nothing more; trips: which are not worth sending a robot any more (Rule.trip)."""
         need = np.minimum(self.need, self.rule.trip) if trips and self.rule.trip else self.need
-        return (count >= need) & (self.floor | (np.where(count > 0, hi - lo, 0.0) >= self.rule.spread))
+        return (count >= need) & (self.floor | self.top | (np.where(count > 0, hi - lo, 0.0) >= self.rule.spread))
 
     def visible(self, places):
         """Which facets are seen from which places (k x 2), whatever the camera's direction: (place, facet, slant, bearing), the slant signed
@@ -176,7 +224,7 @@ class ViewMap:
             q = p[a:a + 512]
             dx, dy = self.xy[None, :, 0] - q[:, None, 0], self.xy[None, :, 1] - q[:, None, 1]
             d2 = dx * dx + dy * dy
-            i, f = np.nonzero((d2 >= np.where(self.floor, FLOOR_NEAR_M, NEAR_M) ** 2) & (d2 <= np.where(self.floor, FLOOR_FAR_M, FAR_M) ** 2))
+            i, f = np.nonzero((d2 >= self.near ** 2) & (d2 <= self.far ** 2))
             dx, dy = dx[i, f], dy[i, f]
             slant = np.where(self.floor[f], 0.0, wrap(np.arctan2(-dy, -dx) - self.normal[f]))
             ok = np.abs(slant) <= MAX_SLANT
@@ -187,7 +235,7 @@ class ViewMap:
 
     def _line_of_sight(self, start, dx, dy):
         d = np.hypot(dx, dy)
-        n = int(math.ceil(FAR_M / self.res))
+        n = int(math.ceil(max(FAR_M, self.far.max(initial=0.0)) / self.res))
         h, w = self.blocked.shape
         ok = np.ones(len(d), bool)
         for b in range(0, len(d), 40000):
@@ -199,6 +247,15 @@ class ViewMap:
             ok[s] = ~wall.any(1)
         return ok
 
+    def framed(self, places, f, off, half: float, margin: float = 0.0):
+        """Is facet f[k], seen from places[k], in a picture whose middle is off[k] beside it? Half the field of view on either side; the top of a wall only when
+        the wall is far enough ahead."""
+        ok = np.abs(off) <= half
+        if self.tops:
+            t = np.flatnonzero(ok & self.top[f])
+            ok[t] = np.hypot(*(self.xy[f[t]] - places[t]).T) * np.cos(off[t]) >= self.tops.near + margin
+        return ok
+
     def seen(self, shots):
         """shots (k x 4): x, y, direction and field of view of every picture -> per facet: number of pictures, smallest and largest slant."""
         n = len(self.xy)
@@ -206,7 +263,10 @@ class ViewMap:
         s = np.asarray(shots, float).reshape(-1, 4)
         if len(s) and n:
             i, f, slant, bearing = self.visible(s[:, :2])
-            ok = np.abs(wrap(bearing - s[i, 2])) <= s[i, 3] / 2
+            ok = np.zeros(len(f), bool)
+            for fov in np.unique(s[:, 3]):
+                k = np.flatnonzero(s[i, 3] == fov)
+                ok[k] = self.framed(s[i[k], :2], f[k], wrap(bearing[k] - s[i[k], 2]), fov / 2)
             np.add.at(count, f[ok], 1)
             np.minimum.at(lo, f[ok], slant[ok])
             np.maximum.at(hi, f[ok], slant[ok])
@@ -363,7 +423,7 @@ class Wanted:
         f, slant = self._shows(shot)
         count, lo, hi = (v[f] for v in self.state)
         beside = (slant < lo - SAVE_SIDE) | (slant > hi + SAVE_SIDE)
-        narrow = ~self.vm.floor[f] & (np.where(count > 0, hi - lo, 0.0) < self.vm.rule.spread)
+        narrow = ~(self.vm.floor | self.vm.top)[f] & (np.where(count > 0, hi - lo, 0.0) < self.vm.rule.spread)
         return f[(count < self.vm.need[f]) | (narrow & beside)]
 
     def saved(self, shot):
@@ -378,7 +438,7 @@ class Wanted:
     def _shows(self, shot):
         x, y, yaw, fov = shot
         _, f, slant, bearing = self.vm.visible([(x, y)])
-        ok = np.abs(wrap(bearing - yaw)) <= fov / 2
+        ok = self.vm.framed(np.full((len(f), 2), (x, y)), f, wrap(bearing - yaw), fov / 2)
         return f[ok], slant[ok]
 
 
@@ -425,10 +485,12 @@ class BestView:
         self.wanted.saved(best[1])
 
 
-def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: float = MIN_GAIN['needed']):
+def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: float = MIN_GAIN['needed'],
+         top_worth: float = 1.0):
     """What is missing and the best places to go. Returns (offers, state): offers [{x, y, yaw, gain, at}], the best first, at least AWAY_M
     apart, each counted without what the ones before it will add; state {facets, possible, ready, left}.
     soon: photos that robots are on their way to take: they count as taken for the offers, not for the state. least: facets a place must add.
+    top_worth: facets that the top of an outer wall counts like.
     state['aisles']: every narrow aisle [{x, y, yaw, gain, at, from [x, y], via [x, y], open}], in at 'from', over 'via', out at (x, y); open: a part of
     the way or its end is not known yet, (x, y) is via, as far as it is known. Those worth it are offers too. Both directions are listed."""
     count, lo, hi = vm.seen(shots)
@@ -437,14 +499,16 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: fl
     i, f, slant, bearing = vm.visible(spots)
     n, step, leave = len(vm.xy), 2 * math.pi / HEADINGS, vm.can_leave(spots)
 
-    def headings(bearing):
-        """Per camera and heading step: the robot's heading (bin) with which this bearing is in the picture."""
+    def headings(i, f, bearing):
+        """Per camera and heading step: which of these pairs of place and facet are in the picture, and the robot's heading (bin) for each."""
         for cam in cameras:
             k, mid = int((cam.fov / 2 - EDGE) / step), np.round((bearing - cam.yaw) / step).astype(int)
-            yield from ((mid + j) % HEADINGS for j in range(-k, k + 1))
+            for h in (mid + j for j in range(-k, k + 1)):
+                ok = np.flatnonzero(vm.framed(spots[i], f, wrap(bearing - cam.yaw - h * step), math.pi, TOP_MARGIN_M))
+                yield ok, h[ok] % HEADINGS
     able = np.zeros(len(i), bool)
-    for h in headings(bearing):
-        able |= leave[i, h]
+    for k, h in headings(i, f, bearing):
+        able[k] |= leave[i[k], h]
     i, f, slant, bearing = i[able], f[able], slant[able], bearing[able]
     c2, lo2, hi2 = np.zeros(n, int), np.full(n, np.inf), np.full(n, -np.inf)
     np.add.at(c2, f, 1)
@@ -452,10 +516,10 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: fl
     np.maximum.at(hi2, f, slant)
     aisles = []
     for q in vm.aisles():
-        _, g, a, b = vm.visible(q.way)
+        k, g, a, b = vm.visible(q.way)
         inside = np.zeros(len(g), bool)
         for cam in cameras:
-            inside |= np.abs(wrap(b - q.yaw - cam.yaw)) <= cam.fov / 2 - EDGE
+            inside |= vm.framed(q.way[k], g, wrap(b - q.yaw - cam.yaw), cam.fov / 2 - EDGE)
         np.add.at(c2, g[inside], 1)
         np.minimum.at(lo2, g[inside], a[inside])
         np.maximum.at(hi2, g[inside], a[inside])
@@ -470,8 +534,9 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: fl
     # a look helps a facet that lacks pictures, or that would then be seen from a new side
     new_side = (count[f] == 0) | (slant < lo[f] - NEW_SIDE) | (slant > hi[f] + NEW_SIDE)
     use = can[f] & ~have[f] & (new_side | (count[f] < vm.need[f]))
-    i, f, bearing, worth = i[use], f[use], bearing[use], np.where(new_side[use], 1.0, 0.4) * np.where(vm.floor[f[use]], FLOOR_WORTH, 1)
-    alive, offers, hits = np.ones(len(spots), bool), [], list(headings(bearing))
+    kind = np.where(vm.floor, FLOOR_WORTH, np.where(vm.top, top_worth, 1.0))
+    i, f, bearing, worth = i[use], f[use], bearing[use], np.where(new_side[use], 1.0, 0.4) * kind[f[use]]
+    alive, offers, hits = np.ones(len(spots), bool), [], list(headings(i, f, bearing))
     asked = can & ~have                                             # facets that no offer takes care of yet
     for q, g in aisles:
         g = g[can[g] & ~have[g]]
@@ -487,14 +552,13 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: fl
     worth = np.where(asked[f], worth, 0.0)
     size = len(spots) * HEADINGS
     while len(offers) < most and len(spots) and hits:
-        gain = sum(np.bincount(i * HEADINGS + h, worth, size) for h in hits).reshape(len(spots), HEADINGS)
+        gain = sum(np.bincount(i[k] * HEADINGS + h, worth[k], size) for k, h in hits).reshape(len(spots), HEADINGS)
         gain[~alive] = 0.0
         gain[~leave] = 0.0
         p, h = np.unravel_index(int(gain.argmax()), gain.shape)
         if gain[p, h] < least:
             break
-        mine = i == p
-        got = np.unique(np.concatenate([f[mine & (b == h)] for b in hits]))
+        got = np.unique(np.concatenate([f[k[(i[k] == p) & (b == h)]] for k, b in hits]))
         offers.append({'x': round(float(spots[p, 0]), 3), 'y': round(float(spots[p, 1]), 3),
                        'yaw': round(float(wrap(h * step)), 4), 'gain': round(float(gain[p, h]), 1),
                        'at': [round(float(v), 2) for v in vm.xy[got].mean(0)]})

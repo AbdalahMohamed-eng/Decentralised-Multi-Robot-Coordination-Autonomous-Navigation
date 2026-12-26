@@ -449,9 +449,13 @@ What each team topic means is in [ROS_TOPICS.md](../ROS_TOPICS.md). Nodes of Nav
 |---|---|
 | camera_yaws | `[0.0]` |
 | camera_fovs | `[1.0]` |
+| save_rule | `'all'` |
+| camera_up_deg | `0.0` |
+| camera_z | `0.35` |
+| wall_height_m | `0.0` |
+| image | `[640, 400]` |
 | out_dir | `''` |
 | sides | `views.STANDARD` |
-| save_rule | `'all'` |
 | offers | `40` |
 | map_topic | `'/map_planning'` |
 

@@ -21,7 +21,7 @@ A topic change updates this file and every consumer in the same commit.
 | `/team/result` | String | mapping_explorer | allocator, coordinator, band_leader, division_leader, view_planner | one per goal |
 | `/team/pictures` | String | picture_recorder | view_planner, picture_recorder of the other robots | `pictures:=true`: one per saved picture: robot, camera, x, y, yaw, fov |
 | `/team/views` | String | view_planner | frontier_allocator | places where pictures are missing, and how many pieces are finished; a place with `from` [x, y] is a narrow aisle that is driven through from there over `via` [x, y]; `open` true: its other end is not seen yet. `aisles` lists all narrow aisles, also those not worth a drive |
-| `/team/view_markers` | MarkerArray | view_planner | RViz | green: finished, orange: pictures missing |
+| `/team/view_markers` | MarkerArray | view_planner | RViz | green: finished, orange: pictures missing; 1.2 m above the others: the tops of the outer walls |
 | `/team/route_request`, `/team/route_release` | String | mapping_explorer | route_reservation | |
 | `/team/route_reply` | String | route_reservation | mapping_explorer | |
 | `/team/wall_direction` | geometry_msgs/Vector3Stamped | wheel_gyro_odometry (each camera robot) | wheel_gyro_odometry of the others | 1 Hz; `frame_id` robot, `x` direction of the walls in the map [rad] as this robot has measured it itself, `y` its standard deviation [rad]; all robots use the weighted mean |

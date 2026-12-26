@@ -48,6 +48,12 @@ at the other, with photos on the way. One drive is enough, and never two robots 
 
 **A square of floor** without a photo counts like two pieces of wall, so four of them are worth a short trip (two with the old rule).
 
+**The tops of the outer walls.** The camera is 0.35 m above the floor and looks 15 degrees up: it sees a wall up to 5 m only from 4.5 m away. So every piece of an outer wall also needs one photo from 4.5 to 6 m
+(farther away the measured depth is not used any more). The planner works these distances out from the camera and from `wall_height_m` (standard 5 m; enter the height of the real hall, 0 switches it off). Most tops
+are photographed in passing; a robot drives only for 2 m of wall or more that are still missing, and for 4 m or more while the team still explores, because
+teammates will pass there anyway. Offline this brought the high walls of the factory from 84 to 91 % and cost about 20 s. What stands inside the hall is not covered: the flat map does not say how high it is. In RViz these
+points float 1.2 m above the others.
+
 **Gaps between things.** Some small places are given up although nobody has looked into them, because every look went past them (`n7_ware2` and `n7_ware_v1`: 1.3 m2 between the pallets).
 When a robot has nothing left to explore it looks into such a gap once, before it takes photos: from a place that has most of the unknown floor in view, turned to its middle. Then it creeps on
 0.7 m, because the map takes in a new picture only after 0.5 m of way. Not beside a narrow aisle (one robot drives through) and not farther than 20 m.

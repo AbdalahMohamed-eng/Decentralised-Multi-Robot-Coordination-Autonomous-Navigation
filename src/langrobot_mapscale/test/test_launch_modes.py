@@ -347,6 +347,10 @@ def test_pictures_on_a_physical_robot_with_and_without_depth(monkeypatch):
     for rule in ('all', 'needed'):                                             # both programs know whether photos taken in passing are kept
         assert params_of(monkeypatch, 'view_planner.py', mode='station', sensor='rgbd_mast', pictures='true', picture_rule=rule)[0]['save_rule'] == rule
     assert p['hold_s'] == 2.0 and params_of(monkeypatch, 'picture_recorder.py', picture_hold_s='0', **kw)[0]['hold_s'] == 0.0
+    station = dict(mode='station', sensor='d455_mast', pictures='true')           # what views.tops needs to know how far a robot must stand back
+    q, = params_of(monkeypatch, 'view_planner.py', **station)
+    assert (q['wall_height_m'], q['camera_z'], q['camera_up_deg'], q['image']) == (5.0, 0.35, 15.0, [640, 400])
+    assert params_of(monkeypatch, 'view_planner.py', wall_height_m='0', **station)[0]['wall_height_m'] == 0.0
     p, = params_of(monkeypatch, 'picture_recorder.py', picture_depth='true', **kw)
     assert p['save_depth'] is True
 
