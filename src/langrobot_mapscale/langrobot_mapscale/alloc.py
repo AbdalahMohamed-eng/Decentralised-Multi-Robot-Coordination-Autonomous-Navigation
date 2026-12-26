@@ -673,6 +673,20 @@ def way_of_nearest_mate(place, robot, poses, goals, skip=()):
     return min(ways, default=math.inf)
 
 
+class Movement:
+    """How long has a robot stood where it is? (MOVED_M: less is the drift of its position)"""
+
+    def __init__(self):
+        self.since = {}                          # robot -> (x, y, time) when it was last seen somewhere else
+
+    def add(self, robot, x, y, now):
+        if robot not in self.since or math.dist(self.since[robot][:2], (x, y)) > MOVED_M:
+            self.since[robot] = (x, y, now)
+
+    def still_s(self, robot, now) -> float:
+        return now - self.since[robot][2] if robot in self.since else math.inf
+
+
 class DrivenFloor:
     """Which robot drove over which square of floor (SQUARE_M, as the overlap is measured: eval/mission_metrics.py)."""
 

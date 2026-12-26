@@ -4,7 +4,9 @@ import json
 import math
 import os
 import sys
+import types
 
+import numpy as np
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -375,3 +377,26 @@ def test_refusals_of_a_robot_that_could_not_go_anywhere_do_not_count(tmp_path):
     a.check_team(now)
     assert a.health.unavailable == {robot: 'unfit'}
     assert max(a.view_tries.values()) == 0 and a.spent.looks(lambda c: True) == 0.0
+
+
+def test_a_waiting_robot_leaves_a_place_to_the_teammate_that_is_on_its_way(tmp_path):
+    """After 15 s without a goal a robot took any place, also one that a teammate had next in its plan and was driving to. n7_fact_dc3 (Gazebo 2026-12-26):
+    6 such goals, 95 of 521 m; offline up to 162 of 388 m, most of it over floor that was driven already. The rule was meant for a teammate that is stuck."""
+    fastsim = pytest.importorskip('fastsim')
+    a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    waits, drives = a.names
+    fm = types.SimpleNamespace(frontiers=[types.SimpleNamespace(centroid=(10.0, 5.0))], gain_m2=[5.0])
+    a.poses = {waits: (1.0, 5.0, 0.0), drives: (8.0, 5.0, 0.0)}
+    a.ways = lambda fm: types.SimpleNamespace(between=lambda p: np.array([[math.dist(q, r) for r in p] for q in p]))
+    place = {waits: {0: (9.0, (10.0, 5.0, 0.0))}}
+
+    def goes(now, x):
+        a.movement.add(drives, x, 5.0, now)
+        return bool(a.first_of_tours([waits], place, fm, None, now)[waits])
+    a.withheld = {}
+    assert not goes(0.0, 6.0) and not goes(10.0, 7.0) and not goes(20.0, 8.0), 'the teammate drives: it will be there'
+    assert not goes(30.0, 8.0) and goes(36.0, 8.0), 'it has stood for 15 s: perhaps it is stuck'
+    a.withheld, a.movement.since = {}, {}
+    assert [goes(t, 0.1 * t) for t in (0.0, 45.0, 89.0, 91.0)] == [False, False, False, True], 'nobody waits for ever'
+    a.withheld, a.movement.since, a.finished = {}, {}, 60.0
+    assert [goes(t, 0.1 * t) for t in (0.0, 91.0, 149.0, 151.0)] == [False, False, False, True], 'the team still finishes places: no reason to drive 22 m'

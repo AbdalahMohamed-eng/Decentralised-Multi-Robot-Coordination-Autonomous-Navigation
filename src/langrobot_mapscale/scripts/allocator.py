@@ -87,6 +87,7 @@ PASS_REST_M = 1.0              # [m] rests of unknown floor this close to a narr
 PASS_LOOKS = 2.0               # looks into a narrow aisle from outside, one from each end; what is unknown then, however long, is left to the drive through it.
 #                                n7_fast2 2026-12-24: 1.7 to 4.2 m long rests there, 9 goals after the second look, the last 226 s of the mission
 TOUR_LEAVE_S = 15.0            # PROVISIONAL [s] a free robot leaves the places to the teammates that are nearer for so long; one of them may be stuck
+TOUR_LAST_S = 90.0             # [s] ... and those of a teammate that drives, unless the whole team has finished nothing for so long
 MAP_LAG_S = 4.0                # [s] from an arrival to a merged map with what was seen there: slam_toolbox writes its map every 2 s, the merger every 1 s
 GAP_WAY_M = 20.0               # [m] cost of a look into a gap at most. Those that n7_ware2 and n7_ware_v1 lacked cost 5 to 10 m
 GAP_PER_TICK = 1               # robots that are ranked for the gaps per tick
@@ -218,7 +219,7 @@ class Allocator(Node):
         self.failed_at = {}             # robot -> (x, y) where its last goal failed (forgive)
         self.nudge_ids, self.idle_ticks, self.nudges_left = {}, {}, {}
         # picture round (view_planner.py): claim id -> place key; place key -> goals given for it; ticks without other work
-        self.driven = alloc.DrivenFloor()
+        self.driven, self.movement = alloc.DrivenFloor(), alloc.Movement()
         self.view_ids, self.view_tries, self.view_wait, self.view_left = {}, {}, {}, {}
         self.passing, self.passed = {}, []               # robot -> alloc.AislePass until it is out again; (offer, tries, not before) of the aisles
         self.views, self.view_over, self.view_mark, self.view_since, self.view_last = None, None, (0, 0), None, -1e9
@@ -238,6 +239,7 @@ class Allocator(Node):
         self.gone = {}                  # claim id -> ticks in a row that its frontier was not there (call_off)
         self.joint = bool(d('joint_tours', False).value)             # goals from joint tours (tours.py)
         self.quick = bool(d('quick_goals', False).value)             # robots ask for a goal before the map shows what they see: seen_soon
+        self.finished = 0.0                              # when a robot last finished a goal
         self.withheld, self.photo_wait = {}, {}                      # robot -> since when it has got no place to explore, to photograph
         self.no_tour = None                                          # since when no photo place is worth its way for anybody, all standing
         self.photo_vain = {}                                         # (robot, photo place) -> when it was planned and no way was found
@@ -381,6 +383,7 @@ class Allocator(Node):
         d = json.loads(msg.data)
         self.poses[d['robot']] = (d['x'], d['y'], d['yaw'])
         self.driven.add(d['robot'], d['x'], d['y'])
+        self.movement.add(d['robot'], d['x'], d['y'], self.now())
         if d['robot'] in self.passing:
             self.passing[d['robot']].at(self.poses[d['robot']])
         self.health.on_heard(d['robot'], self.now())
@@ -499,6 +502,7 @@ class Allocator(Node):
             self.sup.on_nav_result(claim.goal, key, result)
             self.looked_at.add(tuple(key))
             self.blacklist.clear(robot)
+            self.finished = self.now()
         else:
             # a refusal (REJECTED) is a result of this robot at this place, not a fault of the team
             blocked = self.strategy == 'sector_division' and result == 'BLOCKED'
@@ -879,7 +883,8 @@ class Allocator(Node):
 
     def first_of_tours(self, idle, cands, fm, gains, now):
         """cands with only the first place of each free robot's tour (tours.share). A robot whose tour is empty gets none: a teammate comes past there anyway.
-        After TOUR_LEAVE_S without a goal it is given one as before."""
+        After TOUR_LEAVE_S without a goal it is given one, but not a place of a teammate that moves: that one will be there. n7_fact_dc3 2026-12-26: 95 of
+        521 m were such goals. When nobody has finished anything for TOUR_LAST_S it may take any."""
         gains = fm.gain_m2 if gains is None else gains
         ids = sorted({i for c in cands.values() for i in c}, key=lambda i: (-gains[i], i))
         spots, heads = {}, []                           # frontiers this near belong to one claim: one place to go to
@@ -911,8 +916,11 @@ class Allocator(Node):
             if first is not None:
                 out[r] = {first: cands[r][first]}
                 self.withheld.pop(r, None)
-            elif now - self.withheld.setdefault(r, now) < TOUR_LEAVE_S:
+            elif (waits := now - self.withheld.setdefault(r, now)) < TOUR_LEAVE_S:
                 out[r] = {}
+            elif min(waits, now - self.finished) < TOUR_LAST_S:
+                theirs = {i for b, t in plan.items() if self.movement.still_s(b, now) < TOUR_LEAVE_S for k in t for i in spots[heads[k]]}
+                out[r] = {i: c for i, c in cands[r].items() if i not in theirs}
         self.counts['tour_plans'] = self.counts.get('tour_plans', 0) + 1
         self.note(event='tours', plan={r: [[round(v, 1) for v in place[k]] for k in t] for r, t in plan.items() if t}, withheld=sorted(self.withheld))
         return out
