@@ -228,6 +228,25 @@ def test_the_round_ends_when_every_robot_was_asked_and_none_can(tmp_path):
     assert a.view_over == 'nobody can reach the rest'
 
 
+def test_the_round_ends_soon_when_nobody_has_anything_to_do(tmp_path):
+    """n7_fact_dc3, n7_fast3, n7_ware2, n7_ware_v1 (Gazebo 2026-12-25 and 26): after the last frontier nobody moved for 7, 20, 17 and 30 s."""
+    fastsim = pytest.importorskip('fastsim')
+    a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--out', str(tmp_path)])).allocator
+    a.open_views, a.registry.claims, a.no_tour, a.gaps_left = lambda: [('key', {})], {}, None, 0
+
+    def over(t, seen):
+        a.views = dict(ready=0, possible=9, facets=0, pictures=0, offers=[], t=seen, heard=seen)
+        a.report = {'candidates': 0, 'all_done': True}
+        a.view_report(False, t)
+        return a.view_over
+    assert not over(1.0, 1.0) and not over(6.0, 6.0), 'somebody may still take a place'
+    assert not over(8.0, 4.0), 'the list does not know yet what was seen last'
+    a.gaps_left, a.gap_asked = 1, {r: 0.5 for r in a.names}
+    assert not over(9.0, 8.0), 'nobody was asked for the gap since then'
+    a.gap_asked = {r: 9.0 for r in a.names}
+    assert over(10.0, 8.0) == 'nobody has anything to do'
+
+
 def test_a_gap_that_was_given_up_gets_one_look_into_it(tmp_path):
     """n7_ware2 and n7_ware_v1 (Gazebo 2026-12-25): 1.3 m2 between the pallets was given up after looks past it."""
     fastsim = pytest.importorskip('fastsim')

@@ -892,7 +892,8 @@ def test_the_round_ends_when_no_place_is_worth_its_way_for_anybody(allocator_mod
     """Offline missions 2026-12-25: for the last 20 to 50 s most robots stood while places were left that no tour wanted."""
     me = SimpleNamespace(joint=joint, no_tour=11.0, quiet=None, view_none={}, view_since=None, view_stuck=None, view_over=None,
                          view_mark=(90, 0), view_gained=10.0, registry=SimpleNamespace(claims={'robot1': 1} if driving else {}), passing={},
-                         open_views=lambda: [1], nobody_can=lambda: False, gaps_left=0, names=['robot1', 'robot2'], view_slow=30.0,
+                         open_views=lambda: [1], nobody_can=lambda: False, nothing_taken=lambda now: False, gaps_left=0,
+                         names=['robot1', 'robot2'], view_slow=30.0,
                          view_time=600.0, view_last=0.0, note=lambda **k: None, elapsed=lambda now: now,
                          get_logger=lambda: SimpleNamespace(info=lambda t: None), counts={'view_results': {}})
     ended = None

@@ -113,6 +113,8 @@ VIEW_NEAR_FACETS = 12          # only when this many facets (3 m of outline) wai
 VIEW_RUN_UPS = 2               # per place and direction: a robot that stands there but looks elsewhere drives away first (alloc.run_up_goal)
 CREPT_NEAR_M = 1.5             # [m] a robot that has to creep away again so near is still in the way (n7_ware2 2026-12-25: 0.5 m back, then 120 s in the aisle)
 VIEW_REST_S = 5.0              # [s] the round is over and nobody has a goal: the mission ends after so long (15 s until 2026-12-25)
+VIEW_QUIET_S = 6.0             # [s] nobody has a goal, and nobody took one of the places or gaps that are left: the round ends. After the last frontier the
+#                                robots of n7_fact_dc3, n7_fast3, n7_ware2 and n7_ware_v1 (Gazebo) stood for 7, 20, 17 and 30 s until it ended
 VIEW_STUCK_S = 15.0            # [s] places are left, nobody drives, nobody can reach one that is worth its way: the round ends (sooner with nobody_can).
 #                                All robots are asked 3 times in that time, with 5 lists of views.py. Until 2026-12-25 30 s: every mission ended with it
 VIEWS_SILENT_S = 30.0          # [s] no word from view_planner.py for so long: the mission ends without it
@@ -1477,6 +1479,8 @@ class Allocator(Node):
             elif self.joint and self.quiet is not None and self.no_tour is not None and self.view_since is not None and not self.gaps_left \
                     and v['t'] - max(self.quiet, self.no_tour) > MAP_LAG_S:
                 self.view_over = 'not worth the way'
+            elif self.nothing_taken(now):
+                self.view_over = 'nobody has anything to do'
             elif done - self.view_mark[1] >= VIEW_STALL_GOALS * len(self.names):
                 self.view_over = 'no progress'
             elif self.view_since is not None and now - max(self.view_since, self.view_gained) > self.view_slow and not self.passing:
@@ -1543,6 +1547,13 @@ class Allocator(Node):
     def nobody_can(self) -> bool:
         """Every robot was asked since the last goal ended, with a list of places that knows the last picture, and none can reach one."""
         return all(r in self.view_none for r in self.names if r not in self.health.unavailable)
+
+    def nothing_taken(self, now) -> bool:
+        """Nobody has had a goal for VIEW_QUIET_S although the list of places knows what was seen last, and every robot was asked for the gaps."""
+        if self.quiet is None or self.view_since is None or self.views is None:
+            return False
+        asked = not self.gaps_left or all(self.gap_asked.get(r, -math.inf) >= self.quiet for r in self.names if r not in self.health.unavailable)
+        return asked and now - self.quiet > VIEW_QUIET_S and self.views['t'] - self.quiet > MAP_LAG_S
 
     def nobody_explores(self) -> bool:
         """There is unknown floor, but none that a robot can go to: nobody is on the way to any, and the free robots have found nothing for
