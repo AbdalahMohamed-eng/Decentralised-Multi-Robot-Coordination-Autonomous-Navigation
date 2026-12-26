@@ -2217,6 +2217,16 @@ without a path, the last trip with nobody, a looking and an exploring teammate a
 
 Not covered: Gazebo; other formations and halls.
 
+## 5ct. n7_ware_v4, the Gazebo run for 5cr and 5cs — ABORTED, NO RESULT: the battery of the computer was empty (2026-12-26)
+
+Command: `START_TRIES=0 ./langrobot explore --robots 7 --distance 1 --formation v --world warehouse --sensor d455 --pictures --time 900 --name n7_ware_v4`, clean_dev commit 5d0d50f, clean tree, started 23:12, headless.
+Evidence: `validation_logs/20261226/sector_division/n7_ware_v4` (ABORTED.txt; the folder is kept).
+
+The charger was not connected since about 22:30 (87 % at 22:36, 5 % at 23:38), and at 23:41 the computer shut down, 198 simulated seconds into the mission. Load, memory and the run lock were checked before the start, the power supply was not.
+
+Until then the run was like `n7_ware_v3` at the same second: 429 and 430 m2 known, 252 and 250 m driven by all robots, 1427 and 1425 finished pieces, no crashed program. **This says nothing about the corrections of 5cr and 5cs:** in
+`n7_ware_v3` the time was lost after that, from 207 s on. A repeated run gets a new name.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.

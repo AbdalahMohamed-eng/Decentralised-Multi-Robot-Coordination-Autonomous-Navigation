@@ -37,7 +37,7 @@ pictures.
 
 ## What did not run in Gazebo
 
-- The corrections of the slow end (5cr, 5cs).
+- The corrections of the slow end (5cr, 5cs). The run for them, `n7_ware_v4`, was aborted after 198 s because the battery of the computer was empty (5ct); it has no result.
 - The present code in the factory with another formation than the double column, and in the warehouse with another one than the V.
 - A second run of any condition: there is no spread yet.
 - A failed or silent robot together with the present code: offline only.
@@ -76,7 +76,7 @@ pictures.
 ~/ackermann_ws/clean_dev/langrobot replay n7_fact_dc4 --speed 4
 ```
 
-2. With the owner's yes: one Gazebo run in the warehouse with the V start, compared with `n7_ware_v3`, for the corrections of 5cr and 5cs. What to look at: the time after 99.7 % of the floor are known (48 s before), and `DECLINED`
+2. With the owner's yes: one Gazebo run in the warehouse with the V start, compared with `n7_ware_v3`, for the corrections of 5cr and 5cs. Connect the charger first: `n7_ware_v4` was lost without it. What to look at: the time after 99.7 % of the floor are known (48 s before), and `DECLINED`
    in `allocation.jsonl`.
 
 **No Gazebo run starts without telling the owner first.**
