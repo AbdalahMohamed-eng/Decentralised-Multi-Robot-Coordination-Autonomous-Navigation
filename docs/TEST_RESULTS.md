@@ -2177,6 +2177,46 @@ corrected:** it needs a higher camera, or it stays open in the model. No points 
 
 Tests on this code, 2026-12-26: langrobot_mapscale 900, langrobot_formation 380, langrobot_depth3d 75, langrobot_cli 56, all passed; `ruff check .` clean. Not covered: Gazebo, the owner's look in RViz, a real robot.
 
+## 5cs. The last photo trips and the closed aisle of n7_ware_v3: corrected — PLANNED (offline), NOT RUN IN GAZEBO (2026-12-26)
+
+Evidence: `validation_logs/20261226/end_study` (README with the decision rule, written before any result; `src_S` the code of 5cr, `src_Y` this code, `missions/S_*` and `Y_*` with the starts 6 to 10, `newpairs.py`).
+
+**Two causes of lost time in the recorded data of `n7_ware_v3`:**
+
+- **A closed aisle.** robot4 stood in a narrow aisle and got the goal (12.13, -0.88) at 207, 222 and 237 s. The planner found no path each time. The aisle was closed for the team until 252 s, and robot6 drove 20.6 m round the racks instead of
+  10 m through it (the detour of 5cr). Five more robots in one other Gazebo run and three offline missions had the same; no second or third try found a path.
+- **A last trip for almost nothing.** Everything was done at 275 s; robot2 then drove 19 s for 8 pieces of 1737. It was free since 252 s, but the place was offered only after the last look into a gap.
+
+**Corrections:**
+
+1. A robot in an aisle does not get a goal again to which no path led (within 0.5 m). When the newest map shows no other one, the aisle is free at once (`alloc.AislePass.closed`).
+2. When nobody explores any more, a photo trip must end before the last other job, or bring enough for the time by which the mission becomes longer: 1 % of all pieces per 30 s, all robots together. That is the limit that already ended the
+   round, no new number (`tours.worth_going_on`).
+3. Looks into gaps say what they are (`kind: look`), so the last photo places are offered while they still go on. Alone this made ten missions 5 s longer (5cr); together with 2 it does not.
+
+**Ten starts that nobody had looked at before** (`eval/fastsim.py`, five in the factory with the double column, five in the warehouse with the V), each with the code of 5cr and with this code:
+
+| | Before | Now | Difference, mean +- sd |
+|---|---|---|---|
+| Mission | 293.1 s | **280.8 s** | -12.3 +- 13.6 s |
+| Way of all robots | 304.6 m | 301.1 m | -3.5 +- 5.7 m |
+| Floor squares driven by two or more robots | 10.6 % | 9.8 % | -0.8 +- 1.2 |
+| Floor mapped | 98.27 % | 98.31 % | +0.04 +- 0.10 |
+| Photo trips | 10.1 | 10.5 | +0.4 +- 1.2 |
+| Pieces finished, of the possible ones | 94.98 % | 95.13 % | +0.15 +- 0.69 |
+| Contacts | 0 | 0 | 0 |
+
+- Single starts: factory 6 to 10: -28, -20, 0, +1, -13 s; warehouse 6 to 10: -15, +8, -34, -19, -3 s. Factory 7 lost 0.8 points of finished pieces, the most of all.
+- The rule set before was: on average shorter, no contact, not less floor (0.05 points), at most 1 % fewer pieces. It is met, so the corrections are adopted. They were compared together; what each of them brings alone is not known.
+- A goal in an aisle was repeated after "no path" four times in the ten missions before and never now.
+- The first version left out robots instead of places. The unit test of the end of the round failed with it: a free robot could not take the place of a stuck teammate any more. It was replaced after three of its ten missions; the reason was the
+  test, not the results (README).
+
+Tests on this code, 2026-12-26: langrobot_mapscale 906, langrobot_formation 380, langrobot_depth3d 75, langrobot_cli 56, all passed; `ruff check .` clean. New, with the numbers of the recorded run, and failing with the code before: the goal
+without a path, the last trip with nobody, a looking and an exploring teammate at work, looks not counted as exploring.
+
+Not covered: Gazebo; other formations and halls.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.

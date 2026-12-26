@@ -4,7 +4,7 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 
 - **Code:** local branch `claude/complete-project` (worktree `~/ackermann_ws/clean_dev`).
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git.
-- **On GitHub:** `feature/2d-to-3d` has everything up to 5cr, pushed on 2026-12-26. `main` is unchanged. Commit numbers in the documents are those of the local branch; on GitHub the same commits have other numbers,
+- **On GitHub:** `feature/2d-to-3d` has everything up to 5cr, pushed on 2026-12-26. 5cs is only on this computer. `main` is unchanged. Commit numbers in the documents are those of the local branch; on GitHub the same commits have other numbers,
   because `CLAUDE.md` is not there. Only on this computer: `claude/last-look-rule` (the trials of 5co and 5cp).
 
 ## Done last
@@ -19,6 +19,7 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 | The late last look of `n7_fact_dc4`: after the exploration the nearest free robot is asked first | 5co, 5cp | in `n7_ware_v3`, which neither confirms nor refutes it |
 | The 3 m check forgets a goal that was called off; before, it reported a breach that was none | 5cq | tested |
 | A robot gives a look or a photo place back before it moves when its own way is more than 5 m longer than counted | 5cr | offline only |
+| No second try to a place in an aisle to which no path leads; the last photo trips must be worth the time of the team | 5cs | offline only: ten new starts 293 -> 281 s |
 | New measure: two robot maps laid on each other (`robot_maps_agree`); the old one reported disagreements that were none | 5cr | tested on 13 recorded runs |
 | The unit tests have a ROS network of their own; before, they held the swarm of a running simulation | 5co | tested |
 
@@ -36,7 +37,7 @@ pictures.
 
 ## What did not run in Gazebo
 
-- The correction of the slow end (5cr).
+- The corrections of the slow end (5cr, 5cs).
 - The present code in the factory with another formation than the double column, and in the warehouse with another one than the V.
 - A second run of any condition: there is no spread yet.
 - A failed or silent robot together with the present code: offline only.
@@ -46,8 +47,8 @@ pictures.
 
 1. **High things inside the hall:** the outer walls are solved (5cn), racks higher than 3.5 m are not (77 % on a photo in the factory): the flat map does not know how high something is. The depth
    pictures would tell.
-2. **Slow end in the warehouse:** the last 48 s of `n7_ware_v3` showed almost nothing new, for two reasons (5cr). The look that was 22 m away instead of 10 m is corrected, offline only. The last photo trip (19 s) is not: the photo
-   planner takes looks into gaps for exploring and offers it too late. Telling them apart made ten offline missions 5 s longer on average, so it was left out (`end_study/rule2_not_adopted.patch`).
+2. **Slow end in the warehouse:** the last 48 s of `n7_ware_v3` showed almost nothing new, for two reasons (5cr). The look that was 22 m away instead of 10 m is corrected, offline only. The last photo trip (19 s) and
+   the closed aisle that caused the long way are corrected too (5cs), offline only.
 3. **Real robot:** the choice of photos needs the saved depth (`picture_depth:=true`), and copying only the chosen photos from the robots is not built.
 4. **Two small defects in the code:** when the leader fails early the fixed areas stay; an extra photo trip that is no longer needed is sometimes not cancelled.
 5. **Starts:** which program left its message box behind in `n7_fact_dc2`, and why all seven SLAM programs refused their scans there, is not known. Station and robots started separately on one computer can still
@@ -75,7 +76,7 @@ pictures.
 ~/ackermann_ws/clean_dev/langrobot replay n7_fact_dc4 --speed 4
 ```
 
-2. With the owner's yes: one Gazebo run in the warehouse with the V start, compared with `n7_ware_v3`, for the correction of 5cr. What to look at: the time after 99.7 % of the floor are known (48 s before), and `DECLINED`
+2. With the owner's yes: one Gazebo run in the warehouse with the V start, compared with `n7_ware_v3`, for the corrections of 5cr and 5cs. What to look at: the time after 99.7 % of the floor are known (48 s before), and `DECLINED`
    in `allocation.jsonl`.
 
 **No Gazebo run starts without telling the owner first.**
