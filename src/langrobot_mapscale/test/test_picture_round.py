@@ -26,10 +26,11 @@ def mission(tmp_path, silent=False, extra=()):
     return out, [json.loads(line) for line in open(tmp_path / 'allocation.jsonl')]
 
 
-def test_every_object_is_photographed_and_the_mission_ends(tmp_path):
-    out, log = mission(tmp_path)
+@pytest.mark.parametrize('rule, share', [('needed', 0.95), ('all', 0.90)])        # all: small rests are left on purpose (views.MIN_GAIN)
+def test_every_object_is_photographed_and_the_mission_ends(tmp_path, rule, share):
+    out, log = mission(tmp_path, extra=['--picture-rule', rule])
     assert out['result'] == 'COMPLETED' and out['contacts'] == 0 and out['coverage_pct'] > 98
-    assert out['views']['ready'] >= 0.95 * out['views']['possible'] > 0
+    assert out['views']['ready'] >= share * out['views']['possible'] > 0 and out['views']['left'] == 0
     assert any(e['event'] == 'view_grant' for e in log)
 
 
@@ -48,7 +49,7 @@ def test_fewer_pictures_show_the_same(tmp_path):
     (tmp_path / 'a').mkdir()
     (tmp_path / 'b').mkdir()
     every, _ = mission(tmp_path / 'a', extra=['--picture-rule', 'all'])
-    needed, _ = mission(tmp_path / 'b')
+    needed, _ = mission(tmp_path / 'b', extra=['--picture-rule', 'needed'])
     assert needed['result'] == every['result'] == 'COMPLETED'
     assert needed['views']['pictures'] < 0.6 * every['views']['pictures']
     assert needed['views']['ready'] / needed['views']['possible'] > every['views']['ready'] / every['views']['possible'] - 0.03

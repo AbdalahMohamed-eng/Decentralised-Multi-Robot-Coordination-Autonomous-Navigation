@@ -146,7 +146,7 @@ The reasons and the numbers: [ADR 0010](../adr/0010-positions-from-walls-and-sho
 **Turn a recorded run into a 3D hall:**
 
 ```bash
-./langrobot to-3d my_photos
+./langrobot to-3d my_photos --source model
 ```
 
 **In your own Python program**, started with `PYTHONPATH=src/langrobot_depth3d:src/langrobot_mapscale ~/LangRobot_2d3d/env/bin/python`. `rgb` is a colour picture as

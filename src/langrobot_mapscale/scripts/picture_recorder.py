@@ -14,7 +14,7 @@ fault here cannot stop a robot.
 
 A picture is saved after step_m of driving or turn_deg of turning (pictures.Selection), with save_rule needed only when it shows a surface that is
 not photographed enough yet (views.Wanted; parameter sides: one_side | three_sides, views.RULES). Without a map for MAP_SILENT_S everything is
-saved, as with save_rule all.
+saved, as with save_rule all. The rule is written into camera.json: with all, the converter chooses the photos that are enough (langrobot_depth3d/choose.py).
 A picture waits at most WAIT_S for its position and is then left out and counted. At most max_rate_hz pictures a second are looked at.
 Writing stops when the disk has less than min_free_gb left.
 With camera_info every picture is brought into the shape of the simulated camera before it is saved (calibration.py: image, fov), so a model that
@@ -77,6 +77,7 @@ class PictureRecorder(Node):
         self.out = os.path.join(os.path.expanduser(str(d('out_dir', '').value) or '.'), 'pictures')
         self.keys, hold = {v: pictures.Selection(step, turn) for v in self.views}, float(d('hold_s', views.HOLD_S).value)
         rule = str(d('save_rule', 'all').value)
+        self.rule = rule
         if rule not in ('needed', 'all'):
             raise ValueError(f'save_rule {rule!r}: needed or all')
         self.wanted, self.map_msg, self.map_heard, self.map_read = views.Wanted() if rule == 'needed' else None, None, None, None
@@ -265,7 +266,8 @@ class PictureRecorder(Node):
 
     def describe(self, width, height):
         """camera.json: what a model needs to know about the cameras. All robots carry the same ones."""
-        self.camera = dict(pictures.intrinsics(width, height, self.fov), fov_rad=self.fov, distortion='none', depth_unit_m=pictures.DEPTH_UNIT_M,
+        self.camera = dict(pictures.intrinsics(width, height, self.fov), save_rule=self.rule, fov_rad=self.fov, distortion='none',
+                           depth_unit_m=pictures.DEPTH_UNIT_M,
                            real_cameras={'/'.join(v): vars(c) for v, (c, _) in self.lens.items()},
                            mounts={c: {'position': list(p), 'quaternion_xyzw': list(q)} for c, (p, q) in self.mounts.items()},
                            mount_note=f'camera link (x forward, y left, z up) in {self.base}, which is on the floor',

@@ -230,7 +230,7 @@ class Sim:
             self.best = {k: views.BestView(self.wanted, s, a.picture_hold) for k, s in self.shots.items()} if self.wanted and a.picture_hold > 0 else {}
             extra.setdefault('view_round', True)
             self.planner = bus.make(load_script('view_planner').ViewPlanner, 'station', out_dir=out, map_topic='/map_planning', camera_yaws=yaws,
-                                    camera_fovs=[color['fov']] * len(yaws), sides=a.picture_sides)
+                                    camera_fovs=[color['fov']] * len(yaws), sides=a.picture_sides, save_rule=a.picture_rule)
         self.allocator = bus.make(S['allocator'].Allocator, 'station', n_robots=n, out_dir=out, strategy=a.strategy,
                                   planning_map=True, abort_blacklists_frontier=True, blacklist_expiry_s=120.0, sensor_range=self.rmax,
                                   sensor_fov=self.fov, **extra)
@@ -654,7 +654,7 @@ def parser():
     p.add_argument('--aisles', choices=('open', 'refused', 'stuck'), default='open', help='what happens in a narrow aisle: nothing special; the planner finds '
                                                                                           'no path into it; or the path follower gives up inside')
     p.add_argument('--pictures', action='store_true', help='picture cameras and the picture round, as pictures:=true')
-    p.add_argument('--picture-rule', choices=('needed', 'all'), default='needed', help='as the launch argument picture_rule')
+    p.add_argument('--picture-rule', choices=('needed', 'all'), default='all', help='as the launch argument picture_rule')
     p.add_argument('--picture-hold', type=float, default=2.0, help='[s] as the launch argument picture_hold_s')
     p.add_argument('--picture-sides', choices=['one_side', 'three_sides'], default='one_side', help='as the launch argument picture_sides')
     p.add_argument('--picture-yaws', default='', help='[deg] other directions of the picture cameras, e.g. 0 or 45,-45')

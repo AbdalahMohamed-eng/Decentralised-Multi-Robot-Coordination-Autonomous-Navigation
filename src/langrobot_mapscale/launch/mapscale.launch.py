@@ -526,7 +526,8 @@ def setup(context):
         actions.append(Node(package='langrobot_mapscale', executable='view_planner.py', name='view_planner', output='screen',
                             parameters=[dict(sim_time, out_dir=out_dir, map_topic=map_topic, sides=lc('picture_sides'),
                                              camera_yaws=[math.radians(m['yaw']) for m in prof['color']['cameras'].values()],
-                                             camera_fovs=[float(prof['color']['fov'])] * len(prof['color']['cameras']))]))
+                                             camera_fovs=[float(prof['color']['fov'])] * len(prof['color']['cameras']),
+                                             save_rule=lc('picture_rule'))]))
 
     # strategy sector_division: the rear group of the division (robots 6/7 in a 7-robot column) leaves backward at
     # t = 0 (owner 2026-12-20): their explorer's start-up drive is a reverse creep (boot_direction -1)
@@ -865,9 +866,10 @@ def generate_launch_description():
                               description="mode robot, picture_depth:=true: depth aligned to the colour picture; '' = /<robot>/color_<camera>/depth_image"),
         DeclareLaunchArgument('camera_noise', default_value='false',
                               description='simulation: the depth camera makes the errors of a real one (config/sensors.yaml, noise)'),
-        DeclareLaunchArgument('picture_rule', default_value='needed', choices=['needed', 'all'],
-                              description='pictures:=true: needed = save a picture only when it shows a surface that is not photographed from enough sides '
-                                          'yet; all = every picture after picture_step_m or picture_turn_deg, as in the runs before 2026-12-25'),
+        DeclareLaunchArgument('picture_rule', default_value='all', choices=['needed', 'all'],
+                              description='pictures:=true: all = every picture after picture_step_m or picture_turn_deg is kept on the robot and counts: '
+                                          'no trip to what it shows; the few that are enough are chosen after the drive (langrobot_depth3d/choose.py). '
+                                          'needed = the robot decides on the spot, as from 2026-12-24 to 2026-12-26'),
         DeclareLaunchArgument('picture_sides', default_value='one_side', choices=['one_side', 'three_sides'],
                               description='what a surface needs: one_side = 2 pictures from anywhere and one of every square of open floor, for a depth '
                                           'camera or a network that looks at one picture; three_sides = 3 pictures 25 deg apart, for methods that compare '

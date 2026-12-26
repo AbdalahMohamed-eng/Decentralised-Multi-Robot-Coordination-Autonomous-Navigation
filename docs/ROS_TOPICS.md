@@ -12,7 +12,7 @@ A topic change updates this file and every consumer in the same commit.
 | Topic | Type | Publisher | Subscribers | Notes |
 |---|---|---|---|---|
 | `/map` | nav_msgs/OccupancyGrid | map_merger | frontier_allocator, band_leader, team_coordinator, mapping_explorer, video_feed | latched, merged map |
-| `/map_planning` | nav_msgs/OccupancyGrid | map_merger (planning_map) | frontier_allocator, band_leader, view_planner, picture_recorder (picture_rule needed), Nav2 static layer | gap-filled copy |
+| `/map_planning` | nav_msgs/OccupancyGrid | map_merger (planning_map) | frontier_allocator, band_leader, view_planner, picture_recorder (only with picture_rule:=needed), Nav2 static layer | gap-filled copy |
 | `/team/start` | String | team_coordinator | allocator, mapping_explorer, band_leader, division_leader | latched |
 | `/team/stop` | String | team_coordinator | mapping_explorer | stop condition |
 | `/team/pose` | String | team_awareness (each robot) | allocator, coordinator, reservation, guard, leaders, free_extent, video_feed, static_frames (SLAM guard), view_planner | 5 Hz; robot, t (when it was there), x, y, yaw, slam (true: placed by its own SLAM; false: start pose or last correction, and odometry) |

@@ -13,7 +13,13 @@ A neural network looks at one colour picture and says how far away every pixel i
 ## Use
 
 ```bash
-./langrobot to-3d n7_pictures_front5
+./langrobot to-3d my_photos
+```
+
+This uses the distances that the depth camera measured (the standard since 2026-12-26: it is the exact source). The neural network, with the colour photos alone, is the way for robots without a depth camera:
+
+```bash
+./langrobot to-3d my_photos --source model
 ```
 
 The run is given by its name (in the folder `runs`) or by its folder. The result is in `<run>/hall_3d/`:
@@ -22,13 +28,37 @@ The run is given by its name (in the folder `runs`) or by its folder. The result
 |---|---|
 | `hall.ply` | the hall as coloured points; opens in MeshLab, CloudCompare or Blender |
 | `hall.png` | a picture of it from above |
+| `photos.txt` | the photos that were used |
 | `report.json` | settings, version of the network and, for a run of the simulation, how exact it is |
 
 | Option | Meaning |
 |---|---|
-| `--source sensor` | use the distances that the depth camera measured; needs no neural network |
+| `--source model` | use the neural network and the colour photos alone, not the depth camera |
 | `--every 4` | only every fourth picture: faster, less complete |
 | `--map off` | network: do not use the 2D map of the run. Without this option the map corrects the distances when `collective_map.yaml` is in the run folder |
+
+### Which photos are used
+
+The robots keep every photo they take in passing, about 1000 in a mission. The program first chooses the few that are enough (`choose.py`):
+
+1. The hall is cut into cubes of 25 cm. From the measured depth it knows which cubes every photo shows, also high up on the walls.
+2. A cube counts when at least two photos show it. What only one shows is often an error of the depth.
+3. It takes the photo that adds the most cubes, then the next one, until no photo adds 6 cubes any more. So nothing larger than that is left out, wherever it is.
+
+It needs only the depth and the places the robots believed in, so it works the same on real robots; there the depth must be saved (`picture_depth:=true`). For runs in which the robots chose on the spot, all their
+photos are used. The converter can be told what to do with `--photos chosen` or `--photos all` (see "To repeat it" below).
+
+OFFLINE, recorded photos of `n7_pictures_real2` (Gazebo) with the errors of a real camera, against the whole hall:
+
+| Photos | Right | Found | Walls between 3.5 and 5 m found |
+|---|---|---|---|
+| 300, chosen on the spot by the old rule | 97.3 % | 95.0 % | 82 % |
+| **340, chosen after the drive from 3414** | **94.7 %** | **98.5 %** | **98 %** |
+| only the first 300 s of the drive, all 1053 | 99.2 % | 78.4 % | 27 % |
+| only the first 300 s, 227 chosen from them | 96.5 % | 91.7 % | 83 % |
+
+More photos are not better: with 1000 and more the program has to take fewer points of each, or they would not fit into the memory. A few points are less exact than before (94.7 instead of 97.3 %),
+because photos from farther away show the high walls. In a mission of 300 s the choice takes about 160 photos in the factory and 115 in the warehouse (offline).
 
 **With the 2D map** (`upright.py`, 2026-12-25). The network knows the floor well and the things on it badly. The map says where they stand, and they stand upright: every pixel above
 the floor goes to the nearest thing on the map in its direction, or gets no distance. 251 pictures of `n7_ware2`, right / found within 10 cm: 69 / 54 % -> 78.5 / 79 %. The network is
@@ -36,7 +66,7 @@ no replacement for the depth camera (98 / 97 %), and the map itself comes from t
 
 **High walls.** From measured depth, what is higher than 2 m is used up to 7 m away, the rest up to 5 m (`far_m`, `low_far_m`, `high_m`).
 
-The distances of every picture are kept, so a second time is faster. On the laptop 4400 pictures take about 15 minutes with `--source sensor` and 45 minutes with the network.
+The distances of every picture are kept, so a second time is faster. On the laptop 4400 pictures, all used, take about 15 minutes with `--source sensor` and 45 minutes with the network.
 
 ## How it works
 

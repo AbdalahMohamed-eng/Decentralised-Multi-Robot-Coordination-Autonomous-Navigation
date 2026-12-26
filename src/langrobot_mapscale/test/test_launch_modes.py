@@ -341,9 +341,11 @@ def test_pictures_on_a_physical_robot_with_and_without_depth(monkeypatch):
     kw = dict(mode='robot', robot='robot1', sensor='rgbd_mast', pictures='true')
     p, = params_of(monkeypatch, 'picture_recorder.py', **kw)
     assert p['camera_info'] is True and p['save_depth'] is False and p['image'] == [640, 400]
-    assert p['save_rule'] == 'needed' and p['map_topic'] == params_of(monkeypatch, 'view_planner.py', mode='station', sensor='rgbd_mast',
+    assert p['save_rule'] == 'all' and p['map_topic'] == params_of(monkeypatch, 'view_planner.py', mode='station', sensor='rgbd_mast',
                                                                       pictures='true')[0]['map_topic']
-    assert params_of(monkeypatch, 'picture_recorder.py', picture_rule='all', **kw)[0]['save_rule'] == 'all'
+    assert params_of(monkeypatch, 'picture_recorder.py', picture_rule='needed', **kw)[0]['save_rule'] == 'needed'
+    for rule in ('all', 'needed'):                                             # both programs know whether photos taken in passing are kept
+        assert params_of(monkeypatch, 'view_planner.py', mode='station', sensor='rgbd_mast', pictures='true', picture_rule=rule)[0]['save_rule'] == rule
     assert p['hold_s'] == 2.0 and params_of(monkeypatch, 'picture_recorder.py', picture_hold_s='0', **kw)[0]['hold_s'] == 0.0
     p, = params_of(monkeypatch, 'picture_recorder.py', picture_depth='true', **kw)
     assert p['save_depth'] is True

@@ -85,6 +85,12 @@ def read(folder: str):
     return cam, shots
 
 
+def kept_all(folder: str) -> bool:
+    """The robots saved every photo they took in passing (picture_rule:=all); False also for runs before 2026-12-26, which do not say it."""
+    with open(os.path.join(folder, 'camera.json')) as fh:
+        return json.load(fh).get('save_rule') == 'all'
+
+
 def with_camera_errors(shots: list, cam: dict, noise: camera_noise.Noise) -> list:
     """The same pictures, their exact depth of the simulation spoiled as a real camera would. Every robot has a camera, with its own error of calibration."""
     robots = sorted({s.name.split('/')[0] for s in shots})

@@ -58,7 +58,7 @@ python3 "$PKG/eval/manifest.py" "$OUT" "$N" --world "$WORLD" --time-limit "$LIMI
   --measure-max-run-m "$(get measure_max_run_m "$@" 30.0)" --measure-max-step-m "$(get measure_max_step_m "$@" 12.0)" \
   --measure-min-step-m "$(get measure_min_step_m "$@" 1.0)" --measure-goal-margin-m "$(get measure_goal_margin_m "$@" 1.0)" \
   --nav-reverse "$(get nav_reverse "$@" auto)" --pictures "$(get pictures "$@" false)" --picture-step-m "$(get picture_step_m "$@" 0.3)" --picture-turn-deg "$(get picture_turn_deg "$@" 15.0)" \
-  --picture-rule "$(get picture_rule "$@" needed)" --view-near-m "$(get view_near_m "$@" 0.0)" \
+  --picture-rule "$(get picture_rule "$@" all)" --view-near-m "$(get view_near_m "$@" 0.0)" \
   --view-round "$(get view_round "$@" true)" --view-time-s "$(get view_time_s "$@" 900.0)" \
   --extent-rate-hz "$(get extent_rate_hz "$@" 1.0)" \
   --div-follow-clear-m "$(get div_follow_clear_m "$@" 3.0)" --div-depart-timeout-s "$(get div_depart_timeout_s "$@" 150.0)" \

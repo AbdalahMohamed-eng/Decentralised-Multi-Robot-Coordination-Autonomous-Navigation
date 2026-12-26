@@ -115,11 +115,11 @@ SPLIT=1 CAMERA_DRIVER=1 N=1 WORLD=factory_real LAYOUT='formation:column:0.8@3,5,
 The folder `~/first_real_run/pictures` has the same form as the one from the simulation:
 
 ```bash
-./langrobot to-3d ~/first_real_run --source sensor
+./langrobot to-3d ~/first_real_run
 ```
 
 ```bash
-./langrobot to-3d ~/first_real_run
+./langrobot to-3d ~/first_real_run --source model
 ```
 
 The first uses the depth that the camera measured. The second uses only the colour pictures and the neural network. **Expect the second to be bad at first:** the network has seen only

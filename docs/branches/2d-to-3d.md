@@ -31,13 +31,13 @@ Seven robots take photos in the factory:
 Make the 3D model with the distances of the depth camera; this needs nothing else:
 
 ```bash
-./langrobot to-3d my_photos --source sensor
+./langrobot to-3d my_photos
 ```
 
-The same with the network:
+The same with the network, from the colour photos alone:
 
 ```bash
-./langrobot to-3d my_photos
+./langrobot to-3d my_photos --source model
 ```
 
 **The network is not in this repository.** It needs 2 GB of software and our trained numbers (`weights.pt`, 100 MB): see
@@ -85,6 +85,7 @@ The branch contains all of [`feature/depth-camera`](depth-camera.md) (mapping wi
 | Network | distance of every pixel from one photo | `network.py` |
 | Training and test | trains the network further, measures it on photos it never saw | `train.py`, `dataset.py`, `evaluate.py` |
 | Position correction | moves the robots' ways until the walls that several robots saw lie on top of each other | `places.py` |
+| Choice | which photos are enough to show everything | `choose.py` |
 | Joining | many photos become one cloud of points | `cloud.py` |
 | Command | `./langrobot to-3d` | `convert.py` |
 
@@ -111,7 +112,7 @@ The branch contains all of [`feature/depth-camera`](depth-camera.md) (mapping wi
 | Setting | Standard | Meaning |
 |---|---|---|
 | `pictures` | false | take photos |
-| `picture_rule` | needed | `needed`: only photos that help; `all`: every photo, for training |
+| `picture_rule` | all | `all`: every photo taken in passing, the few that are enough are chosen after the drive; `needed`: the robot decides on the spot |
 | `picture_sides` | one_side | what a surface needs: see [Pictures](../features/pictures.md) |
 | `picture_step_m`, `picture_turn_deg` | 0.3, 15 | how often a robot looks at its camera picture |
 | `picture_depth` | auto | save the depth beside every photo; auto: only in the simulation |

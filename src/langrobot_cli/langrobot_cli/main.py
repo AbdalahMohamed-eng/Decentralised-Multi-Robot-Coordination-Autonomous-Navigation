@@ -77,8 +77,8 @@ def build_parser():
     g.add_argument('--distance', type=float, default=ap.DEFAULT_SPACING_M, metavar='METRES')
     t = sub.add_parser('to-3d', help='the pictures of a run become a 3D model of the hall')
     t.add_argument('run', metavar='RUN', help='run folder, or the name of a run in the folder runs')
-    t.add_argument('--source', choices=('model', 'sensor'), default='model',
-                   help='model: distances from the colour pictures alone, by the neural network; sensor: the depth the camera measured (default %(default)s)')
+    t.add_argument('--source', choices=('model', 'sensor'), default='sensor',
+                   help='sensor: the depth the camera measured; model: distances from the colour pictures alone, by the neural network (default %(default)s)')
     t.add_argument('--every', type=int, default=1, metavar='N', help='only every Nth picture: faster, less complete')
     sub.add_parser('list', help='formations, worlds, directions')
     sub.add_parser('build', help='build every package')

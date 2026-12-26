@@ -11,7 +11,7 @@
        /team/view_markers   for RViz: green = photographed from enough sides, orange = not yet
        <out_dir>/views.json  the state over time
 
-Parameter sides: one_side | three_sides (views.RULES), the same as for picture_recorder.py.
+Parameters sides: one_side | three_sides (views.RULES) and save_rule: needed | all, the same as for picture_recorder.py.
 It only advises. The allocator gives the places to robots that have nothing left to explore; without this node the mission ends as before."""
 import json
 import math
@@ -44,6 +44,7 @@ class ViewPlanner(Node):
         self.cameras = [views.Camera(float(y), float(f)) for y, f in zip(yaws, fovs, strict=True)]
         self.out = os.path.join(os.path.expanduser(str(d('out_dir', '').value) or '.'), 'views.json')
         self.rule = views.RULES[str(d('sides', views.STANDARD).value)]                  # views.RULES: what a surface needs
+        self.least = views.MIN_GAIN[str(d('save_rule', 'all').value)]                   # as picture_recorder.py: are the photos taken in passing kept?
         self.most = int(d('offers', 40).value)          # places offered at the same time: enough that some lie near every robot
         self.shots, self.poses, self.map_msg, self.series, self.ms = [], {}, None, [], []
         self.soon = {}                                  # robot -> [goal id, pose, until]: what it is on its way to photograph
@@ -93,7 +94,7 @@ class ViewPlanner(Node):
         t0 = time.perf_counter()
         o = m.info.origin.position
         vm = views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y), self.rule)
-        offers, state = views.plan(vm, self.shots, self.cameras, self.poses.values(), self.most, self.on_the_way())
+        offers, state = views.plan(vm, self.shots, self.cameras, self.poses.values(), self.most, self.on_the_way(), self.least)
         now = self.now()
         self.pub.publish(String(data=json.dumps(dict(state, t=round(now, 2), offers=offers, pictures=len(self.shots)))))
         self.ms.append(1000 * (time.perf_counter() - t0))

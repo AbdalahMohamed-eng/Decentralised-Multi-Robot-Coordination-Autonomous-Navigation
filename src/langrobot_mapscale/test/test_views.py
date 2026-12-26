@@ -79,7 +79,7 @@ def test_offers_keep_apart_and_have_room():
     offers, _ = views.plan(vm, [], SIDES, [(2.0, 2.0)])
     p = np.array([(o['x'], o['y']) for o in offers])
     d = np.hypot(*(p[:, None] - p[None]).transpose(2, 0, 1)) + 99 * np.eye(len(p))
-    assert len(p) >= 4 and d.min() >= views.AWAY_M and all(o['gain'] >= views.MIN_GAIN for o in offers)
+    assert len(p) >= 4 and d.min() >= views.AWAY_M and all(o['gain'] >= views.MIN_GAIN['needed'] for o in offers)
     c = [vm.clear[int((y + 4 * RES) / RES), int((x + 4 * RES) / RES)] for x, y in p]
     assert min(c) >= views.PLACE_CLEAR_M - RES
 
@@ -408,3 +408,9 @@ def test_what_a_teammate_is_on_its_way_to_photograph_is_not_offered_again():
     taken, _ = views.plan(vm, soon, cam, [(2.0, 2.0)], 40)
     assert rest == taken and rest != offers
 
+
+def test_small_rests_are_not_worth_a_trip_when_every_photo_is_kept():
+    """Offline 2026-12-26: with every photo kept only small rests are left, and robots drove to them one by one."""
+    vm = hall()
+    few, many = (views.plan(vm, [], SIDES, [(2.0, 2.0)], 40, least=views.MIN_GAIN[r])[0] for r in ('all', 'needed'))
+    assert 0 < len(few) < len(many) and min(o['gain'] for o in few) >= views.MIN_GAIN['all'] > min(o['gain'] for o in many)

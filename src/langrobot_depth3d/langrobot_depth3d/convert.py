@@ -4,7 +4,10 @@
     convert <run folder> --source sensor    the depth that the camera measured (simulation: the exact one), without the network
 
 The cameras stand where the robots believed to be. Writes a new folder <run folder>/hall_3d/<source>_<time>: hall.ply (MeshLab, CloudCompare, Blender),
-hall.png, report.json. When the run comes from the simulation and has a data set, the report also says how far the cloud is from the true hall."""
+hall.png, photos.txt (the photos that were used), report.json. When the run comes from the simulation and has a data set, the report also says how far
+the cloud is from the true hall.
+
+When the robots kept every photo they took in passing, the smallest set that shows everything is chosen first (choose.py, --photos)."""
 import argparse
 import dataclasses
 import functools
@@ -19,7 +22,7 @@ import numpy as np
 import yaml
 from langrobot_mapscale import camera_noise
 
-from langrobot_depth3d import cloud, dataset, draw, places, recording, upright
+from langrobot_depth3d import choose, cloud, dataset, draw, places, recording, upright
 
 PLACES = {'believed': 'as the robots believed', 'true': 'true',
           'sensor': 'corrected with the measured depth', 'model': "corrected with the network's depth"}
@@ -80,10 +83,20 @@ def for_few(s: cloud.Settings, pictures: int, path: str = CONFIG) -> cloud.Setti
     return dataclasses.replace(s, **few) if pictures < below else s
 
 
+def enough(shots: list, cam: dict, s: cloud.Settings, path: str = CONFIG):
+    """(the photos that are enough, the settings of the choice)"""
+    with open(path) as fh:
+        c = choose.Settings(**(yaml.safe_load(fh).get('choose') or {}))
+    return [shots[i] for i in choose.photos([recording.view(q, None) for q in shots], cam, c, s)], c
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog='convert', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('run', help='run folder that holds a folder pictures')
     ap.add_argument('--source', choices=('model', 'sensor'), default='model')
+    ap.add_argument('--photos', choices=('auto', 'chosen', 'all'), default='auto',
+                    help='chosen: only the smallest set that still shows everything (choose.py; needs the measured depth); auto: chosen with --source sensor '
+                         'when the robots kept every photo (picture_rule:=all), else all')
     ap.add_argument('--every', type=int, default=1, metavar='N', help='only every Nth picture (faster, less complete)')
     ap.add_argument('--list', choices=(*dataset.LISTS, 'all'), default='all', help='only the pictures of this list of the data set; test: places from '
                                                                                    'which the network has never seen a picture')
@@ -128,13 +141,23 @@ def main(argv=None) -> int:
         exact, noise = shots, camera_noise.Noise() if a.camera_errors else None
         if noise:
             shots = recording.with_camera_errors(shots, cam, noise)
+        choice = None
+        if a.photos == 'chosen' or a.photos == 'auto' and a.source == 'sensor' and recording.kept_all(folder):
+            print(f'choosing from {len(shots)} photos', flush=True)
+            if not all(q.has_depth() for q in shots):
+                raise FileNotFoundError(f'{folder}: --photos chosen needs the measured depth of every photo')
+            shots, choice = enough(shots, cam, for_few(s, 0, a.config), a.config)
+            if not shots:
+                raise ValueError(f'{folder}: no photo adds {choice.min_gain} pieces of surface that {choice.min_photos} photos show: use --photos all')
         kind = a.source + ('' if a.places == 'auto' else f'_{by}_places') + ('' if a.list == 'all' else f'_{a.list}') + ('_camera_errors' if noise else '')
         out = os.path.join(os.path.expanduser(a.run), 'hall_3d', kind + time.strftime('_%Y%m%d_%H%M%S'))
         os.makedirs(out)
         print(f'{len(shots)} pictures of {len({q.name.split("/")[0] for q in shots})} robots -> {out}', flush=True)
         moving = moving.get(by)
-        report = {'pictures': len(shots), 'map': a.map if hall else None,
-                  'left_out_without_depth': whole - len(shots), 'source': a.source, 'places': PLACES[by], 'list': a.list,
+        with open(os.path.join(out, 'photos.txt'), 'w') as fh:
+            fh.writelines(q.name + '\n' for q in shots)
+        report = {'pictures': len(shots), 'pictures_taken': whole, 'choice': dataclasses.asdict(choice) if choice else None, 'map': a.map if hall else None,
+                  'left_out_without_depth': whole - len(exact), 'source': a.source, 'places': PLACES[by], 'list': a.list,
                   'camera_errors': dataclasses.asdict(noise) if noise else None,
                   'settings': dataclasses.asdict(s),
                   'settings_places': dataclasses.asdict(moving) if moving else None, 'commit': commit(),
@@ -160,7 +183,7 @@ def main(argv=None) -> int:
         cloud.write_ply(os.path.join(out, 'hall.ply'), p, c)
         cv2.imwrite(os.path.join(out, 'hall.png'), draw.from_above(p, c)[:, :, ::-1])
         report.update(points=len(p), factor_of_the_pictures={'16_pct': round(float(np.percentile(k, 16)), 3), '84_pct': round(float(np.percentile(k, 84)), 3)})
-        ref = true_hall(exact, truth, cam, s)
+        ref = true_hall(exact, truth, cam, for_few(s if a.source == 'model' else settings(a.config)[1], len(exact), a.config))
         if ref:
             report['compared_with_the_true_hall'] = cloud.compare(p, ref[0])
             n = [i for i, q in enumerate(shots) if q.name in truth]

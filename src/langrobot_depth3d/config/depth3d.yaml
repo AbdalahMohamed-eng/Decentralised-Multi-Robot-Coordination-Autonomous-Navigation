@@ -27,6 +27,15 @@ cloud_few:                    # measured depth and few pictures: every picture g
   min_agree: 2                # 100 / 86 % with 4 px and 3 pictures, 100 / 87 % with 4 and 2, 99.7 / 95 % with 2 and 2
   lone: true                  # n7_fast3 (2026-12-25) without the 56 pictures that showed only what had one already, 443 pictures with the errors of a real
                               # camera: right / found within 10 cm 98.9 / 98.3 % without, 98.8 / 98.9 % with it
+choose:                       # which photos are enough, when every one was kept (choose.py). Chosen on n7_pictures_real2 (3414 photos, Gazebo) with the errors
+                              # of a real camera, against the whole hall, within 10 cm, 2026-12-26
+  cube_m: 0.25                # as fine as the pieces of outline in the robots' photo round (views.py); 0.2 m needs 40 % more photos for 1 % more of the hall
+  step_px: 3                  # every third pixel: 2.7 cm apart at 3 m, much finer than a cube
+  min_points: 6               # points in a cube: fewer are stray points of the depth
+  min_photos: 2               # 3 instead of 2, whole drive: right 96.5 instead of 96.1, found 97.3 instead of 98.1 %, walls above 3.5 m 94 instead of 96 %
+  min_gain: 6                 # cubes. In six offline missions the chosen photos show at least as much of the true hall as the photos of the old rule (picture_rule needed)
+                              # in every start, with 138 instead of 225 photos; with 12 (112 photos) less in two of three factory starts. Photos of the first 300 s
+                              # of n7_pictures_real2, 12 -> 6: 169 -> 227 photos, right 97.9 -> 96.5, found 90.4 -> 91.7, walls above 3.5 m 78 -> 83 %
 places:                       # the robots' positions drift: lay on top of each other what several robots saw. Chosen on the same 404 pictures
   rounds: 8                   # 0: take the positions as the robots believed them
   piece_m: 2.5                # inside such a piece of a robot's way its positions fit together

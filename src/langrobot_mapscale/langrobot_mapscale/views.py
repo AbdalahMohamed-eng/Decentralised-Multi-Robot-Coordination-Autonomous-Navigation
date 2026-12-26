@@ -41,10 +41,12 @@ AISLE_GUESS = 8.0, 2.0                  # facets per metre of unknown aisle (two
 AHEAD_M = 12.0                          # [m] or it leaves straight on, along an aisle, to a place where it can turn
 EDGE = math.radians(4.0)                # this much of the picture's edge is not counted on
 AWAY_M = 2.0                            # [m] between two places offered at the same time
-MIN_GAIN = 4                            # facets (1 m of outline) a place must add
-FLOOR_WORTH = 2                         # facets a square of floor counts like when a place is chosen: two squares are worth a short trip. With 1, five squares
-#                                         behind the start formation of n7_fast2 stayed without a photo, and the 3D model had a hole of 2 m there; with 4 the
-#                                         robots drove up to 8 m for one square at the end (offline 2026-12-24)
+MIN_GAIN = {'needed': 4,                # facets (1 m of outline) a place must add
+            'all': 8}                   # ... when every photo taken in passing is kept: only small rests are left. Offline, 4 missions: 4 trips, with 4
+#                                         facets 13.5
+FLOOR_WORTH = 2                         # facets a square of floor counts like when a place is chosen: two squares are worth a short trip, and four when every
+#                                         photo is kept. With 1, five squares behind the start formation of n7_fast2 stayed without a photo, and the 3D model
+#                                         had a hole of 2 m there; with 4 the robots drove up to 8 m for one square at the end (offline 2026-12-24)
 LATE = 0.85                             # share of ready facets from which one square of floor alone is worth saving a photo; before, a teammate passes there
 #                                         anyway. Offline, factory, 2 missions: from the start on 564 and 609 instead of 487 and 527 photos
 AISLE_MIN_GAIN = 8                      # ... and an aisle: it is the longer way
@@ -423,10 +425,10 @@ class BestView:
         self.wanted.saved(best[1])
 
 
-def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=()):
+def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: float = MIN_GAIN['needed']):
     """What is missing and the best places to go. Returns (offers, state): offers [{x, y, yaw, gain, at}], the best first, at least AWAY_M
     apart, each counted without what the ones before it will add; state {facets, possible, ready, left}.
-    soon: photos that robots are on their way to take: they count as taken for the offers, not for the state.
+    soon: photos that robots are on their way to take: they count as taken for the offers, not for the state. least: facets a place must add.
     state['aisles']: every narrow aisle [{x, y, yaw, gain, at, from [x, y], via [x, y], open}], in at 'from', over 'via', out at (x, y); open: a part of
     the way or its end is not known yet, (x, y) is via, as far as it is known. Those worth it are offers too. Both directions are listed."""
     count, lo, hi = vm.seen(shots)
@@ -489,7 +491,7 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=()):
         gain[~alive] = 0.0
         gain[~leave] = 0.0
         p, h = np.unravel_index(int(gain.argmax()), gain.shape)
-        if gain[p, h] < MIN_GAIN:
+        if gain[p, h] < least:
             break
         mine = i == p
         got = np.unique(np.concatenate([f[mine & (b == h)] for b in hits]))

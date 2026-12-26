@@ -34,7 +34,7 @@ A photo counts from at most 4 m away and not flatter than 65 degrees. A piece th
 **Narrow aisles.** Behind a rack that stands 0.8 to 1.2 m from a wall a robot can drive, but not turn. Such an aisle is offered as a drive-through: in at one end, straight along the wall, out
 at the other, with photos on the way. One drive is enough, and never two robots at the same time.
 
-1. **It may be unknown inside.** From outside the camera sees a few metres into it. The robot gets a goal as far in as the map shows, looks, and gets the next one, until it is out. When a goal does not work it goes on in hops of 2 m on the middle line.
+1. **It may be unknown inside.** From outside the camera sees a few metres into it. The robot gets a goal as far in as the map shows, looks, and gets the next one, until it is out. When a goal does not work it goes on in hops of 2 m on the middle line, but at most one hop past the end of what is known.
    (In `n7_fast2` the rule still wanted every metre known before the start. 0.6 m in the middle stayed unknown, so nobody was sent.)
 2. **First goal in the aisle, second at its end.** With the end alone the planner takes the wide aisle beside it.
 3. **Somebody stands in front of it:** that robot makes way, the drive starts again 15 s later, and it counts as half a try. After a drive that did not get in, the next robot lines up in
@@ -46,7 +46,7 @@ at the other, with photos on the way. One drive is enough, and never two robots 
 7. **Seeing 1 m into it is enough** when nobody knows what comes after that.
 8. **The aisle is free again** when its robot fails, or gets no next goal for 45 s.
 
-**A square of floor** without a photo counts like two pieces of wall, so two of them are worth a short trip. Once 85 % is finished, one square alone is reason enough to save a photo in passing.
+**A square of floor** without a photo counts like two pieces of wall, so four of them are worth a short trip (two with the old rule).
 
 **Gaps between things.** Some small places are given up although nobody has looked into them, because every look went past them (`n7_ware2` and `n7_ware_v1`: 1.3 m2 between the pallets).
 When a robot has nothing left to explore it looks into such a gap once, before it takes photos: from a place that has most of the unknown floor in view, turned to its middle. Then it creeps on
@@ -54,15 +54,21 @@ When a robot has nothing left to explore it looks into such a gap once, before i
 
 **The end.** When the photo round is over, small rests of unknown floor (up to 1.2 m) that somebody has already looked at are given up. In `n7_fast2` the robots drove to them for another 226 s.
 Drives to last photo places are called off then, also when unknown space is left that no robot can go to, like the inside of a rack seen between its beams. And the mission ends when no robot can do
-anything more: as soon as every robot was asked, after 15 s at the latest.
+anything more: as soon as every robot was asked, or when nobody has had a goal for 6 s and nobody takes what is left.
 
 ## Which photos are saved?
 
-Every 0.3 m or 15 degrees the robot looks at its camera picture. It saves it **only when it helps at least 3 pieces or squares that are not finished yet**. Photos of other robots count too.
-Without a map for 30 s it saves every photo, so nothing is lost when the connection fails.
+**Every photo that a robot takes in passing**: one every 0.3 m or 15 degrees (`picture_rule:=all`, standard since 2026-12-26). They stay on the robot's own disk, about 150 KB each with their depth, 30 to 50 MB per
+robot and mission. All robots tell each other where they took one, so no robot drives to something that a teammate has already shown.
 
-**It waits for the best view.** Driving on, the camera usually sees the same things and more. So a useful photo is not saved at once but kept in memory, and replaced by the next one as long as that
-shows at least 80 % of the same missing pieces and no fewer in total. It is saved just before something goes out of sight, after 2 s at the latest (`picture_hold_s`), or when the robot stands.
+**The few that are enough are chosen after the drive** ([2D to 3D](2d-to-3d.md#which-photos-are-used)). Then the whole hall is known, also its height. Until 2026-12-26 the robots decided on the spot, with the flat map: it knows
+that a wall is there, but not that its upper part is missing on the photo. So they threw away good photos and drove back for others ([ADR 0014](../adr/0014-keep-every-photo-and-choose-at-the-end.md)).
+
+**The old rule** is still there with `picture_rule:=needed`: a photo is saved only when it helps at least 3 pieces or squares that are not finished yet, photos of other robots count too, and without a map
+for 30 s everything is saved. It waits for the best view: a useful photo is kept in memory and replaced by the next one as long as that shows at least 80 % of the same missing pieces and no fewer in total.
+It is saved just before something goes out of sight, after 2 s at the latest (`picture_hold_s`), or when the robot stands.
+
+**A trip only for more than a small rest.** A place must add 8 pieces (2 m of outline, or four squares of floor), with the old rule 4.
 
 Taking photos costs no time by itself: the robot does not stop for them. What costs time is driving to missing places. So a robot drives there only when the place brings at least half a piece per
 metre of way (`view_per_m`).
@@ -75,25 +81,24 @@ that had waited longest was sent, once 26 m to a corner where a teammate stood 3
 floor driven by two robots was driven the second time on such ways. It is a preference, not a border: areas that nobody else may enter were tried and made the mission longer
 ([ADR 0009](../adr/0009-fewer-pictures-and-no-areas-for-the-picture-round.md)).
 
-**For training a network use `picture_rule:=all`**: it saves every photo, about seven times as many.
-
-Why these numbers: [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md) and [ADR 0012](../adr/0012-one-pass-photos.md).
+Why these numbers: [ADR 0010](../adr/0010-positions-from-walls-and-shorter-missions.md), [ADR 0012](../adr/0012-one-pass-photos.md) and [ADR 0014](../adr/0014-keep-every-photo-and-choose-at-the-end.md).
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  G[front camera, colour] --> R[picture_recorder<br/>saves what is still needed] --> D[(pictures)]
+  G[front camera, colour] --> R[picture_recorder<br/>saves every photo] --> D[(pictures)]
   R -->|/team/pictures| V[view_planner<br/>what is missing, from where?]
   M[/map_planning/] --> V
   M --> R
   V -->|/team/views| A[frontier_allocator] -->|/team/assign, kind view| E[mapping_explorer]
   D --> S[pictures_dataset.py<br/>after the run]
+  D --> C[choose.py<br/>which photos are enough]
 ```
 
 - The pictures have a bridge and a process of their own. If they fail, the robots go on.
 - Without `view_planner` the mission ends as before.
-- The round ends when nothing is left, when every robot was asked and none can reach a place that is worth the way (after 15 s at the latest), when 30 s (`view_slow_s`) or 21 goals of a team of seven bring less than 1 % more, or 900 s
+- The round ends when nothing is left, when every robot was asked and none can reach a place that is worth the way, when nobody has had a goal for 6 s although the list of places is up to date, when 30 s (`view_slow_s`) or 21 goals of a team of seven bring less than 1 % more, or 900 s
   after the last exploration goal.
 - A robot that already stands at the right place but looks elsewhere cannot turn on the spot. It drives 1.6 to 3 m away and comes back straight.
 

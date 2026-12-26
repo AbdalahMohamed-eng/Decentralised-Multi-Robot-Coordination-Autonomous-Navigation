@@ -85,10 +85,10 @@ def test_a_run_becomes_a_3d_model(tmp_path, monkeypatch, repo, capsys):
     run.mkdir(parents=True)
     monkeypatch.setenv('LANGROBOT_RUNS', str(tmp_path))
     for name in ('my_run', str(run)):                          # by its name or by its folder
-        assert main.main(['to-3d', name, '--source', 'sensor', '--dry-run']) == 0
+        assert main.main(['to-3d', name, '--dry-run']) == 0                       # the depth camera, owner 2026-12-26
         out = capsys.readouterr().out
         assert f'python3 -m langrobot_depth3d.convert {run} --source sensor' in out
-    assert main.main(['to-3d', 'my_run', '--every', '3', '--dry-run']) == 0
+    assert main.main(['to-3d', 'my_run', '--source', 'model', '--every', '3', '--dry-run']) == 0
     assert 'python -m langrobot_depth3d.convert' in capsys.readouterr().out       # the Python that has PyTorch
     for wrong in (['no_such_run'], ['my_run', '--every', '0']):
         assert main.main(['to-3d', *wrong]) == 2
