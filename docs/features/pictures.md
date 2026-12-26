@@ -60,6 +60,11 @@ When a robot has nothing left to explore it looks into such a gap once, before i
 0.7 m, because the map takes in a new picture only after 0.5 m of way. Not beside a narrow aisle (one robot drives through) and not farther than 20 m.
 When nobody explores any more, every robot that has been free for 2 s is asked, also when all photo places that are left belong to teammates: the nearest one first, one of the others in turn.
 
+**Looks that find nothing.** In six Gazebo runs 20 looks into gaps were expected to find 344 m2 of floor and found 3.7 m2: the expected number also counts what
+is unknown outside the walls and inside the racks. So when nobody explores any more, the allocator counts only the unknown floor right behind the gap, inside the hall and up
+to 3 m deep (`alloc.HiddenFloor`). With 4 m2 or more a robot goes there. With less it goes only when it is finished before the last other job, so that the mission
+does not get longer. A rest of up to 2.5 m that has been looked at once is then given up as well. What stays unknown this way are pieces of about 0.25 m2 between things.
+
 **A job that turns out too far.** The allocator counts the way on its own map, but the robot drives what its own path planner finds, with its turning circle and round teammates in the way. In `n7_ware_v3` 10 m were
 counted and 21 m driven, 54 s. So with every look into a gap and every photo place the robot is told the longest way it is worth (counted + 5 m). It plans first, and when its way is longer it gives the job back before it
 moves and says how long the way is. For a minute the allocator counts this way for this robot, and a nearer teammate can have the job. A robot that is asked again because nobody else is near goes.

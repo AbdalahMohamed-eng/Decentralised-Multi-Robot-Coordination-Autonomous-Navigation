@@ -219,6 +219,8 @@ class Allocator(Node):
         self.free_ticks = {}            # robot -> ticks in a row without a frontier to go to. view_wait starts again after a vain question for a photo place
         self.gap_creep = set()          # robots that stand before a gap and creep on (dispatch_gaps)
         self.gap_ids = {}               # claim ident -> key of the gap: looks into gaps that were given up (dispatch_gaps)
+        self.late, self.hidden_floor = False, (None, None)     # nobody looks at anything new any more (note_late); the map and its alloc.HiddenFloor
+        self.trips_until = -math.inf    # when the photo trips that are planned at the end will be over
         self.too_late = set()           # keys of photo places that would only make the mission longer (tours.worth_going_on)
         self.detours = {}               # (robot, key of a gap or photo place) -> (way that the robot planned [m], when), when it was much longer than counted
         self.view_none = {}             # robot -> since when it is known that it can reach none of the places that are left
@@ -574,9 +576,13 @@ class Allocator(Node):
     def is_spent(self, f, grid) -> bool:
         """A rest of unknown floor that nobody goes to again: looked at often enough. A small one twice; once when the picture round has ended (n7_fast2
         2026-12-24: 226 s for the same rests again) or at a narrow aisle, where one robot is sent through (there 14 goals to look into one from outside).
-        One in a narrow aisle, however long, after PASS_LOOKS into that aisle, wherever they looked, and when the aisle has been driven or given up."""
+        One in a narrow aisle, however long, after PASS_LOOKS into that aisle, wherever they looked, and when the aisle has been driven or given up.
+        At the end one look is enough when little lies behind it (alloc.HIDDEN_M2). n7_ware_v5 2026-12-27: the last goal, the second one to 1.3 m of rest with
+        1.5 m2 behind it, took 32 s and found nothing."""
         aisles = [o for o in self.aisles() if alloc.beside_aisle(o, f.centroid, PASS_REST_M)]
         if self.spent.is_spent(f.centroid, f.size_m, 1.0 if aisles or self.view_over else alloc.SPENT_TRIES):
+            return True
+        if self.late and f.size_m <= alloc.INTO_SIZE_M and self.was_looked_at(f) and not self.much_behind(f):
             return True
         return any((not self.aisle_open(o) or self.spent.looks(lambda c, o=o: alloc.beside_aisle(o, c, PASS_REST_M)) >= PASS_LOOKS)
                    and alloc.in_aisle(o, f, grid, PASS_REST_M) for o in aisles)
@@ -592,6 +598,25 @@ class Allocator(Node):
                 and self.looked_into.looks(lambda c, f=f: math.dist(c, f.centroid) <= alloc.SPENT_NEAR_M) < 1.0
                 and not any(alloc.beside_aisle(o, f.centroid, PASS_REST_M) for o in aisles)}
 
+    def was_looked_at(self, f) -> bool:
+        return self.spent.looks(lambda c: math.dist(c, f.centroid) <= alloc.SPENT_NEAR_M) >= 1.0
+
+    def much_behind(self, f) -> bool:
+        """Enough unknown floor lies behind this gap to go there although the mission becomes longer."""
+        if self.hidden_floor[0] is not self.map_msg:
+            self.hidden_floor = self.map_msg, alloc.HiddenFloor(self.grid())
+        return self.hidden_floor[1].m2(f.centroid) >= alloc.HIDDEN_M2
+
+    def note_late(self, fm, cands):
+        """late: nobody is on the way to unknown floor, and every frontier that is left has been looked at."""
+        self.late = self.view_round and self.cooperative and not self.exploring() and \
+            all(self.was_looked_at(fm.frontiers[i]) for of in cands.values() for i in of)
+
+    def rest_m(self, fm, now) -> float:
+        """[m] of a tour (tours.length) until the last teammate has done its job and the photo trips planned for it: what is done until then costs no time."""
+        busy = [m + tours.STOP_M for r, (_, m) in self.team_starts(self.ways(fm)).items() if r in self.registry.claims]
+        return max([*busy, (self.trips_until - now) / tours.S_PER_M], default=0.0)
+
     def dispatch_gaps(self, idle, cands, fm, now):
         """Robots with nothing left to explore look into the gaps that were given up, before they take pictures. n7_ware2 and n7_ware_v1 2026-12-25: 1.3 m2
         of floor between the pallets stayed unknown, the robots had looked past it. Not during the exploration: offline the same looks, as the second one at
@@ -603,11 +628,14 @@ class Allocator(Node):
             self.gap_creep.discard(robot)
             if self.view_over is None and self.nudge(robot, 1, now):
                 idle = [r for r in idle if r != robot]
-        self.gaps_left = len(gaps)
         # n7_ware_v2 2026-12-25: the robot that had waited longest was asked in every tick, 3 of 7 robots in the whole mission. n7_fact_dc4 2026-12-26: robot1
         # stood free for 10 s near a gap and was not asked, because the photo places that were left belonged to teammates and view_wait never got to 2.
         # Only after the exploration: offline the same during it changed the whole mission, and on average it did not get shorter
         over = not any(cands.values()) and not self.exploring()
+        # at the end a look must be over before the last other job, or much must lie behind the gap: three looks at the end of n7_ware_v5 found nothing
+        much = {i for i in gaps if self.much_behind(fm.frontiers[i])} if over else gaps
+        rest = self.rest_m(fm, now) if gaps - much else 0.0
+        self.gaps_left = len(much)
         waited = self.free_ticks if over else self.view_wait
         ready = [r for r in idle if not cands.get(r) and waited.get(r, 0) >= VIEW_IDLE_TICKS]
         turn = self.gap_turn(ready, waited, [fm.frontiers[i].centroid for i in gaps] if over else [])
@@ -622,6 +650,8 @@ class Allocator(Node):
             ways = {i: (self.real_way(robot, ('gap', *fm.keys[i]), cost, now), goal) for i, (cost, goal) in ranked.items()}
             for i, (cost, goal) in sorted(ways.items(), key=lambda q: q[1][0]):
                 f, key = fm.frontiers[i], ('gap', *fm.keys[i])
+                if i not in much and cost + tours.STOP_M > rest:
+                    continue
                 if cost > GAP_WAY_M or alloc.seen_share(fm, i, goal, self.xp.goal_clearance) < alloc.INTO_LOOK:
                     continue
                 if cost > self.view_limits(robot, [(key, {'x': goal[0], 'y': goal[1], 'yaw': goal[2]})], now)[0]:
@@ -798,6 +828,7 @@ class Allocator(Node):
                 first = min(stripe.values())
                 cands[robot] = {i: c for i, c in cands[robot].items() if stripe[i] == first}
         idle, work = [r for r in idle if r not in waits], len(waits) + sum(len(c) for c in cands.values())
+        self.note_late(fm, cands)
         if self.joint and self.cooperative:
             cands = self.first_of_tours(idle, cands, fm, gains, now)
         if regional:
@@ -991,6 +1022,7 @@ class Allocator(Node):
             keep = tours.worth_going_on(plan, start, between, [o['gain'] for _, o in work], rest, rate)
             self.too_late = {work[k][0] for r, t in plan.items() for k in t if k not in keep.get(r, [])}
             plan = {r: keep.get(r, []) for r in plan}
+            self.trips_until = now + tours.S_PER_M * max((tours.length(t, start[r], between) for r, t in plan.items() if t), default=0.0)
         first = {r: work[plan[r][0]][0] for r in idle if plan.get(r)}
         self.note(event='photo_tours', plan={r: [[work[k][1]['x'], work[k][1]['y']] for k in t] for r, t in plan.items() if t}, places=n)
         if any(plan.values()) or len(idle) < len(names_):

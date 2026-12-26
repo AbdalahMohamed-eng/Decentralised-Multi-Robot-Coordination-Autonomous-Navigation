@@ -652,6 +652,17 @@ def test_a_given_up_frontier_that_grows_is_offered_again():
     assert not closed.reopens((9, 9), 7.5), 'one that was long when it was given up stays given up'
 
 
+def test_unknown_floor_behind_a_gap_ends_at_the_walls_of_the_hall():
+    """n7_ware_v5 (Gazebo 2026-12-27): 25 m2 were expected behind a gap in the outer wall at (22.1, 7.5): all of it lies outside. The gap at (14.75, -3.15) of
+    n7_ware_v3 had 4 m2 behind it, and the look found 0.5 m2 more."""
+    for name, at, low, high in (('gaps_n7_ware_v5', (22.13, 7.45), 0.0, 0.1), ('gaps_n7_ware_v5', (18.93, -2.95), 1.0, 2.0),
+                                ('gap_n7_ware_v3', (14.75, -3.15), alloc.HIDDEN_M2, 5.0)):
+        with np.load(os.path.join(os.path.dirname(__file__), 'data', name + '.npz')) as z:
+            cells, (res, x, y) = z['map'], (float(v) for v in z['info'])
+        grid = alloc.OccGrid.from_msg_data(cells.ravel().tolist(), cells.shape[1], cells.shape[0], res, x, y, 25, 65)
+        assert low <= alloc.HiddenFloor(grid).m2(at) <= high, (name, at)
+
+
 def test_the_target_of_a_look_is_floor_not_the_inside_of_a_pallet():
     """Offline 2026-12-25: 80 % of the unknown floor within 1.2 m of 13 gaps was inside the pallets. Robots were sent to look at that, and eight looks
     brought 0.4 m2 of floor."""

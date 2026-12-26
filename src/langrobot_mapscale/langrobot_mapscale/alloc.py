@@ -45,6 +45,11 @@ SPENT_SIZE_M = 1.2     # [m] SpentPlaces: longer frontiers are never given up; t
 SPENT_NEAR_M = 1.5     # [m] the piece that is left moved by 0 to 1.4 m between two looks
 SPENT_TRIES = 2.0
 SPENT_WEIGHT = {'SUCCEEDED': 1.0, 'BLOCKED': 0.5, 'REJECTED': 0.5, 'ABORTED': 0.5}      # half: the robot did not get there, another one may
+HIDDEN_M2 = 4.0        # [m2] so much unknown floor must lie behind a gap inside the hall (HiddenFloor), or going there again brings next to nothing.
+#                        82 looks and second goals of 14 Gazebo runs after 98 % of the floor was known: 65 with less behind them found 0.25 m2 each and
+#                        took 23 s, 17 with more found 1.0 m2 each; the expected gain said 24 m2 for all of them (TEST_RESULTS 5cv)
+HIDDEN_NEAR_M, HIDDEN_FAR_M = 0.5, 3.0     # [m] unknown floor that begins this near to the middle of the gap, counted this far
+OUTLINE_M = 0.5        # [m] openings of the walls that are closed (twice this) to tell the hall from what lies outside
 STALE_TICKS = 3        # [1 Hz allocator ticks] gain below MIN_GAIN_M2 this long before a claim is released
 
 
@@ -912,6 +917,27 @@ class RefusalLimit:
         bad = {k for k, t in self.until.get(robot, {}).items() if t > now}
         rest = {i: c for i, c in cands.items() if tuple(keys[i]) not in bad}
         return rest or cands
+
+
+class HiddenFloor:
+    """How much unknown floor lies behind a gap, inside the hall. info_gain_m2 counts all unknown cells within 5 m, also those outside the walls and
+    those of another piece behind a rack. Made once per map."""
+
+    def __init__(self, grid):
+        self.grid, unknown = grid, grid.state == UNKNOWN
+        n = round(OUTLINE_M / grid.res)
+        known = ndimage.binary_closing(np.pad(~unknown, 2 * n), np.ones((3, 3), bool), iterations=n)
+        self.inside = ndimage.binary_fill_holes(known)[2 * n:-2 * n, 2 * n:-2 * n]
+        self.pieces = ndimage.label(unknown)[0]
+
+    def m2(self, at) -> float:
+        g, (r, c) = self.grid, self.grid.to_cell(*at[:2])
+        n = int(HIDDEN_FAR_M / g.res) + 1
+        rows, cols = slice(max(0, r - n), r + n + 1), slice(max(0, c - n), c + n + 1)
+        piece = self.pieces[rows, cols]
+        d = np.hypot((np.arange(rows.start, rows.start + piece.shape[0]) - r)[:, None], np.arange(cols.start, cols.start + piece.shape[1]) - c) * g.res
+        near = np.unique(piece[(d <= HIDDEN_NEAR_M) & (piece > 0)])
+        return float((np.isin(piece, near) & (piece > 0) & self.inside[rows, cols] & (d <= HIDDEN_FAR_M)).sum()) * g.res ** 2
 
 
 class SpentPlaces:

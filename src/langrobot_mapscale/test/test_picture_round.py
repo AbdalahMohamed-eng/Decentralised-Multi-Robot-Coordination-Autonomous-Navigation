@@ -257,6 +257,7 @@ def test_a_gap_that_was_given_up_gets_one_look_into_it(tmp_path):
     import test_reliability
     fm, i = test_reliability.pallet_rows()
     a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    a.much_behind = lambda f: True                                             # a gap that is worth the way at the end
     a.assign_pub.publish = lambda m: None                                      # no robot is there to answer
     a.poses = {a.names[0]: (2.0, 1.2, 0.0), a.names[1]: (2.0, 9.0, 0.0)}
     f, key = fm.frontiers[i], fm.keys[i]
@@ -316,6 +317,7 @@ def test_every_free_robot_is_asked_for_a_look_into_a_gap(tmp_path, explores):
     import test_reliability
     fm, i = test_reliability.pallet_rows()
     a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    a.much_behind = lambda f: True                                             # a gap that is worth the way at the end
     a.assign_pub.publish = lambda m: None
     a.poses = {a.names[0]: (2.0, 1.2, 0.0), a.names[1]: (2.0, 9.0, 0.0)}
     a.sup.observed[fm.keys[i]] = a.sup.max_observations
@@ -335,6 +337,7 @@ def test_the_nearest_free_robot_gets_the_look_although_it_was_asked_last(tmp_pat
     import test_reliability
     fm, i = test_reliability.pallet_rows()
     a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    a.much_behind = lambda f: True                                             # a gap that is worth the way at the end
     a.assign_pub.publish = lambda m: None
     near, far = a.names
     a.poses = {near: (2.0, 4.0, 0.0), far: (2.0, 9.0, 0.0)}                       # 3.7 and 5.5 m to a place that sees the gap
@@ -355,6 +358,7 @@ def test_a_free_robot_without_a_photo_place_is_asked_for_a_gap_too(tmp_path, exp
     with np.load(os.path.join(HERE, 'data', 'gap_n7_fact_dc4.npz')) as z:
         cells, (res, x, y), poses = z['map'], (float(v) for v in z['info']), z['free'].tolist()
     a = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator
+    a.much_behind = lambda f: True                                             # a gap that is worth the way at the end
     a.assign_pub.publish = lambda m: None
     grid = alloc.OccGrid.from_msg_data(cells.ravel().tolist(), cells.shape[1], cells.shape[0], res, x, y, a.xp.free_threshold, a.xp.occupied_threshold)
     fm = alloc.extract(grid, a.xp)
@@ -376,6 +380,58 @@ def test_a_free_robot_without_a_photo_place_is_asked_for_a_gap_too(tmp_path, exp
         assert claim is not None and claim.ident in a.gap_ids and alloc_share(fm, i, claim.goal) >= 0.7
 
 
+def recorded_end(tmp_path):
+    """The map and the places of the robots of n7_ware_v5 (Gazebo 2026-12-27) at 254 s: (allocator, frontiers, {name: index})."""
+    fastsim = pytest.importorskip('fastsim')
+    import alloc
+    with np.load(os.path.join(HERE, 'data', 'gaps_n7_ware_v5.npz')) as z:
+        cells, (res, x, y), places = z['map'], (float(v) for v in z['info']), z['places'].tolist()
+    args = ['--world', 'hall:16x9:seed=1', '-n', '7', '--formation', 'wedge:1', '--sensor', 'd455_mast', '--pictures', '--strategy', 'sector_division']
+    a = fastsim.Sim(fastsim.parser().parse_args([*args, '--out', str(tmp_path)])).allocator
+    a.assign_pub.publish = lambda m: None
+    grid = alloc.OccGrid.from_msg_data(cells.ravel().tolist(), cells.shape[1], cells.shape[0], res, x, y, a.xp.free_threshold, a.xp.occupied_threshold)
+    fm = alloc.extract(grid, a.xp)
+    a.grid, a.map_msg, a.cooperative = lambda: grid, object(), True
+    a.poses = {n: tuple(p) for n, p in zip(a.names, places, strict=True)}
+    a.view_wait, a.free_ticks = dict.fromkeys(a.names, 9), dict.fromkeys(a.names, 9)
+    near = {n: next(i for i, f in enumerate(fm.frontiers) if math.dist(f.centroid, at) < 0.5) for n, at in
+            {'small': (11.74, -1.1), 'rack': (18.93, -2.95), 'second': (16.38, -1.35)}.items()}
+    return a, fm, near
+
+
+@pytest.mark.parametrize('teammate_until_s', [0, 200], ids=['nothing else to do', 'a teammate is busy for long'])
+def test_at_the_end_a_look_that_finds_nothing_must_not_make_the_mission_longer(tmp_path, teammate_until_s):
+    """n7_ware_v5 (Gazebo 2026-12-27): looks from 231 to 266 s and from 254 to 280 s. 22 and 11 m2 were expected, 1.5 and 0.2 m2 of unknown floor lay behind
+    the gaps, nothing was found. Beside other work a look costs no time."""
+    a, fm, near = recorded_end(tmp_path)
+    for k in ('small', 'rack'):
+        a.sup.observed[fm.keys[near[k]]] = a.sup.max_observations
+    assert a.open_gaps(fm) == {near['small'], near['rack']} and all(fm.gain_m2[i] > 10.0 for i in a.open_gaps(fm))
+    a.trips_until = 254.0 + teammate_until_s
+    for t in range(6):
+        a.dispatch_gaps([n for n in a.names if n not in a.registry.claims], {}, fm, 254.0 + t)
+    assert bool(a.gap_ids) == bool(teammate_until_s)
+    assert a.gaps_left == 0, 'the round can end'
+
+
+def test_at_the_end_a_small_rest_gets_no_second_goal(tmp_path):
+    """n7_ware_v5 (Gazebo 2026-12-27): the last 47 s were a second goal to the rest at (16.4, -1.35), 1.5 m2 behind it, nothing was found. While a teammate
+    explores, or when somebody has not been there yet, it stays as it was."""
+    a, fm, near = recorded_end(tmp_path)
+    f, i = fm.frontiers[near['second']], near['second']
+    a.spent.add(f.centroid, 'SUCCEEDED')
+    a.note_late(fm, {a.names[0]: {near['rack']: 1}})
+    assert not a.late and not a.is_spent(f, fm.grid), 'there is something that nobody has looked at'
+    trip = a.registry.grant(a.names[1], fm.frontiers[near['rack']].centroid, (19.0, 0.0, 0.0), 254.0)
+    a.note_late(fm, {a.names[0]: {i: 1}})
+    assert not a.late and not a.is_spent(f, fm.grid), 'a teammate explores'
+    assert a.registry.release(a.names[1]) is trip
+    a.note_late(fm, {a.names[0]: {i: 1}})
+    assert a.late and a.is_spent(f, fm.grid)
+    a.much_behind = lambda f: True
+    assert not a.is_spent(f, fm.grid), 'with much floor behind it a second goal is worth it'
+
+
 def test_a_look_into_a_gap_does_not_count_as_exploring(tmp_path):
     """n7_ware_v3 (Gazebo 2026-12-26): nobody explored after 224.5 s, but looks into gaps went on until 270.4 s without a word what they were for. While
     a team explores, the top of a wall counts half: the last photo place (gain 8) was offered at 273 s only. robot2, free since 252.3 s, drove there
@@ -387,6 +443,7 @@ def test_a_look_into_a_gap_does_not_count_as_exploring(tmp_path):
     spec.loader.exec_module(vp)
     fm, i = test_reliability.pallet_rows()
     a, sent = fastsim.Sim(fastsim.parser().parse_args([*HALL, '--strategy', 'sector_division', '--out', str(tmp_path)])).allocator, []
+    a.much_behind = lambda f: True                                             # a gap that is worth the way at the end
     a.assign_pub.publish = sent.append
     a.poses, a.free_ticks = {a.names[0]: (2.0, 1.2, 0.0)}, dict.fromkeys(a.names, 9)
     a.sup.observed[fm.keys[i]] = a.sup.max_observations
@@ -414,6 +471,7 @@ def test_a_look_that_is_much_farther_than_counted_goes_to_a_teammate(tmp_path):
     a.assign_pub.publish = lambda m: sent.append(json.loads(m.data))
     grid = alloc.OccGrid.from_msg_data(cells.ravel().tolist(), cells.shape[1], cells.shape[0], res, x, y, a.xp.free_threshold, a.xp.occupied_threshold)
     fm = alloc.extract(grid, a.xp)
+    a.grid, a.map_msg = lambda: grid, object()                                 # 4 m2 behind the gap: worth the way
     i = next(i for i, f in enumerate(fm.frontiers) if math.dist(f.centroid, (14.75, -3.15)) < 0.5)
     a.poses = {n: tuple(p) for n, p in zip(a.names, places, strict=True)}
     a.sup.observed[fm.keys[i]] = a.sup.max_observations
