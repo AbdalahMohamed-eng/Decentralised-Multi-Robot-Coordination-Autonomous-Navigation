@@ -1885,6 +1885,64 @@ Both 3D models in the table are built with today's converter; n7_fast3 as built 
 - **Colour photos alone** (network): 81.5 % right, 73.1 % found. Still no replacement for the depth camera; most is missing above 3 m.
 - All 53 programs with an error at the end stopped after the signal to stop, as many as in n7_fast3.
 
+## 5cl. Every photo kept, the few that are enough chosen after the drive, a quicker end and less overlap — PLANNED (offline: recorded photos, eval/fastsim.py), NOT RUN IN GAZEBO (2026-12-26)
+
+Answer to what n7_fact_dc3 (5ck) left open: high walls 85 %, a hole of 1 m2 in the floor, a slow end, 20.2 % overlap. Decision: [ADR 0014](adr/0014-keep-every-photo-and-choose-at-the-end.md).
+Evidence: `validation_logs/20261226/improve_study` (README; `build/` with scripts, output, missions). **UNVERIFIED IN GAZEBO.**
+
+**3D model from recorded photos** (n7_pictures_real2, GAZEBO-EXECUTED on 2026-12-24, 3414 photos; the errors of a real camera are simulated; against the whole hall, within 10 cm):
+
+| Photos | Right | Found | Walls between 3.5 and 5 m found |
+|---|---|---|---|
+| 300, chosen on the spot by the rule until now | 97.3 % | 95.0 % | 82 % |
+| **340, chosen after the drive** (final setting) | 94.7 % | **98.5 %** | **98 %** |
+| 246, chosen with a coarser setting | 96.1 % | 98.1 % | 96 % |
+| only the first 300 s, all 1053 | 99.2 % | 78.4 % | 27 % |
+| only the first 300 s, 227 chosen from them | 96.5 % | 91.7 % | 83 % |
+
+The points are less exact than with the old rule: photos from farther away show the high walls, and their depth is less exact. The first 300 s are a drive that was not finished.
+The real command (`convert --source sensor --photos chosen --camera-errors`, coarser setting) gave the same 246 photos.
+
+**Whole missions** (seven robots, real nodes, kinematic model, `--pose-error 0.1 --sees 4`, `eval/fastsim.py`; the same six starts for each column: factory, double column, and warehouse, V; three seeds each). The simulation repeats
+itself exactly, so a difference in one start comes from the code, but how large it is depends on the start:
+
+| | Before (04dac5e) | Photos and quick end | **and the waiting rule (chosen)** |
+|---|---|---|---|
+| Mission, mean (sd) | 328 (29) s | 269 (30) s | **273 (29) s** |
+| Last exploring goal given | 248 s | 249 s | **226 s** |
+| Way of all robots | 392 m | 311 m | **277 m** |
+| Floor squares driven by two or more robots | 15.3 % | 11.9 % | **9.4 %** |
+| Photo trips | 31 | 4 | **3** |
+| Photos taken, used for 3D | 225, 225 | 1035, - | **931, 138** |
+| Floor squares without a photo | 8.7 | - | **2.3** |
+| Contacts | 0 | 0 | **0** |
+
+**The waiting rule on ten starts.** After six starts the overlap was lower but the time 4 s longer, and the rule set beforehand was "overlap lower and time not longer". So four starts more were added for both versions, also decided before
+seeing them. Ten starts: time 279.6 -> 273.1 s (difference -6 +- 10 s, standard error), way 320 -> 279 m, overlap 14.0 -> 9.9 % (less in 9 of 10). Factory -27 +- 7 s, less in 5 of 5; warehouse +14 +- 15 s, less in 1 of 5.
+
+**What the photos show of the true hall** (camera places without errors, within 10 cm; old: all saved photos, new: the chosen ones):
+
+| Start | Photos | Whole hall | Walls between 3.5 and 5 m |
+|---|---|---|---|
+| Factory 1, 2, 3 | 247, 254, 263 -> 161, 163, 165 | 92.4, 92.5, 92.5 -> 92.8, 92.6, 92.5 % | 82, 83, 83 -> 84, 87, 82 % |
+| Warehouse 1, 2, 3 | 189, 209, 189 -> 116, 109, 115 | 95.3, 96.4, 95.4 -> 96.2, 97.2, 96.9 % | 85, 89, 85 -> 91, 94, 92 % |
+
+**Not solved: the high walls in the factory** (84 %, goal 90 %). The whole recorded drive above reaches 98 % because it lasted 911 s. All 1000 photos of a short mission show 84 to 89 %. The planner counts a wall as photographed from 0.6 to
+4 m away, and the camera sees a wall of 5 m up to its top only from about 4.5 m.
+
+Tried and rejected:
+- **Unknown floor given out as work** (every square of unknown floor belongs to the nearest place to explore, and the plan shares it out evenly): four starts, 264 -> 302 s, way 310 -> 323 m, overlap 12.0 -> 15.1 %.
+- **The waiting rule with 90 s counted from the start of the waiting**: one start 76 s longer, because a robot was sent 22 m to a place that a teammate stood 3 m from.
+- **Counting every photo without changing the end**: less way, but no time saved (324 -> 336 s, four starts). **Total way counted double in the plan**: worse than without.
+
+Tests on the final code, 2026-12-26: langrobot_mapscale 882, langrobot_formation 379, langrobot_depth3d 75, langrobot_cli 56, all passed; `ruff check .` clean. Tests that fail on the code before: a robot does not go on through the hall after the end of an aisle; the round ends soon when nobody has anything to do; a waiting robot leaves a place to the teammate that is on
+its way. One old test was wrong and is corrected (99dfde6): `test_record_shutdown` failed on a busy computer, because its clock stood still before the recorder had started.
+
+Recording for RViz (`eval/rviz_check.sh`, `./langrobot replay`): tried with real ROS and a made-up mission of 12 s, no Gazebo: 1 recorder, closed 1 s after the signal, map, clock and names of the robots came back at the replay.
+The RViz window was not opened.
+
+Not covered: SLAM and computing time of the real system; changing errors of the places; the choice was tuned on one recorded drive and on these offline missions; everything in Gazebo.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
