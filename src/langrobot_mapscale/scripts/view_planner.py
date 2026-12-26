@@ -82,7 +82,7 @@ class ViewPlanner(Node):
 
     def on_assign(self, msg):
         p = json.loads(msg.data)
-        if 'goal' in p and 'kind' not in p:                         # a place to explore: every other goal says what it is for
+        if 'goal' in p and 'kind' not in p:                         # a place to explore, or a look into a gap (told apart: 5 s longer, TEST_RESULTS 5cr)
             self.explores[p['robot']] = (p['id'], self.now())
         elif self.explores.get(p['robot'], [None])[0] == p.get('cancel', -1) or 'goal' in p:
             self.explores.pop(p['robot'], None)

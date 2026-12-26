@@ -2017,7 +2017,7 @@ Same hall, camera, seed, start formation and end rule as n7_fact_dc3 (5ck): **on
 - The start had no fault: first job 15 s after the start of the mission, transform lag -0.1 s. The 56 programs that ended with an error did so after the signal to stop, when the mission was over.
 - **Recording for RViz:** 8 MB, 330 s, map, seven robots, goals, ways and photo places come back (`./langrobot replay n7_fact_dc4 --speed 4`). Two faults of the replay were found with it and corrected: `--speed` counted in the time of the
   computer, 7.8 times slower than the mission, and the view showed only a corner of the factory.
-- Added later: the maps of robot1 and robot7 disagree by 0.33 m, more than the 0.20 m that the score allows (`map_merge_converged` false); see 5cq.
+- Added later: the maps of robot1 and robot7 disagree by 0.33 m, more than the 0.20 m that the score allows (`map_merge_converged` false); see 5cq. Laid on each other the two maps agree: the measure was wrong (5cr).
 
 ## 5co. The late last look of n7_fact_dc4: cause found, three rules tried, none adopted — PLANNED (offline), NOT RUN IN GAZEBO (2026-12-26)
 
@@ -2110,13 +2110,72 @@ Same hall, camera, seed, start formation and end rule as n7_ware_v1 (5ce); the l
   had not been in the list before.
 - **The rule of 5cp is neither confirmed nor refuted.** Two looks were given after the exploration (robot2, robot5), both to the nearest free robot. The slow look of robot6 was given 7 s before the last exploring goal ended, when the rule does not act yet.
 - **The maps of robot3 and robot4 disagree by 0.200 m**, just over the limit of the score (0.20 m), so `map_merge_converged` is false. The same flag was false in n7_fact_dc4 (0.33 m, robot1 and robot7), which 5cn did not say. Floor and
-  walls of the merged map are not worse than in n7_ware_v1 (free IoU 0.972 and 0.970, occupied IoU 0.175 and 0.162). The cause is not known; robot3 believed to stand up to
+  walls of the merged map are not worse than in n7_ware_v1 (free IoU 0.972 and 0.970, occupied IoU 0.175 and 0.162). The cause was not known (later: the measure is wrong, the maps differ by 0.10 m at most, 5cr); robot3 believed to stand up to
   12 cm beside its true place from 180 s on, robot4 up to 4 cm on the other side.
 - **A false alarm of the 3 m check, corrected.** `claims_check.json` of the run reports two goals 1.84 m apart at 157 s. The goal of robot6 in question had been called off at 113 s; `eval/check_claims.py` did not know that event. With the
   correction: 202 goals checked, smallest distance 3.11 m, no breach. The record of the run is left as it is; the new result is in the check folder (`claims/`). Test: the check before the correction fails it.
 - **What is missing in the 3D model:** about 3.5 m2 of the east wall high up behind the stairs, in both runs, and 0.7 m2 of floor in small pieces, the largest 0.25 m2 (n7_ware_v1: 1.35 m2, 0.3 m2).
 - Start without a fault: first goal 19 s after the start of the mission, transform lag -0.1 s. All programs that ended with an error did so after the signal to stop.
 - Not covered: the owner's look in RViz (`./langrobot replay n7_ware_v3 --speed 4`), a second run, a real robot.
+
+## 5cr. The four open points of n7_ware_v3: one cause of the slow end corrected, one wrong measure, one limit of the camera — PLANNED (offline), NOT RUN IN GAZEBO (2026-12-26)
+
+Continues 5cq. Evidence: `validation_logs/20261226/end_study` (README there with the rule for the comparison, written before the results were read; `late*.py`, `shift.py`, `sight.py`, `missions/S_*`, `T_*`, `src_S`, `src_T`). Everything below is worked
+out from the recorded data of the run or from offline missions.
+
+**1. The slow end had two causes.**
+
+- *The way was counted too short.* At 217 s robot6 got the look at (14.5, -5.5) for 10.3 m, through an aisle whose middle is 0.35 m from the racks at the narrowest place and in which robot4 stood. robot6 planned 22.1 m round the racks (its request to
+  the route reservation, `reservation.jsonl` id 88), before it moved, and drove it. Nobody compared the two numbers. **Now** a look into a gap or a photo place carries `way_max`, the counted way + 5 m. A robot whose own plan is longer gives the
+  job back before it moves (`DECLINED`, with `way_m`); the allocator counts this way for this robot for 60 s, blames neither the place nor the robot, and asks the others. Places to explore are not touched.
+- *Looks into gaps counted as exploring.* While a team explores, the top of a wall counts half, because teammates will pass there. Looks into gaps were sent without saying what they are, so the photo planner took them for exploring until the last one
+  ended at 270.4 s. The last photo place (7.8, 3.3) is worth 8 pieces, exactly the least that is offered. The planner replayed on the recorded maps and photos gives the recorded numbers of pieces at every time looked at, and offers
+  a place for these pieces from 235 s on when tops count in full, and none when they count half; in the run it was offered at 273 s.
+  robot2 had been free since 252 s. **Tried and not adopted:** these jobs say what they are (`rule2_not_adopted.patch`), see the table.
+
+Tests: the recorded map of the run (robot6 gives the look back, a teammate gets it, robot6 goes when nobody else is near) and the robot's own check of its plan. The code before fails both.
+
+Ten starts of 5cp, each with the code before, with the first correction, and with both. The limit, set before: on average not longer, no contact, not less floor.
+
+| | Before | **1: jobs given back (adopted)** | 1 and 2: looks told apart (not adopted) |
+|---|---|---|---|
+| Mission | 290.3 s | **290.1 s** | 295.7 s |
+| Difference, mean +- sd | | -0.2 +- 0.6 s | +5.4 +- 9.9 s |
+| Way of all robots | 303.3 m | 302.0 m | 306.1 m |
+| Floor squares driven by two or more robots | 11.1 % | 11.1 % | 11.4 % |
+| Floor mapped | 98.24 % | 98.24 % | 98.24 % |
+| Photo trips | 9.1 | 9.2 | 10.0 |
+| Contacts | 0 | 0 | 0 |
+
+- **The first correction** changes nothing in nine missions. In factory start 4 it stopped one drive of 23.1 m that was worth 9.7 m at most: 2 s and 13 m less. So offline it shows that nothing gets worse, and hardly any gain. The case of the
+  Gazebo run is rare: 3 of 139 goals in the two warehouse runs with the V start.
+- **The second** made five missions 3 to 25 s longer, one 10 s shorter, four as long as before. The last trip is given earlier, but more small trips are given too (8 pieces, the least that is offered), and several end in front of a teammate
+  or without a way. So the photo planner still takes looks into gaps for exploring, and the last trip of `n7_ware_v3` (19 s) can come back.
+
+**2. The maps of two robots do not disagree by 0.2 to 0.33 m; the measure was wrong.** `map_merge_converged` lays every map on the true walls. They are solid blocks there, so a map fits as well on the outer side of a wall, 0.15 m away. In
+`n7_fact_dc4` it says 0.33 m for robot1 and robot7; the places where these robots believed to be were never more than 0.09 m wrong. New in `eval/score.py`: `robot_map_shift` and `robot_maps_agree` lay the two maps on each other, with the
+same limits ([METRICS.md](../src/langrobot_mapscale/METRICS.md)). All old fields stay as they are (scored again on a copy of `n7_ware_v3`: no old value changed). 13 recorded runs:
+
+| Run | Before: largest | Two maps on each other: largest | Believed places, two robots, largest mean difference of the errors |
+|---|---|---|---|
+| n7_ware_v3 | 0.200 m | **0.103 m** | 0.067 m |
+| n7_fact_dc4 | 0.330 m | **0.079 m** | 0.062 m |
+| n7_fact_dc3, n7_fast2, n7_fast3, n7_ware2, n7_ware_v1 | 0.094 to 0.192 m | 0.056 to 0.079 m | 0.039 to 0.084 m |
+| n7_ware_v2 (one robot without a map) | none | 0.090 m | 0.135 m |
+| n7_pictures_front6 | not scored | 0.177 m | 0.122 m |
+| n7_pictures_real1, real2, ware1 (known bad) | 0.432, 0.303, 0.347 m | **0.325, 0.251, 0.340 m** | 0.277, 0.209, 0.319 m |
+| n7_fast1 | 0.258 m | 0.079 m | 0.218 m |
+
+- The three runs with bad maps are still found, the ten others pass. The tolerance for pairs that share one straight wall was set with these runs known (`n7_fact_dc4`, robot5 and robot7).
+- It judges the maps, not where the robots believed to be: `n7_fast1` passes although two of its robots were 0.22 m apart in their errors on average. Pairs with too little in common are left out (9 of 21 in `n7_fact_dc4`).
+
+**3. The wall behind the stairs cannot be photographed well from the floor.** Rays from 2008 places on the free floor through the 3D model of the hall, camera 0.35 m high, up to 43 degrees up, at most 65 degrees from the side: of 56 pieces of
+this wall (y 0.5 to 4 m, z 2.5 to 4.75 m) 40 can be seen from at most 6 m away, 12 only from farther, 4 from nowhere. The 16 are 3.0 m2, about what is missing (3.5 m2). The depth of the D455 is used up to 7 m. A free wall beside it: 16 of 16. **Not
+corrected:** it needs a higher camera, or it stays open in the model. No points are made up for it.
+
+**4. Whether the nearest robot takes the last look (5cp)** stays open: in `n7_ware_v3` both looks after the exploration went to the nearest free robot, but it needs a run in which that is not so anyway. Only another Gazebo run can show it.
+
+Tests on this code, 2026-12-26: langrobot_mapscale 900, langrobot_formation 380, langrobot_depth3d 75, langrobot_cli 56, all passed; `ruff check .` clean. Not covered: Gazebo, the owner's look in RViz, a real robot.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 

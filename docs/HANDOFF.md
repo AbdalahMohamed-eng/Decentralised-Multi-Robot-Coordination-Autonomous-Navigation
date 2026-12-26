@@ -4,8 +4,8 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 
 - **Code:** local branch `claude/complete-project` (worktree `~/ackermann_ws/clean_dev`).
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git.
-- **On GitHub:** `feature/2d-to-3d` has everything up to 5cp, pushed on 2026-12-26. **The warehouse run (5cq) and the corrected 3 m check are not pushed.** `main` is unchanged. Commit numbers in the documents are those of the local branch;
-  on GitHub the same commits have other numbers, because `CLAUDE.md` is not there. Only on this computer: `claude/last-look-rule` (the trials of 5co and 5cp).
+- **On GitHub:** `feature/2d-to-3d` has everything up to 5cr, pushed on 2026-12-26. `main` is unchanged. Commit numbers in the documents are those of the local branch; on GitHub the same commits have other numbers,
+  because `CLAUDE.md` is not there. Only on this computer: `claude/last-look-rule` (the trials of 5co and 5cp).
 
 ## Done last
 
@@ -18,6 +18,8 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 | `./langrobot to-3d` uses the depth camera unless `--source model` is given | [2D to 3D](features/2d-to-3d.md) | tested on recorded photos |
 | The late last look of `n7_fact_dc4`: after the exploration the nearest free robot is asked first | 5co, 5cp | in `n7_ware_v3`, which neither confirms nor refutes it |
 | The 3 m check forgets a goal that was called off; before, it reported a breach that was none | 5cq | tested |
+| A robot gives a look or a photo place back before it moves when its own way is more than 5 m longer than counted | 5cr | offline only |
+| New measure: two robot maps laid on each other (`robot_maps_agree`); the old one reported disagreements that were none | 5cr | tested on 13 recorded runs |
 | The unit tests have a ROS network of their own; before, they held the swarm of a running simulation | 5co | tested |
 
 **The Gazebo run of this code, `n7_fact_dc4`** (5cn, factory, same start as `n7_fact_dc3`, one run each): COMPLETED, 9 of 9 checks, no collision and no near-collision. 385 -> 312 s, 521 -> 392 m, overlap 20.2 -> 10.6 %,
@@ -34,6 +36,7 @@ pictures.
 
 ## What did not run in Gazebo
 
+- The correction of the slow end (5cr).
 - The present code in the factory with another formation than the double column, and in the warehouse with another one than the V.
 - A second run of any condition: there is no spread yet.
 - A failed or silent robot together with the present code: offline only.
@@ -43,14 +46,15 @@ pictures.
 
 1. **High things inside the hall:** the outer walls are solved (5cn), racks higher than 3.5 m are not (77 % on a photo in the factory): the flat map does not know how high something is. The depth
    pictures would tell.
-2. **Slow end in the warehouse:** the last 48 s of `n7_ware_v3` showed almost nothing new. The allocator counted 10 m for a look into a gap, Nav2 drove 21 m round the racks (5cq). Offline the waiting rule costs 14 +- 15 s there.
+2. **Slow end in the warehouse:** the last 48 s of `n7_ware_v3` showed almost nothing new, for two reasons (5cr). The look that was 22 m away instead of 10 m is corrected, offline only. The last photo trip (19 s) is not: the photo
+   planner takes looks into gaps for exploring and offers it too late. Telling them apart made ten offline missions 5 s longer on average, so it was left out (`end_study/rule2_not_adopted.patch`).
 3. **Real robot:** the choice of photos needs the saved depth (`picture_depth:=true`), and copying only the chosen photos from the robots is not built.
 4. **Two small defects in the code:** when the leader fails early the fixed areas stay; an extra photo trip that is no longer needed is sometimes not cancelled.
 5. **Starts:** which program left its message box behind in `n7_fact_dc2`, and why all seven SLAM programs refused their scans there, is not known. Station and robots started separately on one computer can still
    get the same number; the library then searches as before.
 6. **The network does not replace the depth camera** (73 % of the hall found, above 3 m most is missing).
 7. **`--video` with seven camera robots** starts one program more than the reserve below the limit of the message library allows (89 of 88); use the recording above instead.
-8. **The maps of two robots can disagree by 0.2 to 0.3 m** (`map_merge_converged` false in `n7_fact_dc4` and `n7_ware_v3`); the merged map is not worse for it. Cause not known (5cq).
+8. **The wall behind the stairs of the warehouse, 2.5 to 4.75 m up, about 3 m2:** cannot be photographed well from the floor (5cr). It needs a higher camera or stays open in the 3D model.
 9. The allocator is one large node; splitting it needs tests that hold its behaviour.
 
 ## Uncommitted changes
@@ -67,11 +71,11 @@ pictures.
 1. The owner looks at the runs in RViz; only then they count as verified:
 
 ```bash
-./langrobot replay n7_ware_v3 --speed 4
-./langrobot replay n7_fact_dc4 --speed 4
+~/ackermann_ws/clean_dev/langrobot replay n7_ware_v3 --speed 4
+~/ackermann_ws/clean_dev/langrobot replay n7_fact_dc4 --speed 4
 ```
 
-2. With the owner's yes: push 5cq and the corrected 3 m check to `feature/2d-to-3d`.
-3. Offline: what a look into a gap costs has to be the way that Nav2 will drive, not the shorter one of the allocator (slow end of `n7_ware_v3`, 5cq). The recorded map of the run is the test case.
+2. With the owner's yes: one Gazebo run in the warehouse with the V start, compared with `n7_ware_v3`, for the correction of 5cr. What to look at: the time after 99.7 % of the floor are known (48 s before), and `DECLINED`
+   in `allocation.jsonl`.
 
 **No Gazebo run starts without telling the owner first.**
