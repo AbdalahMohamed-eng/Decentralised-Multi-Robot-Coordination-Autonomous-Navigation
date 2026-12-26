@@ -30,6 +30,8 @@ now['X'], now['Y'] = float(x0 + (c.min() + c.max()) / 2 * res), float(y0 + (r.mi
 now['Scale'] = float(min(900 / wide, 590 / high))                   # [pixels per m] the picture beside the list, in a window of 1300 x 700
 yaml.safe_dump(view, open(sys.argv[3], 'w'))
 PY
+  # all recorded messages are in the frame map, but no frames are recorded: without one RViz says "Global Status: No tf data" (owner 2026-12-27)
+  "$(ros2 pkg prefix tf2_ros)/lib/tf2_ros/static_transform_publisher" --frame-id map --child-frame-id replay > /dev/null & P+=($!)
   rviz2 -d "$VIEW" --ros-args -p use_sim_time:=true > /dev/null 2>&1 & V=$!; P+=($V)
   sleep 6                                                                                                                      # until the window listens
 fi

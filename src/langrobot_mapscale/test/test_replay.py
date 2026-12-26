@@ -28,6 +28,14 @@ def test_everything_that_rviz_shows_is_recorded():
     assert not any(k in t for t in recorded for k in ('scan', 'image', 'color', 'depth')), 'the recording stays small'
 
 
+def test_the_replay_has_the_fixed_frame_of_the_view():
+    """Owner 2026-12-27, replay of n7_ware_v5: Global Status said "Fixed Frame: No tf data". The recording has no frames: the replay gives RViz one."""
+    frame = yaml.safe_load(text('rviz', 'division.rviz'))['Visualization Manager']['Global Options']['Fixed Frame']
+    script = text('eval', 'replay.sh')
+    at = script.index(f'static_transform_publisher" --frame-id {frame} ')
+    assert at < script.index('rviz2 -d "$VIEW"') and script[at:].splitlines()[0].endswith('& P+=($!)'), 'it ends with the replay'
+
+
 def test_the_speed_counts_in_mission_time_and_the_view_shows_the_whole_hall(tmp_path):
     """n7_fact_dc4: a run takes 7.8 times as long as its mission, so --speed 4 was half as fast as the mission; and the view stood in a corner of the factory.
     The two small programs inside eval/replay.sh, run as they stand there."""
