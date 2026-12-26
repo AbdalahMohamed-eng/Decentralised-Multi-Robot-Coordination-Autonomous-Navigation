@@ -50,6 +50,14 @@ def test_sigint_saves_the_newest_map(tmp_path, monkeypatch):
     recorder = subprocess.Popen([sys.executable, RECORD, str(tmp_path), '1'], stdout=log, stderr=log,
                                 preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN))
 
+    def wait_until_it_listens():
+        """The clock below stands still after 80 steps (1.6 s). On a busy computer the recorder starts later than that and never saw time pass."""
+        end = time.monotonic() + DEADLINE_S
+        while not (clock.get_subscription_count() and maps.get_subscription_count()):
+            assert recorder.poll() is None, (tmp_path / 'record.log').read_text()
+            assert time.monotonic() < end, 'the recorder does not listen'
+            time.sleep(0.02)
+
     def run_until(sim_s, snapshot, value):
         """Publish /clock from sim_s on (within one 5 s snapshot interval) until the snapshot holds value."""
         end, t = time.monotonic() + DEADLINE_S, sim_s
@@ -65,6 +73,7 @@ def test_sigint_saves_the_newest_map(tmp_path, monkeypatch):
         pytest.fail(f'no snapshot {snapshot} with value {value}')
 
     try:
+        wait_until_it_listens()
         maps.publish(grid(0))
         run_until(30.0, '00003[0-4].npz', 0)            # 30 s: a periodic save of maps.npz
         maps.publish(grid(100))
