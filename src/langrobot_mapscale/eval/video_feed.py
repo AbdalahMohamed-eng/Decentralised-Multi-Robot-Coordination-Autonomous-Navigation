@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 import rclpy
 from nav_msgs.msg import OccupancyGrid
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
@@ -97,7 +98,10 @@ class VideoFeed(Node):
 
 def main():
     rclpy.init()
-    rclpy.spin(VideoFeed())
+    try:
+        rclpy.spin(VideoFeed())
+    except (KeyboardInterrupt, ExternalShutdownException):
+        pass                    # the run or the replay is over
 
 
 if __name__ == '__main__':

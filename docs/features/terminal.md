@@ -18,6 +18,7 @@ Type `./langrobot` and answer. Enter takes the value in brackets; a wrong answer
 | `explore` | the team starts in the formation, divides the hall and maps it | yes |
 | `preview` | the same mission with the real nodes on a simple simulator, 1 to 5 minutes | no |
 | `direction-test` | plays the mission three times vertically, three times horizontally and once with the leader deciding, and compares the averages | no |
+| `replay RUN` | plays a finished run in RViz: map, robots, goals, ways, photo places; `--speed 4` is four times as fast. Runs since 2026-12-26 | no |
 | `to-3d RUN` | the pictures of a run (`explore --sensor rgbd --pictures`) become a [3D model of the hall](2d-to-3d.md) | no |
 | `assemble` | scattered robots drive into the formation | yes (`--plan-only`: no) |
 | `follow` | leader with LiDAR and six followers without; click goals in RViz | yes |

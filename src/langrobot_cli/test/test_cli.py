@@ -92,6 +92,11 @@ def test_a_run_becomes_a_3d_model(tmp_path, monkeypatch, repo, capsys):
     assert 'python -m langrobot_depth3d.convert' in capsys.readouterr().out       # the Python that has PyTorch
     for wrong in (['no_such_run'], ['my_run', '--every', '0']):
         assert main.main(['to-3d', *wrong]) == 2
+    capsys.readouterr()
+    assert main.main(['replay', 'my_run', '--speed', '4', '--dry-run']) == 0
+    assert f'eval/replay.sh {run} 4' in capsys.readouterr().out
+    for wrong in (['no_such_run'], ['my_run', '--speed', '0']):
+        assert main.main(['replay', *wrong]) == 2
     assert repo == []
 
 

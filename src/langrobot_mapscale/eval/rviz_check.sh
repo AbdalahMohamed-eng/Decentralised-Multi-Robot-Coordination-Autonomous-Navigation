@@ -88,11 +88,19 @@ CMD=(ros2 launch langrobot_mapscale mapscale.launch.py n:=$N)
 setsid "${CMD[@]}" time_limit:=$LIMIT rviz:=$RV gui:=$GZ out_dir:=$OUT "${ARGS[@]}" \
   > "$OUT/launch.log" 2>&1 & L=$!
 # DEV_BAG=1: also records odometry, gyro, scans and the true poses, to replay the camera robots' odometry offline (eval/heading_replay.py)
+# bash starts background jobs with SIGINT ignored; the recorder needs it to close its files
+BAGS=()
+bag() { python3 -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
+          ros2 bag record -o "$OUT/$1" "${@:2}" > "$OUT/$1.log" 2>&1 & BAGS+=($!); }
+# REPLAY_BAG=0: without the recording for ./langrobot replay (eval/replay.sh). What rviz/division.rviz shows, no scans, no pictures; one program more, no camera
+if [ "${REPLAY_BAG:-1}" = 1 ]; then
+  T=(/clock /map /team/pose /team/division_markers /team/claim_markers /team/frontier_markers /team/view_markers)
+  for i in $(seq 1 "$N"); do T+=("/robot$i/plan" "/robot$i/local_costmap/published_footprint"); done
+  bag replay_bag --compression-mode file --compression-format zstd "${T[@]}"
+fi
 if [ "${DEV_BAG:-0}" = 1 ]; then
   T=(/clock /tf /tf_static /eval/ground_truth); for i in $(seq 1 "$N"); do T+=(/robot$i/odom /robot$i/imu_broadcaster/imu /robot$i/scan /robot$i/scan_filtered); done
-  # bash starts background jobs with SIGINT ignored; the recorder needs it to close its files
-  python3 -c 'import os,signal,sys; signal.signal(signal.SIGINT, signal.SIG_DFL); os.execvp(sys.argv[1], sys.argv[1:])' \
-    ros2 bag record -o "$OUT/dev_bag" "${T[@]}" > "$OUT/dev_bag.log" 2>&1 & BAG=$!
+  bag dev_bag "${T[@]}"
 fi
 python3 -u "$PKG/eval/record.py" "$OUT" "$N" $([ "${BANDWIDTH:-0}" = 1 ] && echo --bandwidth) > "$OUT/record.log" 2>&1 & R=$!
 # FAIL="robot4 60" (or robot4@60): kill every process of robot4 60 s after the team start (eval/inject_failure.py)
@@ -179,7 +187,12 @@ if [ "${SAVE_MAPS:-0}" = 1 ] && [ $rc != 4 ]; then       # 4: nothing has starte
     [ "$ok" = 1 ] || echo "map_saver failed for $t (2 tries)" >> "$OUT/meta.txt"
   done
 fi
-[ -n "${BAG:-}" ] && { kill -INT "$BAG"; wait "$BAG"; }
+# the recorders pack and close their files; one that hangs must not stop the run from ending
+[ ${#BAGS[@]} -gt 0 ] && kill -INT "${BAGS[@]}" 2>/dev/null
+for p in "${BAGS[@]}"; do
+  for _ in $(seq 1 90); do kill -0 "$p" 2>/dev/null || break; sleep 1; done
+  kill -0 "$p" 2>/dev/null && { echo "a bag recorder did not close in 90 s: KILL" >> "$OUT/meta.txt"; kill -KILL "$p"; }
+done
 # the recorder saves the last map and closes. n7_pictures_real2 (2026-12-24): it hung like every other program of a start that never came to life, and the run
 # waited for it for ever instead of starting again. Saving takes a few seconds
 kill -INT $R; for _ in $(seq 1 90); do kill -0 $R 2>/dev/null || break; sleep 1; done

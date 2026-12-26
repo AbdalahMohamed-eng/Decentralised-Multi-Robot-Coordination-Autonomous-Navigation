@@ -74,6 +74,10 @@ def to_3d(root: str, run: str, source: str, every: int, python: str) -> Command:
                    'joins the pictures of a run into one 3D model of the hall')
 
 
+def replay(root: str, run: str, speed: float) -> Command:
+    return Command(['bash', eval_script(root, 'replay.sh'), run, f'{speed:g}'], note='plays a finished run in RViz, without Gazebo')
+
+
 def build() -> Command:
     return Command(['colcon', 'build', '--base-paths', 'src'], note='builds every package of this repository')
 

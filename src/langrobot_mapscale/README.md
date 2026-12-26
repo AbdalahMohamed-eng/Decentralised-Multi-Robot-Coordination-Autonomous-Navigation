@@ -216,6 +216,7 @@ Message payloads on `/team/*` are JSON in `std_msgs/String` (typed interfaces ar
 - The drive-through test (`eval/drive_through.sh`) scores the robot as the 0.2 m Nav2 circle on the true map, not its
   rectangular body: a lower bound on contact, not proof of none.
 - The layouts hold 7 poses; the separation guard ranks robots by `layouts.robot_index` (any n).
+- `eval/rviz_check.sh` records what `rviz/division.rviz` shows into `<run>/replay_bag` (`REPLAY_BAG=0`: not); `eval/replay.sh <run> [speed]`, or `./langrobot replay`, plays it.
 - `eval/rviz_check.sh` always uses FastRTPS (`RMW_IMPLEMENTATION=rmw_fastrtps_cpp`), whatever the calling shell sets:
   CycloneDDS runs out of participant indices with 7 robots. `manifest.json` `rmw_implementation` records the middleware.
 - **FastRTPS takes 100 participants on one computer** (one per process that uses ROS). Above it most processes stop hearing the clock and the team never starts. Seven D455
