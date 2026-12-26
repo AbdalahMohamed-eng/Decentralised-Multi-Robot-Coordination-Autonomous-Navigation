@@ -4,8 +4,8 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 
 - **Code:** local branch `claude/complete-project` (worktree `~/ackermann_ws/clean_dev`).
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git.
-- **On GitHub:** `feature/2d-to-3d` has everything up to the results of `n7_fact_dc3` (5ck), pushed on 2026-12-26. **What is described here (5cl, 5cm, 5cn) is not pushed.** `main` is unchanged. Commit numbers in the documents are those of the local branch;
-  on GitHub the same commits have other numbers, because `CLAUDE.md` is not there.
+- **On GitHub:** `feature/2d-to-3d` has everything described here, pushed on 2026-12-26. `main` is unchanged. Commit numbers in the documents are those of the local branch;
+  on GitHub the same commits have other numbers, because `CLAUDE.md` is not there. Only on this computer: `claude/last-look-rule` (5co, tried and not adopted).
 
 ## Done last
 
@@ -16,6 +16,8 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 | A waiting robot leaves a place to the teammate that is on its way there | 5cl | in `n7_fact_dc4` |
 | The tops of the outer walls get a photo from 4.5 to 6 m away (`wall_height_m`) | 5cm | in `n7_fact_dc4` |
 | `./langrobot to-3d` uses the depth camera unless `--source model` is given | [2D to 3D](features/2d-to-3d.md) | tested on recorded photos |
+| The late last look of `n7_fact_dc4`: cause found, three rules tried offline, none adopted | 5co | code unchanged |
+| The unit tests have a ROS network of their own; before, they held the swarm of a running simulation | 5co | tested |
 
 **The Gazebo run of this code, `n7_fact_dc4`** (5cn, factory, same start as `n7_fact_dc3`, one run each): COMPLETED, 9 of 9 checks, no collision and no near-collision. 385 -> 312 s, 521 -> 392 m, overlap 20.2 -> 10.6 %,
 high walls in the 3D model 85 -> 94 %, no hole in the floor any more. Floor mapped 99.95 -> 99.77 %.
@@ -43,7 +45,7 @@ None of these counts as verified before that: `n7_fast3`, `n7_ware2`, `n7_ware_v
    get the same number; the library then searches as before.
 6. **The network does not replace the depth camera** (73 % of the hall found, above 3 m most is missing).
 7. **`--video` with seven camera robots** starts one program more than the reserve below the limit of the message library allows (89 of 88); use the recording above instead.
-8. **One useless last look** cost about 20 s at the end of `n7_fact_dc4`: a teammate had just passed that place, but the look was not called off (5cn).
+8. **The last look into a gap can come late:** about 20 s at the end of `n7_fact_dc4`. The cause is known; the rules tried against it made the offline missions longer on average (5co).
 9. The allocator is one large node; splitting it needs tests that hold its behaviour.
 
 ## Uncommitted changes
@@ -63,5 +65,4 @@ None of these counts as verified before that: `n7_fast3`, `n7_ware2`, `n7_ware_v
 ./langrobot replay n7_fact_dc4 --speed 4
 ```
 
-2. With the owner's yes: push the local commits to `feature/2d-to-3d`; `main` stays as it is.
-3. Then one of these, the owner decides: correct the useless last look (offline, on the recorded data of `n7_fact_dc4`), or the same code in the warehouse. **No Gazebo run starts without telling the owner first.**
+2. Then the same code in the warehouse, V start, to compare with `n7_ware_v1`. **No Gazebo run starts without telling the owner first.**

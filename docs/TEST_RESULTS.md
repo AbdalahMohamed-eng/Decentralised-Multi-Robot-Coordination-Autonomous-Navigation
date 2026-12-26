@@ -2011,11 +2011,41 @@ Same hall, camera, seed, start formation and end rule as n7_fact_dc3 (5ck): **on
 - **The simulation was right this time:** for this start (three seeds) it gave 266 to 316 s and 7.7 to 13.2 %; Gazebo gave 312 s and 10.6 %. High walls: 89 to 92 % on a chosen photo offline, 94 % found in the 3D model here (not the same measure).
 - **What is left of the overlap** (points of the 10.6 %): photo trips 3.4, exploring 3.2, common start 3.1.
 - **About 20 s are still wasted at the end.** The floor was known 196 s after the start. After 244 s robot3 went for one last look into a gap at x 27, y 16: 9 s waiting for the way that robot1 had reserved into the same corner, then
-  9.3 m. It took 51 s, ended 19 s after the last photo trip and showed nothing new. robot1 had passed 0.4 m from that place 29 s before.
+  9.3 m. It took 51 s, ended 19 s after the last photo trip and showed no new floor, only the missing side of a machine. robot1 passed 0.4 m from that place 29 s before the end of the look, but backwards, with its camera away from the gap.
+  Cause, and why it is not corrected: 5co.
 - **Fewer photos in the 3D model are possible**, from the same drive (`choose: min_gain` in `depth3d.yaml`; right, found, high walls): 6 (standard) 284 photos 96.7, 98.1, 94 %; 12: 229 photos 97.3, 97.6, 92 %; 20: 191 photos 98.2, 97.0, 89 %.
 - The start had no fault: first job 15 s after the start of the mission, transform lag -0.1 s. The 56 programs that ended with an error did so after the signal to stop, when the mission was over.
 - **Recording for RViz:** 8 MB, 330 s, map, seven robots, goals, ways and photo places come back (`./langrobot replay n7_fact_dc4 --speed 4`). Two faults of the replay were found with it and corrected: `--speed` counted in the time of the
   computer, 7.8 times slower than the mission, and the view showed only a corner of the factory.
+
+## 5co. The late last look of n7_fact_dc4: cause found, three rules tried, none adopted — PLANNED (offline), NOT RUN IN GAZEBO (2026-12-26)
+
+Evidence: `validation_logs/20261226/last_look_study` (README there; `asked.py`, `looks.py`, `missions/`, `src_M`, `src_N`, `src_P`). The last rule is on the local branch `claude/last-look-rule` (fbbce25), not on GitHub.
+
+**Cause** (recorded data of the Gazebo run). robot1 stood free 7.7 m from the gap from 237 to 246 s and was never asked for the look; robot3 went at 258 s. A robot is asked only after 2 s without anything to do, but this waiting time
+starts again after every vain question for a photo place, and the places that were left belonged to teammates. On the recorded map the allocator gives robot1 the look at once when the waiting time counts on.
+
+**Rules tried**, six offline missions (`eval/fastsim.py`, the starts of 5cl and 5cm: three in the factory, three in the warehouse; mean; the first rule was stopped after two starts):
+
+| | As it is | 1: every free robot is asked, looks up to 20 m | 2: the same, up to 10 m | 3: only after the exploration, up to 10 m |
+|---|---|---|---|---|
+| Mission | 282 s | two starts: 71 and 64 s longer | 293 s | 285 s |
+| Single starts against "as it is" | | | +74, +56, -25, +16, +6, -59 s | 0, +21, 0, 0, 0, 0 s |
+| Way of all robots | 291 m | | 279 m | 293 m |
+| Floor squares driven by two or more robots | 10.0 % | | 7.5 % | 10.1 % |
+| Contacts | 0 | 0 | 0 | 0 |
+
+- Rules 1 and 2 also acted while others still explored. In factory start 1 two more early looks changed the whole mission from 94 s on; with single differences of 25 to 74 s either way, six starts do not tell whether rule 2 is better or worse.
+- Rule 3 leaves every mission as it was until the exploration is over, so its differences are no chance: four missions are the same in every event, in one the last look comes 2 s earlier and nothing is gained, and one takes 21 s longer. There
+  the robot that is asked first drives 9.6 m to the look; without the rule a teammate that became free 2 s later had 4.5 m.
+- **Decision:** the limit set before the last comparison was "on average no longer than before". No rule met it, so the code stays as it is. The 20 s at the end of `n7_fact_dc4` can come back.
+
+Not covered: Gazebo; how much time rule 3 would have saved in `n7_fact_dc4` itself. Not tried: to give the look to the robot with the shortest way, also when that robot becomes free only in a few seconds.
+
+**The tests now have a ROS network of their own.** `test_formations.py` and `test_mission_node.py` start real ROS nodes and used domain 0, the one of the runs. On 2026-12-26 between 15:55 and 15:58 the safety monitor of a running simulation
+(`follow_warehouse_s1`, another task) saw them as programs that could drive the robots, and held the swarm; that run is invalid. `conftest.py` now sets a domain from 20 to 49.
+
+Tests on this code, 2026-12-26: langrobot_mapscale 888, langrobot_formation 380, langrobot_depth3d 75, langrobot_cli 56, all passed; `ruff check .` clean. No robot code changed since 5cn.
 
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
