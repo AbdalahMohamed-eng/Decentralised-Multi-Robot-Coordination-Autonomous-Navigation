@@ -36,7 +36,7 @@ def main():
                 pairs.append({'t': e['t'], 'new': f"{e['robot']}#{e['id']}", 'other': robot, 'min_dist_m': round(d, 2),
                               'rule_m': min(radius, TRANSIT_RADIUS_M) if apart else radius})
             live[e['robot']] = (*new, e.get('region'))
-        elif e['event'] in ('release', 'expire', 'stale_release'):
+        elif e['event'] in ('release', 'called_off', 'expire', 'stale_release'):
             live.pop(e['robot'], None)
             if e['event'] == 'stale_release':
                 stale.append(e)

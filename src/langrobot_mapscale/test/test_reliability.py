@@ -1,8 +1,10 @@
 """Regression tests for the time losses found in the sector_division runs of 2026-12-21 (docs/TEST_RESULTS.md 5p-5s):
 transit claims, parking places in the route reservation, robots held next to a parked teammate, make-way goals without a
 path. No ROS."""
+import json
 import math
 import os
+import subprocess
 import sys
 
 import numpy as np
@@ -313,6 +315,20 @@ def test_claims_of_neighbouring_regions_do_not_starve_each_other():
 def test_claim_check_uses_the_same_numbers():
     text = open(os.path.join(HERE, '..', 'eval', 'check_claims.py')).read()
     assert f'TRANSIT_RADIUS_M = {alloc.TRANSIT_RADIUS} ' in text
+
+
+@pytest.mark.parametrize('ended', ['release', 'called_off', None])
+def test_claim_check_forgets_a_goal_that_was_called_off(tmp_path, ended):
+    """n7_ware_v3 2026-12-26: a goal of robot6, called off at 113 s, was held against robot7 at 157 s: 1.84 m, a breach that was none."""
+    log = [{'event': 'grant', 'robot': 'robot6', 'id': 43, 'goal': [-3.525, 5.875, 0.0], 'centroid': [-5.4, 8.25], 't': 107.0},
+           {'event': 'grant', 'robot': 'robot7', 'id': 69, 'goal': [-6.625, 6.875, 1.92], 'centroid': [-7.22, 8.53], 't': 157.0}]
+    if ended:
+        log.insert(1, {'event': ended, 'robot': 'robot6', 'id': 43, 't': 113.0})
+    (tmp_path / 'allocation.jsonl').write_text(''.join(json.dumps(e) + '\n' for e in log))
+    (tmp_path / 'allocator.json').write_text('{"params": {"claim_radius": 3.0}}')
+    subprocess.run([sys.executable, os.path.join(HERE, '..', 'eval', 'check_claims.py'), str(tmp_path)], check=True, capture_output=True)
+    found = json.loads((tmp_path / 'claims_check.json').read_text())['violations']
+    assert [v['min_dist_m'] for v in found] == ([] if ended else [1.84])          # a goal that is still held counts
 
 
 @pytest.mark.parametrize('name', ['column', 'double_column', 'row', 'wedge', 'v', 'circle', 'semicircle', 'echelon_left', 'scatter'])
