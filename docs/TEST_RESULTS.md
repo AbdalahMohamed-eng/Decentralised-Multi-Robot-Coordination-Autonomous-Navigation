@@ -2271,6 +2271,44 @@ figures of n7_ware_v3 differ by 0.1 to 1 from there.
   seven robots at random places in such a hall would do so 34 % of the time. Open.
 - Not covered: a second run, a real robot.
 
+## 5cv. The useless looks at the end of the mission: left out — PLANNED (offline), NOT RUN IN GAZEBO (2026-12-27)
+
+Evidence: `validation_logs/20261227/useless_looks_study` (README with the decision rule, written before the first mission; `looks_gain`, `visible`, `table`, `late_when`, `recorded`, `crowd2` with their
+results, `pairs_W.txt`). The missions are in `validation_logs/20261226/end_study/missions`: `Y_*` the code of 5cs, `W_*` this code, starts 11 to 15; the code of both in `src_Y` and `src_W`.
+
+**The cause, in recorded Gazebo data.** In six runs 20 looks into gaps were expected to find 344 m2 of floor and found 3.7 m2. The expected gain counts every unknown cell within 5 m, also those
+outside the walls and inside the racks. In 16 runs, all looks and second goals after 98 % of the floor was known (82 trips): the expected gain says next to nothing about the find (correlation 0.10
+and 0.26 in the two halves of the runs), the unknown floor right behind the gap, inside the hall and up to 3 m deep, does (0.75 and 0.49). With less than 4 m2 of it 65 trips found 0.25 m2 each and took
+23 s, with more 17 trips found 1.03 m2 each. The limit of 4 m2 was chosen on these runs.
+
+**The change**, only when nobody explores any more:
+
+1. A look into a gap is driven when 4 m2 or more lie behind it (`alloc.HiddenFloor`), or when it is over before the last other job.
+2. A rest of up to 2.5 m that has been looked at once gets no second goal when less lies behind it.
+
+Four regression tests, on the recorded maps of `n7_ware_v5` and `n7_ware_v3`; the code before fails them.
+
+**Ten starts that nobody had looked at before** (five in the factory with the double column, five in the warehouse with the V):
+
+| | Before | Now | Difference, mean +- sd |
+|---|---|---|---|
+| Mission | 290.9 s | **274.5 s** | -16.4 +- 19.4 s |
+| Way of all robots | 307.8 m | 300.5 m | -7.3 +- 9.3 m |
+| Floor squares driven by two or more robots | 12.2 % | 11.2 % | -0.9 +- 1.9 |
+| Floor mapped | 98.36 % | 98.36 % | 0.00 +- 0.11 |
+| Photo trips | 10.0 | 9.9 | -0.1 +- 1.0 |
+| Pieces finished, of the possible ones | 95.06 % | 94.72 % | -0.34 +- 0.61 |
+| Contacts | 0 | 0 | 0 |
+
+Seven missions became shorter, three stayed the same, none became longer. In the factory 299.0 -> 293.8 s, in the warehouse 282.8 -> 255.2 s. The rule for the decision was: shorter on average, no contact, every mission
+completed, at most 0.25 points less floor, at most 1 point fewer pieces. All hold.
+
+Offline tests: 1422 passed, `ruff` clean (`end_study/tests_W_first.txt`, `tests_W_picture_round.txt`). In the first pass six older tests failed: they asked for a look without a map, which a mission
+always has. They now say that the gap is worth the way.
+
+**Not covered:** Gazebo, RViz, a real robot. The offline simulation has shown a gain before that one Gazebo run did not show (5cs, 5cu). Ten starts are few: the spread is as large as the gain.
+Many robots in one area (the owner's remark in 5cu) is another question and still open.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
