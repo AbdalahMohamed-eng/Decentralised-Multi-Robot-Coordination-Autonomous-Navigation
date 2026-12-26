@@ -3,6 +3,7 @@ ROS 2 workspace with this package built (eval/test_fast.sh); skipped otherwise."
 import importlib.util
 import os
 import re
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -14,6 +15,15 @@ from launch_ros.actions import Node  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SPEC = importlib.util.spec_from_file_location('mapscale_launch', os.path.join(HERE, '..', 'launch', 'mapscale.launch.py'))
+sys.path.insert(0, os.path.join(HERE, '..', 'langrobot_mapscale'))
+for name in ('dds_numbers', 'interrobot', 'layouts', 'logic', 'usonic'):      # setup() imports them from the installed package, which can be another version
+    importlib.import_module(name)
+
+
+@pytest.fixture(autouse=True)
+def same_search_path(monkeypatch):
+    """setup() puts the installed package first; left there, test_picture_round.py after this file failed with modules of another folder (2026-12-26)."""
+    monkeypatch.setattr(sys, 'path', sys.path[:])
 
 
 def build(**args):
