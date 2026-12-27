@@ -5,6 +5,7 @@ of the goal spots stood outside it; in helpers2 two regions 97-99 % mapped were 
 mission ran to the time limit. UNVERIFIED IN GAZEBO: these are ROS-free tests.
 """
 import importlib.util
+import json
 import math
 import os
 import sys
@@ -750,6 +751,7 @@ def test_robot_is_called_off_when_its_frontier_is_gone(allocator_mod):
     # the second one has moved by 2.8 m (n7_rel_r18)
     here = SimpleNamespace(frontiers=[SimpleNamespace(centroid=(3.4, 3.2)), SimpleNamespace(centroid=(18.5, 5.7))], gain_m2=[20.0, 20.0])
     gone = SimpleNamespace(frontiers=here.frontiers[:1], gain_m2=[20.0])
+    me.take_back = lambda *a: allocator_mod.Allocator.take_back(me, *a)
     run = allocator_mod.Allocator.call_off
     for fm in (gone, gone, here, gone, gone):                     # back in between: counted from the start
         run(me, fm)
@@ -778,12 +780,33 @@ def test_the_last_drives_are_called_off_when_the_round_is_over(allocator_mod, le
                          health=SimpleNamespace(unavailable={'robot7': 'lost'} if not explores else {}))
     me.nobody_explores = lambda: allocator_mod.Allocator.nobody_explores(me)
     me.exploring = lambda: allocator_mod.Allocator.exploring(me)
+    me.take_back = lambda *a: allocator_mod.Allocator.take_back(me, *a)
     if explores:
         claims['robot7'] = SimpleNamespace(ident=7, centroid=(9.0, 9.0), granted=0.0)
     before = len(claims)
     goals = [SimpleNamespace(centroid=(9.0, 9.0))] if explores else []
     allocator_mod.Allocator.call_off(me, SimpleNamespace(frontiers=goals, gain_m2=[20.0] * len(goals)))
     assert set(claims) == kept and len(sent) == before - len(kept)
+
+
+def test_a_robot_is_called_off_when_its_photo_has_been_taken(allocator_mod):
+    """Not after one list (the map may flicker), not on the run-up to a place (robot2), not in a narrow aisle (robot3), not when it still adds something."""
+    sent, claims = [], {f'robot{k}': SimpleNamespace(ident=k, centroid=(3.0 * k, 3.0), granted=0.0) for k in (1, 2, 3, 4)}
+    me = SimpleNamespace(view_ids={1: 'a', 2: None, 3: 'c', 4: 'd'}, view_tries={'a': 1, 'd': 1}, passing={'robot3': None}, views=None, needless={},
+                         registry=SimpleNamespace(claims=claims, release=claims.pop), now=lambda: 30.0, counts={'released': {}}, note=lambda **k: None,
+                         assign_pub=SimpleNamespace(publish=sent.append))
+    me.take_back = lambda *a: allocator_mod.Allocator.take_back(me, *a)
+
+    def hears(*gains):
+        allocator_mod.Allocator.on_views(me, SimpleNamespace(data=json.dumps({'t': 1.0, 'offers': [], 'still': [[i + 1, g] for i, g in enumerate(gains)]})))
+        allocator_mod.Allocator.call_off_photos(me, 30.0)
+    hears(0.0, 0.0, 0.0, 6.0)
+    hears(5.0, 0.0, 0.0, 6.0)                                       # there again: counted from the start
+    hears(0.4, 0.0, 0.0, 1.0)
+    assert not sent and len(claims) == 4
+    hears(0.4, 0.0, 0.0, 1.0)
+    assert set(claims) == {'robot2', 'robot3', 'robot4'} and [json.loads(m.data) for m in sent] == [{'robot': 'robot1', 'cancel': 1}]
+    assert me.counts['released'] == {'PHOTOGRAPHED': 1} and me.view_tries == {'a': 0, 'd': 1} and 1 not in me.view_ids
 
 
 def test_a_photo_place_goes_to_the_robot_with_the_shortest_way(allocator_mod):

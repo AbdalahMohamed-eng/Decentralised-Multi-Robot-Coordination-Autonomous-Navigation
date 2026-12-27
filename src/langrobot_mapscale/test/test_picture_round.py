@@ -46,6 +46,27 @@ def test_the_round_has_an_end(tmp_path):
     assert out['time_s'] < 400 and (out['views']['over'] in ('time', 'no progress') or out['views']['left'] == 0)
 
 
+def test_a_trip_ends_when_a_teammate_has_taken_the_photo(tmp_path):
+    """The robot drove on to the place, and nothing was left to photograph there."""
+    fastsim = pytest.importorskip('fastsim')
+    hall = ['--world', 'hall:16x9:seed=1', '--formation', 'column:1', '-n', '3', '--sensor', 'd455_mast', '--pictures', '--limit', '300']
+    sim = fastsim.Sim(fastsim.parser().parse_args([*hall, '--strategy', 'sector_division', '--out', str(tmp_path)]))
+    publish, trip = sim.bus.publish, {}
+
+    def teammate(topic, msg, *args, **kw):
+        publish(topic, msg, *args, **kw)
+        d = json.loads(msg.data) if topic == '/team/assign' else {}
+        if d.get('kind') == 'view' and d.get('cost', 0) > 5 and not trip:       # far enough: it is on its way for 10 s and more
+            trip.update(d, t=sim.bus.t)
+            sim.planner.shots += [(*d['goal'][:2], d['goal'][2] + c.yaw, c.fov) for c in sim.planner.cameras] * 3
+    sim.bus.publish = teammate
+    out = sim.run()
+    log = [json.loads(line) for line in open(tmp_path / 'allocation.jsonl')]
+    ends = [e for e in log if e['event'] in ('called_off', 'view_result') and e['id'] == trip['id']]
+    assert [e['event'] for e in ends] == ['called_off'] and ends[0]['why'] == 'PHOTOGRAPHED' and ends[0]['t'] - trip['t'] <= 8
+    assert out['result'] == 'COMPLETED' and out['contacts'] == 0
+
+
 def test_fewer_pictures_show_the_same(tmp_path):
     (tmp_path / 'a').mkdir()
     (tmp_path / 'b').mkdir()

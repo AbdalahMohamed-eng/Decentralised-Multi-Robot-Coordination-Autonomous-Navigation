@@ -5,9 +5,10 @@
        /team/pose       where the robots are (which places can be reached)
        /team/assign, /team/result   photo places that robots are on their way to: no second robot is sent for the same surfaces
        <map_topic>      the merged map
-  out: /team/views      std_msgs/String JSON {t, offers: [{x, y, yaw, gain, at}], aisles: [...], facets, possible, ready, left, pictures}.
+  out: /team/views      std_msgs/String JSON {t, offers: [{x, y, yaw, gain, at}], aisles: [...], facets, possible, ready, left, pictures, still}.
        aisles: narrow aisles, driven through once: {x, y, yaw, gain, at, from, via, open}. In at from [x, y], over via, out at x, y; open: nobody has seen the
        other end yet, x, y is as far as it is known. Those worth a drive are among the offers too
+       still: [[goal id, gain], ...] of the robots on their way to a photo: what it still adds to those taken by now (a teammate may have passed there)
        /team/view_markers   for RViz: green = photographed from enough sides, orange = not yet; the tops of the outer walls 1.2 m above the rest
        <out_dir>/views.json  the state over time
 
@@ -113,9 +114,12 @@ class ViewPlanner(Node):
         o = m.info.origin.position
         vm = views.ViewMap(np.asarray(m.data, np.int8).reshape(m.info.height, m.info.width), m.info.resolution, (o.x, o.y), self.rule,
                            self.tops)
-        offers, state = views.plan(vm, self.shots, self.cameras, self.poses.values(), self.most, self.on_the_way(), self.least,
-                                   views.TOP_EARLY if any(now - t < EXPLORES_S for _, t in self.explores.values()) else 1.0)
-        self.pub.publish(String(data=json.dumps(dict(state, t=round(now, 2), offers=offers, pictures=len(self.shots)))))
+        top = views.TOP_EARLY if any(now - t < EXPLORES_S for _, t in self.explores.values()) else 1.0
+        offers, state = views.plan(vm, self.shots, self.cameras, self.poses.values(), self.most, self.on_the_way(), self.least, top)
+        driving = [(ident, goal) for ident, goal, until in self.soon.values() if until == math.inf]
+        gains = views.still_adds(vm, self.shots, self.cameras, [goal for _, goal in driving], top)
+        still = [[ident, round(g, 1)] for (ident, _), g in zip(driving, gains, strict=True)]
+        self.pub.publish(String(data=json.dumps(dict(state, t=round(now, 2), offers=offers, pictures=len(self.shots), still=still))))
         self.ms.append(1000 * (time.perf_counter() - t0))
         self.series.append([round(now, 1), len(self.shots), state['facets'], state['possible'], state['ready']])
         self.draw(vm)

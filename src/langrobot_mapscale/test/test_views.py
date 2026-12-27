@@ -409,6 +409,19 @@ def test_what_a_teammate_is_on_its_way_to_photograph_is_not_offered_again():
     assert rest == taken and rest != offers
 
 
+def test_a_photo_that_a_teammate_has_taken_meanwhile_adds_nothing_any_more():
+    vm, cams = hall(rule='one_side'), [views.Camera(0.0, FOV)]
+    offers, _ = views.plan(vm, [], cams, [(2.0, 2.0)])
+    a, b = ((o['x'], o['y'], o['yaw']) for o in offers[:2])
+    both = views.still_adds(vm, [], cams, [a, b])
+    assert all(o['gain'] - 0.1 <= g <= 1.3 * o['gain'] for o, g in zip(offers, both, strict=False))      # a little more: seen at the very edge
+    half = (a[0], a[1], a[2] + FOV / 2, FOV)                                    # it looked a little past the place: half of it is still missing
+    assert 1.0 < views.still_adds(vm, [half], cams, [a])[0] < 0.8 * both[0]
+    taken = views.still_adds(vm, [(*a, FOV)], cams, [a, b])
+    assert taken[0] == 0.0 and taken[1] > 4
+    assert views.still_adds(vm, [], cams, []) == []
+
+
 def test_small_rests_are_not_worth_a_trip_when_every_photo_is_kept():
     """Offline 2026-12-26: with every photo kept only small rests are left, and robots drove to them one by one."""
     vm = hall()

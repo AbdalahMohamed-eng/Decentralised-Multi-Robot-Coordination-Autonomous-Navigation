@@ -69,6 +69,9 @@ does not get longer. A rest of up to 2.5 m that has been looked at once is then 
 counted and 21 m driven, 54 s. So with every look into a gap and every photo place the robot is told the longest way it is worth (counted + 5 m). It plans first, and when its way is longer it gives the job back before it
 moves and says how long the way is. For a minute the allocator counts this way for this robot, and a nearer teammate can have the job. A robot that is asked again because nobody else is near goes.
 
+**A photo that a teammate has taken meanwhile.** While a robot drives to a photo place, the photo planner counts every 3 s what this photo still adds to those taken by now (`views.still_adds`). When it adds nothing in two lists in a
+row, the allocator calls the robot back and gives it other work. In four recorded Gazebo runs 8 of 94 trips went on like that for 2 to 22 s. A robot in a narrow aisle drives through all the same.
+
 **The last trips.** As long as teammates are at work, a photo trip costs no time. At the end it does: in `n7_ware_v3` everything was done after 275 s and one robot drove another 19 s for 2 m of wall. So when nobody
 explores any more, the team only makes trips that end before the last other job, or that bring enough for the time by which the mission becomes longer: 1 % of all pieces per 30 s, all robots together, the same limit that ends
 the round. Looks into gaps count as other work, not as exploring, so the last places are offered while they still go on. What is left out stays without its photo from far enough away, mostly tops of walls.

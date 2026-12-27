@@ -68,6 +68,8 @@ MAKE_WAY_NEAR_M = 1.8          # [m] a robot this far from the point of conflict
 BLOCKED_BLACKLIST_S = 10.0     # [s] a goal area blocked by a teammate stays closed to the robot (time for the make-way move)
 NUDGE_TRIES = 3                # nudges in a row without a goal in between
 GONE_TICKS = 3                 # ticks in a row without the frontier of a claim before the robot is called off
+NEEDLESS_TICKS = 2             # lists of view_planner.py in a row (one every 3 s) in which the photo a robot drives to adds nothing: the map may flicker
+NEEDLESS_FACETS = 1.0          # ... less than so many pieces of 0.25 m
 GONE_RADIUS_M = 6.0            # [m] nothing left to see this close to where the frontier was. 1.5 m called robots off whose frontier had only
 #                                shrunk and moved (n7_rel_r18 2026-12-22: 6 of 10, up to 49 s of driving lost, time limit missed)
 REST_TICKS = 2                 # cooperative phase: a robot without a candidate is looked at again after this many ticks
@@ -230,6 +232,7 @@ class Allocator(Node):
         # picture round (view_planner.py): claim id -> place key; place key -> goals given for it; ticks without other work
         self.driven, self.movement = alloc.DrivenFloor(), alloc.Movement()
         self.view_ids, self.view_tries, self.view_wait, self.view_left = {}, {}, {}, {}
+        self.needless = {}                               # goal id -> in so many lists of view_planner.py in a row the photo there added nothing
         self.passing, self.passed = {}, []               # robot -> alloc.AislePass until it is out again; (offer, tries, not before) of the aisles
         self.views, self.view_over, self.view_mark, self.view_since, self.view_last = None, None, (0, 0), None, -1e9
         self.quiet = None                                # since when no robot has a goal
@@ -740,6 +743,7 @@ class Allocator(Node):
         if not self.started or self.map_msg is None:
             return False
         self.check_team(now)
+        self.call_off_photos(now)
         grid = None
         if self.release_stale and self.registry.claims:
             grid = self.grid()                           # crops around the claims only: no frontier extraction
@@ -1400,6 +1404,7 @@ class Allocator(Node):
         if aisles != (old or {}).get('noted'):               # else a replay of the run cannot know them
             self.note(event='aisles', aisles=aisles)
         self.views['noted'] = aisles
+        self.needless = {i: self.needless.get(i, 0) + 1 for i, gain in self.views.get('still', []) if gain < NEEDLESS_FACETS}
 
     @staticmethod
     def view_key(offer):
@@ -1645,10 +1650,23 @@ class Allocator(Node):
             self.gone[c.ident] = self.gone.get(c.ident, 0) + 1
             if self.gone[c.ident] >= GONE_TICKS:
                 self.gone.pop(c.ident)
-                self.registry.release(robot)
-                self.counts['released']['GONE'] = self.counts['released'].get('GONE', 0) + 1
-                self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': c.ident})))
-                self.note(event='called_off', robot=robot, id=c.ident, centroid=c.centroid, held_s=round(now - c.granted, 1))
+                self.take_back(robot, c, now, 'GONE')
+
+    def call_off_photos(self, now):
+        """A robot on its way to a photo that teammates have taken meanwhile is free again. Recorded Gazebo runs of 2026-12-25 to 27: 8 of 94 trips, for up to
+        22 s. Not the run-up to a place, and not in a narrow aisle: that one is driven through."""
+        for robot, c in list(self.registry.claims.items()):
+            key = self.view_ids.get(c.ident)
+            if key is not None and robot not in self.passing and self.needless.get(c.ident, 0) >= NEEDLESS_TICKS:
+                self.view_ids.pop(c.ident)
+                self.view_tries[key] = self.view_tries.get(key, 1) - 1           # it was not tried
+                self.take_back(robot, c, now, 'PHOTOGRAPHED')
+
+    def take_back(self, robot, c, now, why):
+        self.registry.release(robot)
+        self.counts['released'][why] = self.counts['released'].get(why, 0) + 1
+        self.assign_pub.publish(String(data=json.dumps({'robot': robot, 'cancel': c.ident})))
+        self.note(event='called_off', robot=robot, id=c.ident, centroid=c.centroid, held_s=round(now - c.granted, 1), why=why)
 
     def nobody_can(self) -> bool:
         """Every robot was asked since the last goal ended, with a list of places that knows the last picture, and none can reach one."""

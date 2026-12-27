@@ -485,6 +485,30 @@ class BestView:
         self.wanted.saved(best[1])
 
 
+def _worth(vm: ViewMap, seen, have, f, slant, top_worth):
+    """What a look at facet f[k] under slant[k] adds to the pictures (seen: ViewMap.seen), in facets; 0: nothing. It helps a facet that lacks pictures, or that
+    would then be seen from a new side."""
+    count, lo, hi = seen
+    new_side = (count[f] == 0) | (slant < lo[f] - NEW_SIDE) | (slant > hi[f] + NEW_SIDE)
+    use = ~have[f] & (new_side | (count[f] < vm.need[f]))
+    kind = np.where(vm.floor, FLOOR_WORTH, np.where(vm.top, top_worth, 1.0))
+    return np.where(use, np.where(new_side, 1.0, 0.4) * kind[f], 0.0)
+
+
+def still_adds(vm: ViewMap, shots, cameras, goals, top_worth: float = 1.0) -> list:
+    """Per goal (x, y, yaw) of a robot that is on its way to a photo: what that photo still adds to shots, counted like the gain of an offer of plan()."""
+    goals = np.asarray(goals, float).reshape(-1, 3)
+    if not len(goals) or not len(vm.xy):
+        return [0.0] * len(goals)
+    seen = vm.seen(shots)
+    i, f, slant, bearing = vm.visible(goals[:, :2])
+    shown = np.zeros(len(f), bool)
+    for cam in cameras:
+        shown |= vm.framed(goals[i, :2], f, wrap(bearing - goals[i, 2] - cam.yaw), cam.fov / 2 - EDGE)
+    worth = _worth(vm, seen, vm.ready(*seen, trips=True), f, slant, top_worth)
+    return np.bincount(i, np.where(shown, worth, 0.0), len(goals)).tolist()
+
+
 def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: float = MIN_GAIN['needed'],
          top_worth: float = 1.0):
     """What is missing and the best places to go. Returns (offers, state): offers [{x, y, yaw, gain, at}], the best first, at least AWAY_M
@@ -531,11 +555,9 @@ def plan(vm: ViewMap, shots, cameras, robots, most: int = 12, soon=(), least: fl
     if len(soon):
         count, lo, hi = vm.seen([*shots, *soon])
         have = vm.ready(count, lo, hi, trips=True)
-    # a look helps a facet that lacks pictures, or that would then be seen from a new side
-    new_side = (count[f] == 0) | (slant < lo[f] - NEW_SIDE) | (slant > hi[f] + NEW_SIDE)
-    use = can[f] & ~have[f] & (new_side | (count[f] < vm.need[f]))
-    kind = np.where(vm.floor, FLOOR_WORTH, np.where(vm.top, top_worth, 1.0))
-    i, f, bearing, worth = i[use], f[use], bearing[use], np.where(new_side[use], 1.0, 0.4) * kind[f[use]]
+    worth = _worth(vm, (count, lo, hi), have, f, slant, top_worth)
+    use = can[f] & (worth > 0)
+    i, f, bearing, worth = i[use], f[use], bearing[use], worth[use]
     alive, offers, hits = np.ones(len(spots), bool), [], list(headings(i, f, bearing))
     asked = can & ~have                                             # facets that no offer takes care of yet
     for q, g in aisles:
