@@ -135,9 +135,10 @@ def test_pictures_of_a_real_camera_are_saved_in_the_shape_the_model_knows(node, 
     assert c['fl_x'] == pytest.approx(cal.ideal(640, 400, 1.5184).fx)
 
 
-def recorder(node, folder):
+def recorder(node, folder, min_free_gb=0.0):
+    """min_free_gb 0: how full the disk of this computer is must not change a test."""
     n = node('picture_recorder', 'PictureRecorder', "robots:=['robot1']", "cameras:=['front']", 'mounts:=[0.1, 0.0, 0.35, 0.0, 15.0]', 'fov:=1.5184',
-             'image:=[640, 400]', 'camera_info:=true', 'save_depth:=true', f'out_dir:={folder}')
+             'image:=[640, 400]', 'camera_info:=true', 'save_depth:=true', f'out_dir:={folder}', f'min_free_gb:={float(min_free_gb)}')
     n.tf, n.said = Tf(), []
     n.get_logger = lambda: SimpleNamespace(error=lambda t, **_: n.said.append(t), info=lambda t, **_: None)
     n.on_info(('robot1', 'front'), info())
@@ -174,6 +175,16 @@ def test_the_recorder_says_what_is_missing(node, tmp_path):
     n.on_image(v, n.depth, small(1300, False))
     n.summary()
     assert not n.said
+
+
+def test_the_recorder_says_once_that_the_disk_is_full(node, tmp_path):
+    n, _ = recorder(node, tmp_path, min_free_gb=1e6)
+    n.with_info = False                                                       # nothing about missing pictures
+    n.summary()
+    n.summary()
+    assert len(n.said) == 1 and 'left on the disk: no more pictures are saved' in n.said[0]
+    with open(os.path.join(n.out, 'summary.json')) as fh:
+        assert json.load(fh)['stopped_disk_full']
 
 
 def test_the_scan_says_what_is_missing_and_does_not_look_at_every_picture(node):
