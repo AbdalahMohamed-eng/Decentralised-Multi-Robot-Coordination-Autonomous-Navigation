@@ -1,10 +1,10 @@
-# Handoff, 2026-12-27, night
+# Handoff, 2026-12-27, afternoon
 
 Snapshot of the work on seven camera robots that map a hall and photograph it. Replace this file at the next handoff; results belong in [TEST_RESULTS.md](TEST_RESULTS.md).
 
 - **Code:** local branch `claude/complete-project` (worktree `~/ackermann_ws/clean_dev`).
 - **Evidence:** `~/ackermann_ws/validation_logs/`, not in git.
-- **On GitHub:** `feature/2d-to-3d` has everything up to 5cv, pushed on 2026-12-27. `main` is unchanged. Commit numbers in the documents are those of the local branch; on GitHub the same commits have other numbers,
+- **On GitHub:** `feature/2d-to-3d` has everything up to 5cv, pushed on 2026-12-27; 5cw is only on this computer. `main` is unchanged. Commit numbers in the documents are those of the local branch; on GitHub the same commits have other numbers,
   because `CLAUDE.md` is not there. Only on this computer: `claude/last-look-rule` (the trials of 5co and 5cp).
 
 ## Done last
@@ -21,6 +21,8 @@ Snapshot of the work on seven camera robots that map a hall and photograph it. R
 | A robot gives a look or a photo place back before it moves when its own way is more than 5 m longer than counted | 5cr | in `n7_ware_v5`, where no way was that much longer |
 | No second try to a place in an aisle to which no path leads; the last photo trips must be worth the time of the team | 5cs | ten new offline starts 293 -> 281 s; in `n7_ware_v5` the gain did not show (297 s) |
 | At the end a robot looks into a gap only when 4 m2 of unknown floor lie behind it or when it costs no time | 5cv | ten new offline starts 291 -> 275 s, same floor; not run in Gazebo |
+| A leader that fails before it has divided the hall no longer ends the mission; before: COMPLETED with 29 % of the floor | 5cw | offline, one small hall, 3 robots; not run in Gazebo |
+| A robot is called back when a teammate has taken its photo meanwhile | 5cw | ten new offline starts: no harm, no proof of a gain; not run in Gazebo |
 | The replay in RViz has the frame `map`: Global Status is Ok | 5cu | seen in RViz on `n7_ware_v3` |
 | New measure: two robot maps laid on each other (`robot_maps_agree`); the old one reported disagreements that were none | 5cr | tested on 13 recorded runs |
 | The unit tests have a ROS network of their own; before, they held the swarm of a running simulation | 5co | tested |
@@ -43,7 +45,7 @@ pictures.
 ## What did not run in Gazebo
 
 - The case that the aisle correction (5cs) and the 5 m rule (5cr) are made for: it did not occur in `n7_ware_v5`. (`n7_ware_v4` was aborted after 198 s because the battery of the computer was empty, 5ct; it has no result.)
-- The rule for looks at the end (5cv).
+- The rule for looks at the end (5cv) and the two corrections of 5cw.
 - The present code in the factory with another formation than the double column, and in the warehouse with another one than the V.
 - A second run of any condition: there is no spread yet.
 - A failed or silent robot together with the present code: offline only.
@@ -56,7 +58,7 @@ pictures.
 2. **Slow end, corrected offline only (5cv):** in `n7_ware_v5` all floor but 0.3 m2 was known after 216 s, and the mission took another 81 s (`n7_ware_v3`: 53 s), mostly for looks that found nothing. They are left
    out now. The correction before it (5cs) gained offline as well, and one Gazebo run did not show it. A second goal to a small rest while a teammate still explores is not touched (`late_when.py`).
 3. **Real robot:** the choice of photos needs the saved depth (`picture_depth:=true`), and copying only the chosen photos from the robots is not built.
-4. **Two small defects in the code:** when the leader fails early the fixed areas stay; an extra photo trip that is no longer needed is sometimes not cancelled.
+4. **Disk space:** on 2026-12-27 the computer had 2.2 GB left. Below 3 GB (`min_free_gb`) the photo recorder saves no more photos. Make room before the next run with pictures.
 5. **Starts:** which program left its message box behind in `n7_fact_dc2`, and why all seven SLAM programs refused their scans there, is not known. Station and robots started separately on one computer can still
    get the same number; the library then searches as before.
 6. **The network does not replace the depth camera** (73 % of the hall found, above 3 m most is missing).
@@ -85,7 +87,7 @@ pictures.
 ~/ackermann_ws/clean_dev/langrobot replay n7_fact_dc4 --speed 4
 ```
 
-2. The owner decides about the robots in one area (open problem 10); then an offline test on starts that nobody has looked at (16 to 20; 1 to 15 are used).
+2. The owner decides about the robots in one area (open problem 10); then an offline test on starts that nobody has looked at (21 to 25; 1 to 20 are used).
 3. A Gazebo run of the present code (warehouse, V start, against `n7_ware_v5`) only with the owner's yes. Connect the charger first: `n7_ware_v4` was lost without it.
 
 **No Gazebo run starts without telling the owner first.**

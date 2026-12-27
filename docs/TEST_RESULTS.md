@@ -2309,6 +2309,47 @@ always has. They now say that the gap is worth the way.
 **Not covered:** Gazebo, RViz, a real robot. The offline simulation has shown a gain before that one Gazebo run did not show (5cs, 5cu). Ten starts are few: the spread is as large as the gain.
 Many robots in one area (the owner's remark in 5cu) is another question and still open.
 
+## 5cw. Two small faults mended: a leader that fails at the start, and photo trips that are no longer needed — PLANNED (offline), NOT RUN IN GAZEBO (2026-12-27)
+
+Evidence: `validation_logs/20261227/two_faults_study` (README with the decision rule, written before the first mission; `trips.py` with its results, `pairs_Z.txt`, `tests.txt`). The missions are in
+`validation_logs/20261226/end_study/missions`: `W_*` the code of 5cv, `Z_*` this code, starts 16 to 20; the code of both in `src_W` and `src_Z`.
+
+**Fault 1: the leader fails before it has divided the hall.** It was known as "the fixed areas stay" for camera robots. Reproducing it showed more: what the leader says before the start has no regions, this message became the
+final division, and nobody got a goal. Hall of 16 x 9 m, 3 robots, one mission each:
+
+| What fails at the start | Sensor | Before | Now |
+|---|---|---|---|
+| robot1, the leader | camera | COMPLETED after 23 s with 29 % of the floor | 184 s, 100 % |
+| robot1, the leader | laser scanner | COMPLETED after 31 s with 87 % | 84 s, 99.9 % |
+| only `division_leader.py` | camera | time limit, 38 % | 130 s, 100 % |
+| only `division_leader.py` | laser scanner | time limit, 98 % | 69 s, 99.8 % |
+| nothing | camera, laser scanner | 123 s, 68 s, 100 % | the same |
+
+A division without regions now counts as none: one is made from the positions of the robots, after 8 s when the leader is silent and after 30 s when only its program is. Until then the mission cannot end. Robots with a
+camera share the whole hall then, as in every other mission.
+
+**Fault 2: a robot drives on to a photo that a teammate has taken meanwhile.** In four recorded Gazebo runs that was so at the end of 8 of 94 trips, for 2 to 22 s, together 60 s of robots. The photo planner now says
+every 3 s what the photo of each trip still adds (`still` in `/team/views`); after two lists with nothing the allocator calls the robot back.
+
+**Ten starts that nobody had looked at before** (five in the factory with the double column, five in the warehouse with the V). No leader fails in them, so they show only fault 2:
+
+| | Before | Now | Difference, mean +- sd |
+|---|---|---|---|
+| Mission | 279.8 s | 275.9 s | -3.9 +- 12.3 s |
+| Way of all robots | 297.9 m | 294.9 m | -3.0 +- 9.4 m |
+| Floor squares driven by two or more robots | 10.8 % | 10.7 % | -0.2 +- 0.5 |
+| Floor mapped | 98.44 % | 98.45 % | +0.01 +- 0.03 |
+| Pieces finished, of the possible ones | 94.62 % | 94.41 % | -0.21 +- 0.66 |
+| Contacts | 0 | 0 | 0 |
+
+**This is no proof of a gain.** A trip was called off in two of the ten missions; the other eight are the same to the last decision, and the whole difference comes from one mission (306 -> 267 s, with 2.1 points fewer pieces).
+The rule asked only whether the change does harm: no contact, every mission completed, at most 5 s longer, at most 0.25 points less floor, at most 1 point fewer pieces. All hold.
+
+Offline tests: seven new ones for the two faults, the code before fails them; `ruff` clean. In the full run (1428 of 1429 passed) `test_the_recorder_says_what_is_missing` failed because the disk of this computer had only 2.3 GB
+left. It does not depend on the disk any more, and the warning has a test of its own; that file passes, alone.
+
+**Not covered:** Gazebo, RViz, a real robot. The failures of the leader were tried in one small hall with three robots, not with seven.
+
 ## 8. Formation assembly from scattered start: PILOT A (2026-12-18, seed 2, GAZEBO-EXECUTED) - SUPERSEDED
 
 **Superseded** by pilot B (re-run after the stand-still fix, section 9). Kept, not deleted. Ran on the OLD stand-still check (`2c9875e`). None of these rows has been looked at by the owner: they are NOT marked verified.
