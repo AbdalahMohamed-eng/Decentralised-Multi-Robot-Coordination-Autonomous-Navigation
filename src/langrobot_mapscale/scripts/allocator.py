@@ -353,16 +353,30 @@ class Allocator(Node):
         d, alive = self.division_d, [n for n in self.names if n not in out and n in self.poses]
         if self.division_frozen or not alive:
             return
-        if d is not None and d.get('leader') in out and (d.get('measuring') or d.get('startup')):
-            fallback = sector_division.freeze_division(d, d['leader'])
-        elif d is None and self.elapsed(now) > self.division_wait_s:
+        gone = d is not None and d.get('leader') in out
+        if not self.divided() and (gone or self.elapsed(now) > self.division_wait_s):
             fallback = sector_division.fallback_division({n: self.poses[n] for n in alive}, self.names, alive[0], now)
+        elif self.divided() and gone and (d.get('measuring') or d.get('startup')):
+            fallback = sector_division.freeze_division(d, d['leader'])
         else:
             return
         self.division_frozen = True
+        if self.face:
+            self.share_the_hall()
         self.note(event='division_fallback', leader=None if d is None else d.get('leader'))
         self.get_logger().warning('the leader is not available: the team goes on with a fallback division')
         self.use_division(fallback)
+
+    def divided(self) -> bool:
+        """The leader has divided the hall. What it says before the start (WAIT_START) has no regions: a leader lost then left the team without any, nobody
+        got a goal, and the mission was COMPLETED after 23 s with 29 % of the floor (offline 2026-12-27)."""
+        return self.division_d is not None and bool(self.division_d['regions'])
+
+    def share_the_hall(self):
+        """No regions from now on: the sensor does not look all round (on_division)."""
+        self.cooperative = True
+        self.counts['cooperative_from'] = {'t': round(self.now(), 1), 'whole_mission': True, 'why': 'the sensor does not look all round'}
+        self.note(event='cooperative', why='the sensor does not look all round')
 
     def same_region(self, a, b):
         """Robots a and b work in the same region (before the first division: as if they did, the full claim radius)."""
@@ -734,6 +748,8 @@ class Allocator(Node):
             self.phase_ms['stale_check'].append(1000 * (time.perf_counter() - t0))
         if self.strategy != 'coop' and self.sectors is None and self.bias is None:
             return False                                 # no sector plan from the leader yet: nothing is granted
+        if self.strategy == 'sector_division' and not self.cooperative and not self.divided():
+            return False                                 # as long as nothing is divided the mission must not end either (check_team waits for the leader)
         if self.strategy == 'sector_division' and self.sectors is not None:
             self.sectors.observe(self.poses)             # compliance monitor: one sample per robot per tick (1 s)
         if self.bias is not None and not self.bias_faded_noted and self.bias.faded(self.elapsed(now)):
@@ -1127,10 +1143,8 @@ class Allocator(Node):
             # the division needs sensors that look all round: the rear robots measure the hall behind them, every robot
             # scans the region it stands in. Run n2_rgbd_c4 2026-12-22 (forward camera): robot2's region lay behind it, no
             # goal for 200 s, and the leader measured alone for 90 s. So: cooperative from the start
-            self.division_frozen = self.cooperative = True
-            self.counts['cooperative_from'] = {'t': round(self.now(), 1), 'whole_mission': True,
-                                               'why': 'the sensor does not look all round'}
-            self.note(event='cooperative', why='the sensor does not look all round')
+            self.division_frozen = True
+            self.share_the_hall()
             d = sector_division.freeze_division(d, d['leader'])
         self.use_division(d)
 

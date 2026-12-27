@@ -79,7 +79,8 @@ Important settings of the launch file (all are in `launch/mapscale.launch.py` wi
 |---|---|
 | a robot is silent for 8 s | its goal and route are released, another robot takes its area, it stays an obstacle on the map |
 | 5 goals in a row fail without moving | it rests for 120 s, then tries again |
-| the leader fails before dividing | the last division, or one made from the robots' positions, becomes final |
+| the leader fails before dividing | a division made from the robots' positions becomes final, after 8 s when the robot is silent, after 30 s (`div_first_timeout_s`) when only its program is; until then the mission does not end. Robots with a camera share the whole hall instead |
+| the leader fails while it measures | its last division becomes final |
 | two robots block each other | the one with the higher number makes way; when all regions are done and everybody helps everywhere, it steps aside where it stands |
 | a wall or rack ahead during the first straight drive | the robot stops with 1.2 m free in front of it (`div_turn_room_m`), so that a car can turn away; behind a teammate it stops later, because that one drives on |
 | no path to a goal | another spot; after two failed looks the frontier is given up and listed |

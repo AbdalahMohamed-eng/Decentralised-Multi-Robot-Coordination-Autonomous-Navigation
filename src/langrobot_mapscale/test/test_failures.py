@@ -1,5 +1,5 @@
 """Failure handling: lost and unfit robots, a lost leader, creeps without room. No ROS. Whole missions with failures run in
-eval/fastsim_batch.py failures."""
+eval/fastsim_batch.py failures; here only a leader that fails before it has divided the hall."""
 import math
 import os
 import sys
@@ -7,7 +7,7 @@ import sys
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(HERE, '..', 'langrobot_mapscale'), HERE]
+sys.path[:0] = [os.path.join(HERE, '..', 'langrobot_mapscale'), HERE, os.path.join(HERE, '..', 'eval')]
 
 import health  # noqa: E402
 import measure  # noqa: E402
@@ -283,3 +283,28 @@ def test_no_parameter_is_declared_twice(script):
         names = [c.args[0].value for c in ast.walk(cls) if isinstance(c, ast.Call) and c.args and isinstance(c.args[0], ast.Constant)
                  and (getattr(c.func, 'id', '') == 'd' or getattr(c.func, 'attr', '') == 'declare_parameter')]
         assert len(names) == len(set(names)), sorted(n for n in names if names.count(n) > 1)
+
+
+@pytest.mark.parametrize('fails', ['robot', 'program'])
+@pytest.mark.parametrize('sensor', ['lidar', 'd455_mast'])
+def test_a_leader_that_fails_before_the_start_does_not_end_the_mission(tmp_path, sensor, fails):
+    """Its last division had no regions, and that one became final: COMPLETED after 23 s with 29 % of the floor (camera), after 31 s with 87 % (laser
+    scanner). With only division_leader.py dead nobody got a goal until the time limit. Robots with a camera also kept the regions, which they cannot
+    work in."""
+    fastsim = pytest.importorskip('fastsim')
+    a = ['--world', 'hall:16x9:seed=1', '-n', '3', '--formation', 'column:1', '--strategy', 'sector_division', '--limit', '300', '--sensor', sensor]
+    sim = fastsim.Sim(fastsim.parser().parse_args([*a, '--out', str(tmp_path), *(['--pictures'] if sensor != 'lidar' else [])]))
+    publish, failed = sim.bus.publish, []
+
+    def cut(topic, *args, **kw):
+        if topic == '/team/start':
+            failed.append(sim.bus.t)
+            if fails == 'robot':
+                sim.bus.dead.add('robot1')
+        if topic != '/team/division' or not failed:
+            publish(topic, *args, **kw)
+    sim.bus.publish = cut
+    out = sim.run()
+    assert failed and sim.allocator.division_frozen
+    assert out['result'] == 'COMPLETED' and out['coverage_pct'] > 98
+    assert sim.allocator.cooperative == (sensor != 'lidar')

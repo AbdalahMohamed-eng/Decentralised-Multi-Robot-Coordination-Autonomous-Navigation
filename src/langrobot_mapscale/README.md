@@ -34,7 +34,8 @@ simplified). Use it to try worlds, formations, sensors and failures quickly; a r
 | its explorer hangs, the pose goes on | the same after 24 s without `/team/status` | `health.py` |
 | its SLAM or its odometry stops | SLAM: the last correction and the odometry go on (`slam` false). Odometry: it says nothing instead of an old place, teammates treat it as silent | `team_awareness.py` |
 | a goal is taken back before Nav2 has accepted it | it is cancelled as soon as Nav2 accepts it; no answer for 15 s: given back | `explorer.py` |
-| the leader is lost before the division | the last division (or one made from the present poses) becomes final; the leader's job goes to the others | `sector_division.freeze_division`, `fallback_division` |
+| the leader is lost before the division | a division made from the present poses becomes final, also when only `division_leader.py` is silent for `div_first_timeout_s`; robots with a camera share the whole hall (`Allocator.share_the_hall`) | `sector_division.fallback_division` |
+| the leader is lost while it measures | the last division becomes final; the leader's job goes to the others | `sector_division.freeze_division` |
 | 5 goals in a row fail without moving (stuck, dead sensor) | the robot rests 120 s, its region is taken over, then it is tried again | `health.py` |
 | a robot's SLAM never takes in a scan, or stops for 8 s | before the start it is started again (after 30 s when a teammate is placed, 60 s else, at most three times; `slam_guard.json`); such a robot is not ready, gets no goals and gives its work back | `slam_guard.py`, `slam_watch.py`, `health.py` (`no_map`) |
 | 8 goals in a row refused by its planner, creeps between them or not | as with 5 failed ones | `health.py` |

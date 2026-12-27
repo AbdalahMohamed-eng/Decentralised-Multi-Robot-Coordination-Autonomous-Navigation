@@ -126,7 +126,7 @@ drive into something that layer 4 sees.
 | robot without its own map (its SLAM takes in no scan) | SLAM started again before the start; not ready, no goals | the case itself in Gazebo (`n7_ware_v2`), the answer with the real SLAM program without Gazebo |
 | planner of a robot refuses everything | after 8 goals it rests, others take its work; its refusals do not count against the places | offline |
 | robot comes back | told to drop its old goal, gets work | offline |
-| leader dies before dividing | the last or a makeshift division becomes final | offline |
+| leader or its division program fails before dividing | after 8 s (robot silent) or 30 s (only the program silent) a makeshift division becomes final; camera robots share the whole hall | offline |
 | station dies | every robot stops, mission over | unit test |
 | robot not ready at the start | the others start without it after `start_timeout_s` (60 s) | not tested |
 | hall end not visible | that side stays open; one correction later | Gazebo |
